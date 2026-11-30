@@ -17,11 +17,15 @@ import { decomposeRestSpan } from "./rest-notation.js";
 import { computeIsTuplet, maxTupletLevels } from "./tuplets.js";
 
 import { requisitions } from "../supplement/Requisitions.js";
-import type { IScoreListEntry, ISoundLibFsNode } from "./DatabaseTypes.js";
+import type {
+    IScoreLineup, IScoreListEntry, IScoreMeta, ISetListElement, ISetListInfo, ISetListOrder, ISetListOrderEntry,
+    ISetListRunningOrder, ISoundLibFsNode,
+} from "./DatabaseTypes.js";
 import { Instrument } from "./Instrument.js";
 import { MeasureLayout } from "./MeasureLayout.js";
 import { NameText } from "./NameText.js";
 import { HairpinEnd, RangeArticulations } from "./RangeArticulations.js";
+import { ScoreLineup } from "./ScoreLineup.js";
 import { StepGrid } from "./StepGrid.js";
 import { TagCombination } from "./TagCombination.js";
 import type { ITagCombination, ITagInfo, ITagOwnerScope } from "./types/tags.js";
@@ -477,6 +481,21 @@ export interface ISbDmScore extends ISbDmVisual {
 
     /** The ids of the tags the current user can use on this score. */
     tagIds: number[];
+
+    /** The tracks with their instruments, as the score card shows them. */
+    lineup?: IScoreLineup;
+
+    /** Tempo, meter, length and bar count, as the score's content states them. */
+    meta?: IScoreMeta;
+
+    /**
+     * The description this score carries in the set list the collection shows, if it has one. It belongs to the entry,
+     * not to the score, so the same score may read differently in two lists - and not at all in the overall view.
+     */
+    note?: string;
+
+    /** The icon of that description, as a key of the icon catalogue; absent while its author picked none. */
+    icon?: string;
 }
 
 export interface ISbDmTrack extends ISbDmCommon {
@@ -580,6 +599,9 @@ export interface ISbDmInstrument extends ISbDmVisual {
     /** The color associated with this instrument. */
     readonly color: string;
 
+    /** The instrument's job in the bateria, which decides the colour of its tag and how the lineup groups it. */
+    readonly role?: InstrumentRole;
+
     /** Start end and position in the audio file. */
     readonly range: [number, number];
 
@@ -661,6 +683,47 @@ export type ScoreBookDataModelEntry =
     | ISbDmNoteEvent
     | ISbDmInstrumentImage
     ;
+
+/** What a score-list query did with its response. */
+export enum ScoreQueryResult {
+    /** The response became the current list. */
+    Applied,
+
+    /** A newer query had started while this one ran, so its answer was dropped instead of replacing the list. */
+    Superseded,
+
+    /** The filter names tags the caller cannot use, so no list was shown: a narrower result must not look wider. */
+    InvalidFilter,
+
+    /** The selected set list was deleted or is no longer readable, so the caller has to pick another one. */
+    SetListUnavailable,
+
+    /** The backend did not answer, or refused the request. */
+    Failed,
+}
+
+/** The outcome of a score-list query, with the tag ids a filter named that could not be used. */
+export interface IScoreQueryOutcome {
+    result: ScoreQueryResult;
+    ignoredTagIds: number[];
+
+    /** The elements and the sequence of a set list the query was restricted to; absent in the overall view. */
+    setListRunningOrder?: ISetListRunningOrder;
+}
+
+/** What became of a set-list change: the new revision, a stale-revision conflict, or the backend's reason. */
+export interface ISetListChangeResult {
+    success: boolean;
+
+    /** The revision the list carries after the change. */
+    revision?: number;
+
+    /** The change was based on an outdated revision and was rejected instead of overwriting a newer one. */
+    conflict?: boolean;
+
+    /** The sentence the backend answered with, when it refused the change. */
+    error?: string;
+}
 
 /**
  * A data model to share score book data between components.
@@ -941,11 +1004,26 @@ export class ScoreBookDataModel {
     /** The owner scopes the current user may create tags in. */
     private tagScopes: ITagOwnerScope[] = [];
 
+    /** The set lists the current user may select, as the backend last reported them. */
+    private setListCatalogue: ISetListInfo[] = [];
+
+    /** Whether the current user may create set lists, which the backend decides and only administrators may. */
+    private setListCreation = false;
+
+    /** How many scores the current user may read, which the All Scores pill shows. */
+    private readableScores = 0;
+
+    /** The set list the current score list is restricted to; undefined shows all readable scores. */
+    private activeSetList: number | undefined;
+
     /**
      * The tag combination the current score list was queried with. A refresh that is not a new selection — after a
      * save or a deleted tag, for example — repeats it, so the list the user is looking at stays filtered.
      */
     private scoreListCombination: ITagCombination = TagCombination.empty;
+
+    /** Counts the score-list queries, so only the answer to the latest one may replace the list. */
+    private scoreQueryCount = 0;
 
     /**
      * The tags the current new arrangement starts with. They cannot be assigned before the arrangement has a score
@@ -954,11 +1032,12 @@ export class ScoreBookDataModel {
     private newArrangementTagIds: number[] = [];
 
     public async initialize(): Promise<void> {
-        const promises: Array<Promise<void>> = [
+        const promises: Array<Promise<unknown>> = [
             this.loadSoundLib(),
             this.loadInstruments(),
             this.loadNumberSounds(),
             this.reloadTags(),
+            this.reloadSetLists(),
             this.queryScores(TagCombination.empty),
         ];
 
@@ -992,6 +1071,34 @@ export class ScoreBookDataModel {
      */
     public get tagOwnerScopes(): readonly ITagOwnerScope[] {
         return this.tagScopes;
+    }
+
+    /**
+     * @returns The set lists the current user may select, sorted by name.
+     */
+    public get setLists(): readonly ISetListInfo[] {
+        return this.setListCatalogue;
+    }
+
+    /**
+     * @returns Whether the current user may create a set list, which the backend decides.
+     */
+    public get canCreateSetLists(): boolean {
+        return this.setListCreation;
+    }
+
+    /**
+     * @returns How many scores the current user may read, independent of the manual filter.
+     */
+    public get readableScoreCount(): number {
+        return this.readableScores;
+    }
+
+    /**
+     * @returns The set list the score list is restricted to, or undefined when it shows all readable scores.
+     */
+    public get activeSetListId(): number | undefined {
+        return this.activeSetList;
     }
 
     public get instruments(): ISbDmInstrument[] {
@@ -2648,6 +2755,7 @@ export class ScoreBookDataModel {
             name: storedName,
             content,
             tagIds: [],
+            lineup: ScoreLineup.read(content),
             state: {
                 initialized: true,
                 isLeaf: true,
@@ -2700,6 +2808,7 @@ export class ScoreBookDataModel {
         }
 
         score.content = content;
+        score.lineup = ScoreLineup.read(content);
     }
 
     /**
@@ -2941,6 +3050,9 @@ export class ScoreBookDataModel {
         };
         this.tagCatalogue = [];
         this.tagScopes = [];
+        this.setListCatalogue = [];
+        this.readableScores = 0;
+        this.activeSetList = undefined;
 
         this.clearAuthState();
     }
@@ -2959,6 +3071,7 @@ export class ScoreBookDataModel {
         if (restored) {
             void requisitions.execute("authChanged", undefined);
             void this.reloadTags();
+            void this.reloadSetLists();
         } else {
             await this.loadDemoCapabilities();
         }
@@ -2985,6 +3098,7 @@ export class ScoreBookDataModel {
 
         void requisitions.execute("authChanged", undefined);
         void this.reloadTags();
+        void this.reloadSetLists();
     }
 
     /**
@@ -3337,24 +3451,68 @@ export class ScoreBookDataModel {
 
     /**
      * Rebuilds the score list from the backend for a tag combination. An empty combination lists every score the
-     * caller can read.
+     * caller can read. A set list then restricts the result to its members and puts them in the list's saved order.
+     * Only the answer to the newest query is applied, so a slow response cannot replace a list that a later filter
+     * already produced.
      *
-     * @param combination The tags to filter by.
+     * @param combination The tags of the manual filter.
+     * @param setListId The set list to restrict the result to, or undefined for all readable scores.
+     *
+     * @returns What became of the response.
      */
-    public async queryScores(combination: ITagCombination): Promise<void> {
-        this.scoreListCombination = TagCombination.normalize(combination);
+    public async queryScores(combination: ITagCombination, setListId?: number): Promise<IScoreQueryOutcome> {
+        const normalized = TagCombination.normalize(combination);
+        this.scoreListCombination = normalized;
+        this.activeSetList = setListId;
 
-        const res = await this.fetchApi("/api?action=listScores", {
-            method: "POST",
-            headers: { Accept: "application/json" },
-            body: JSON.stringify({ groups: combination.groups }),
-        });
+        const token = ++this.scoreQueryCount;
+
+        const res = setListId === undefined
+            ? await this.fetchApi("/api?action=listScores", {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                body: JSON.stringify({ groups: normalized.groups }),
+            }, true, true)
+            : await this.fetchApi("/api?action=getSetList", {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                body: JSON.stringify({ id: setListId, groups: normalized.groups }),
+            }, true, true);
 
         if (!res) {
-            return;
+            return ScoreBookDataModel.queryOutcome(token, this.scoreQueryCount, ScoreQueryResult.Failed);
         }
 
-        const data = await res.json() as { scores?: IScoreListEntry[]; };
+        if (res.status === 409) {
+            let refusal: { ignoredTagIds?: number[]; } = {};
+            try {
+                refusal = await res.json() as { ignoredTagIds?: number[]; };
+            } catch {
+                // A refusal without a readable body still means the filter names tags that cannot be used.
+            }
+
+            return ScoreBookDataModel.queryOutcome(token, this.scoreQueryCount, ScoreQueryResult.InvalidFilter,
+                refusal.ignoredTagIds ?? []);
+        }
+
+        // A set list that is gone or no longer readable has to be given up: the caller picks another one.
+        if (setListId !== undefined && (res.status === 403 || res.status === 404)) {
+            return ScoreBookDataModel.queryOutcome(token, this.scoreQueryCount, ScoreQueryResult.SetListUnavailable);
+        }
+
+        if (!res.ok) {
+            return ScoreBookDataModel.queryOutcome(token, this.scoreQueryCount, ScoreQueryResult.Failed);
+        }
+
+        const data = await res.json() as {
+            scores?: IScoreListEntry[]; elements?: ISetListElement[]; order?: ISetListOrderEntry[];
+        };
+
+        // A newer query started while this response was on its way; its answer is the one the user asked for.
+        if (token !== this.scoreQueryCount) {
+            return { result: ScoreQueryResult.Superseded, ignoredTagIds: [] };
+        }
+
         const existing = new Map(this.data.scores.map((score) => {
             return [score.id, score] as [number, ISbDmScore];
         }));
@@ -3365,7 +3523,11 @@ export class ScoreBookDataModel {
             if (score) {
                 score.name = entry.name;
                 score.tagIds = entry.tagIds;
+                score.lineup = entry.lineup;
+                score.meta = entry.meta;
                 score.perm = entry.perm;
+                score.note = entry.note;
+                score.icon = entry.icon;
 
                 return score;
             }
@@ -3376,7 +3538,11 @@ export class ScoreBookDataModel {
                 name: entry.name,
                 content: "",
                 tagIds: entry.tagIds,
+                lineup: entry.lineup,
+                meta: entry.meta,
                 perm: entry.perm,
+                note: entry.note,
+                icon: entry.icon,
                 state: {
                     initialized: false,
                     expanded: true,
@@ -3387,6 +3553,14 @@ export class ScoreBookDataModel {
         });
 
         void requisitions.execute("scoreBookLoaded", ScoreBookChangeReason.LibraryRefreshed);
+
+        // The set list a query was restricted to brings the elements between its scores along, so the overview can
+        // show them where they stand. The overall view has none, and neither does a list without elements.
+        const runningOrder = setListId === undefined
+            ? undefined
+            : { elements: data.elements ?? [], order: data.order ?? [] };
+
+        return { result: ScoreQueryResult.Applied, ignoredTagIds: [], setListRunningOrder: runningOrder };
     }
 
     /**
@@ -3434,6 +3608,308 @@ export class ScoreBookDataModel {
         const data = await res.json() as { scopes?: ITagOwnerScope[]; };
 
         return data.scopes ?? [];
+    }
+
+    /**
+     * Reloads the set lists the current user may select and tells the collection about it. The set lists depend on
+     * the session and on the tags, so this runs whenever either changes, and after every change to a list.
+     */
+    public async reloadSetLists(): Promise<void> {
+        const res = await this.fetchApi("/api?action=listSetLists", {
+            headers: { Accept: "application/json" },
+        });
+
+        if (res === undefined) {
+            this.setListCatalogue = [];
+            this.setListCreation = false;
+        } else {
+            const data = await res.json() as {
+                setLists?: ISetListInfo[]; readableScoreCount?: number; canCreate?: boolean;
+            };
+            this.setListCatalogue = data.setLists ?? [];
+            this.readableScores = data.readableScoreCount ?? 0;
+            this.setListCreation = data.canCreate === true;
+        }
+
+        if (this.activeSetList !== undefined && !this.setListCatalogue.some((list) => {
+            return list.id === this.activeSetList;
+        })) {
+            // The list was deleted or left the caller's reach; the next query shows all readable scores again.
+            this.activeSetList = undefined;
+        }
+
+        void requisitions.execute("setListsChanged", undefined);
+    }
+
+    /**
+     * Creates a set list with the tag of the same name. Only an administrator creates lists, so the tag lands in the
+     * scope the creator answers for and the creator owns the list. A new list is private: sharing it with groups
+     * happens in the running-order editor.
+     *
+     * @param name The name of the list and its tag.
+     *
+     * @returns What became of the request, with the new list's id.
+     */
+    public async createSetList(name: string): Promise<ISetListChangeResult & {
+        id?: number;
+    }> {
+        const res = await this.fetchApi("/api?action=createSetList", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+        }, true, true);
+
+        if (res === undefined) {
+            return { success: false, error: "The set list could not be created." };
+        }
+
+        const data = await res.json() as {
+            success?: boolean; id?: number; revision?: number; conflict?: boolean; error?: string;
+        };
+
+        if (!res.ok || data.success !== true) {
+            return { success: false, conflict: data.conflict, revision: data.revision, error: data.error };
+        }
+
+        await this.reloadSetLists();
+
+        return { success: true, revision: data.revision, id: data.id };
+    }
+
+    /**
+     * @returns The groups a set list may be shared with: every group for an administrator, the groups a group
+     * administrator answers for. The two system groups are never among them, since the administrators reach every
+     * list anyway and the World group cannot be a recipient.
+     */
+    public async listShareGroups(): Promise<Array<{ id: number; name: string; }>> {
+        const res = await this.fetchApi("/api?action=listShareGroups", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+        });
+
+        if (!res?.ok) {
+            return [];
+        }
+
+        const data = await res.json() as { groups?: Array<{ id: number; name: string; }>; };
+
+        return data.groups ?? [];
+    }
+
+    /**
+     * Renames a set list, which renames its tag.
+     *
+     * @param id The list to rename.
+     * @param revision The revision the caller edited.
+     * @param name The new name.
+     *
+     * @returns What became of the change.
+     */
+    public async renameSetList(id: number, revision: number, name: string): Promise<ISetListChangeResult> {
+        const res = await this.fetchApi("/api?action=updateSetList", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, revision, name }),
+        }, true, true);
+
+        return this.finishSetListChange(res);
+    }
+
+    /**
+     * Deletes a set list and its tag.
+     *
+     * @param id The list to delete.
+     *
+     * @returns What became of the change.
+     */
+    public async deleteSetList(id: number): Promise<ISetListChangeResult> {
+        const res = await this.fetchApi("/api?action=deleteSetList", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+        }, true, true);
+
+        return this.finishSetListChange(res);
+    }
+
+    /**
+     * Stores the order of a set list.
+     *
+     * @param id The list to change.
+     * @param revision The revision the caller edited.
+     * @param order The score ids in the order the list is to hold.
+     *
+     * @returns What became of the change.
+     */
+    public async reorderSetList(id: number, revision: number,
+        order: readonly ISetListOrderEntry[]): Promise<ISetListChangeResult> {
+        const res = await this.fetchApi("/api?action=reorderSetList", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, revision, order }),
+        }, true, true);
+
+        return this.finishSetListChange(res);
+    }
+
+    /**
+     * Grants a set list to groups, changes what a group may do, or ends a grant, exactly like a score is shared.
+     * The World group is refused by the backend; there is no anonymous access to a list.
+     *
+     * @param id The list to change.
+     * @param revision The revision the caller edited.
+     * @param addGroups The groups that receive or keep access, with their new write flag.
+     * @param removeGroupIds The groups that lose access.
+     *
+     * @returns What became of the change.
+     */
+    public async changeSetListAccess(id: number, revision: number,
+        addGroups: Array<{ groupId: number; writable: boolean; }>,
+        removeGroupIds: number[]): Promise<ISetListChangeResult> {
+        const res = await this.fetchApi("/api?action=setPermissions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                entityType: "setlist",
+                entityId: id,
+                revision,
+                addGroups,
+                removeGroups: removeGroupIds.map((groupId) => {
+                    return { groupId };
+                }),
+            }),
+        }, true, true);
+
+        return this.finishSetListChange(res);
+    }
+
+    /**
+     * @param id The set list to read.
+     *
+     * @returns The running order the caller sees, without any manual filter: its score rows, the elements between
+     * them and the sequence both are played in. The editor orders exactly this set, so no entry it cannot see is
+     * displaced.
+     */
+    public async loadSetListScores(id: number): Promise<ISetListOrder> {
+        const res = await this.fetchApi("/api?action=getSetList", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+            body: JSON.stringify({ id, groups: [] }),
+        }, true, true);
+
+        if (!res?.ok) {
+            return { scores: [], elements: [], order: [] };
+        }
+
+        const data = await res.json() as {
+            scores?: IScoreListEntry[]; elements?: ISetListElement[]; order?: ISetListOrderEntry[];
+        };
+
+        return { scores: data.scores ?? [], elements: data.elements ?? [], order: data.order ?? [] };
+    }
+
+    /**
+     * Puts a pause or an announcement into the running order, right before the entry it was dropped on. The editor
+     * collects such an element in its drafts and writes it with the rest of the changes, so the values come from the
+     * form the drop opened and reach the list only when the changes are saved.
+     *
+     * @param id The list to change.
+     * @param before The entry the element precedes.
+     * @param note The text of the element.
+     * @param icon The icon it shows, as a key of the icon catalogue.
+     * @param durationSeconds How long it takes.
+     *
+     * @returns What became of the change.
+     */
+    public async addSetListElement(id: number, before: ISetListOrderEntry | undefined, note: string,
+        icon: string | undefined, durationSeconds: number | undefined): Promise<
+        ISetListChangeResult & { entryId?: number; }> {
+        const res = await this.fetchApi("/api?action=addSetListElement", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, before, note, icon, durationSeconds }),
+        }, true, true);
+
+        if (res === undefined) {
+            return { success: false, error: "The element could not be inserted." };
+        }
+
+        const data = await res.json() as { success?: boolean; id?: number; revision?: number; error?: string; };
+
+        if (!res.ok || data.success !== true) {
+            return { success: false, revision: data.revision, error: data.error };
+        }
+
+        await this.reloadSetLists();
+
+        return { success: true, revision: data.revision, entryId: data.id };
+    }
+
+    /**
+     * Takes a pause or an announcement out of the running order again. The editor notes such a removal in its drafts
+     * and writes it when the changes are saved, like the rest of the composed list.
+     *
+     * @param id The list to change.
+     * @param entryId The element to remove.
+     *
+     * @returns What became of the change.
+     */
+    public async deleteSetListElement(id: number, entryId: number): Promise<ISetListChangeResult> {
+        const res = await this.fetchApi("/api?action=deleteSetListElement", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, entryId }),
+        }, true, true);
+
+        return this.finishSetListChange(res);
+    }
+
+    /**
+     * Stores the description and the icon of one set-list entry. They belong to the entry, so the same score may read
+     * differently in two lists; the stored order and the revision stay untouched.
+     *
+     * @param listId The list that holds the entry.
+     * @param scoreId The score the entry belongs to.
+     * @param note The description of the entry, or undefined to clear it.
+     * @param icon The key of the icon to show, or undefined for the catalogue's default.
+     *
+     * @returns Whether the backend accepted the change.
+     */
+    public async saveSetListEntry(listId: number, scoreId: number, note?: string,
+        icon?: string): Promise<boolean> {
+        const res = await this.fetchApi("/api?action=saveSetListEntry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: listId, scoreId, note, icon }),
+        }, true, true);
+
+        if (!res?.ok) {
+            const data = res ? await res.json() as { error?: string; } : undefined;
+            void requisitions.execute("showError", data?.error ?? "The entry could not be saved.");
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @returns The readable scores with their tags and lineups, which the set-list editor offers for adding members.
+     */
+    public async listReadableScores(): Promise<IScoreListEntry[]> {
+        const res = await this.fetchApi("/api?action=listScores", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+            body: JSON.stringify({ groups: [] }),
+        });
+
+        if (!res) {
+            return [];
+        }
+
+        const data = await res.json() as { scores?: IScoreListEntry[]; };
+
+        return data.scores ?? [];
     }
 
     /**
@@ -3505,8 +3981,10 @@ export class ScoreBookDataModel {
             return;
         }
 
+        // A set-list tag takes its list with it, so the selector cannot keep showing the old state.
         await this.reloadTags();
-        await this.queryScores(this.scoreListCombination);
+        await this.reloadSetLists();
+        await this.queryScores(this.scoreListCombination, this.activeSetList);
     }
 
     /**
@@ -3664,7 +4142,8 @@ export class ScoreBookDataModel {
             (arrangement as Arrangement).id = data.id;
 
             await this.assignNewArrangementTags(data.id);
-            await this.queryScores(this.scoreListCombination);
+            await this.reloadTags();
+            await this.queryScores(this.scoreListCombination, this.activeSetList);
 
             return content;
         }
@@ -3704,7 +4183,29 @@ export class ScoreBookDataModel {
         // Keep the score library entry name in sync with the arrangement title.
         await this.syncScoreLibName(arrangement.id, arrangement.title);
 
+        // The save derives the instrument tags from the tracks, so the catalogue and the filtered list change even
+        // though the arrangement carries no tags of its own.
+        await this.reloadTags();
+        await this.queryScores(this.scoreListCombination, this.activeSetList);
+
         return content;
+    }
+
+    /**
+     * @param token The query that produced an answer.
+     * @param current The newest query.
+     * @param result What the answer means.
+     * @param ignoredTagIds The tag ids the filter named that could not be used.
+     *
+     * @returns The outcome, marked as superseded when a newer query had already started.
+     */
+    private static queryOutcome(token: number, current: number, result: ScoreQueryResult,
+        ignoredTagIds: number[] = []): IScoreQueryOutcome {
+        if (token !== current) {
+            return { result: ScoreQueryResult.Superseded, ignoredTagIds: [] };
+        }
+
+        return { result, ignoredTagIds };
     }
 
     /**
@@ -3790,6 +4291,7 @@ export class ScoreBookDataModel {
 
         void requisitions.execute("authChanged", undefined);
         void this.reloadTags();
+        void this.reloadSetLists();
     }
 
     /**
@@ -3812,6 +4314,7 @@ export class ScoreBookDataModel {
 
         void requisitions.execute("authChanged", undefined);
         void this.reloadTags();
+        void this.reloadSetLists();
     }
 
     /**
@@ -5425,7 +5928,8 @@ export class ScoreBookDataModel {
 
         (arrangement as Arrangement).id = data.id;
 
-        await this.queryScores(this.scoreListCombination);
+        await this.reloadTags();
+        await this.queryScores(this.scoreListCombination, this.activeSetList);
 
         // Re-serialize with the new ID so that AppStorage and future saves use the correct ID.
         return stringifyPackedArrangement((arrangement as Arrangement).toSnapshot());
@@ -5499,6 +6003,8 @@ export class ScoreBookDataModel {
             return false;
         }
 
+        const changed = await res.json() as { setListId?: number; };
+
         const score = this.findScore(scoreId);
         if (score) {
             score.tagIds = action === "assignTag"
@@ -5521,7 +6027,47 @@ export class ScoreBookDataModel {
 
         void requisitions.execute("scoreTagsChanged", scoreId);
 
+        // A set-list tag carries the list's membership and its revision, so the selector has to follow.
+        if (changed.setListId !== undefined) {
+            void this.reloadSetLists();
+        }
+
         return true;
+    }
+
+    /**
+     * @param res The answer to a set-list change, or undefined when the request did not reach the backend.
+     *
+     * @returns The parsed outcome.
+     */
+    private async setListChangeResult(res: Response | undefined): Promise<ISetListChangeResult> {
+        if (res === undefined) {
+            return { success: false, error: "The set list change could not be saved." };
+        }
+
+        const data = await res.json() as {
+            success?: boolean; revision?: number; conflict?: boolean; error?: string;
+        };
+
+        if (!res.ok || data.success !== true) {
+            return { success: false, conflict: data.conflict, revision: data.revision, error: data.error };
+        }
+
+        return { success: true, revision: data.revision };
+    }
+
+    /**
+     * @param res The answer to a successful set-list change.
+     *
+     * @returns The outcome, with the catalogue reloaded so every part of the app sees the new state.
+     */
+    private async finishSetListChange(res: Response | undefined): Promise<ISetListChangeResult> {
+        const result = await this.setListChangeResult(res);
+        if (result.success) {
+            await this.reloadSetLists();
+        }
+
+        return result;
     }
 
     private async rewriteMigratedScore(score: ISbDmScore, arrangement: Arrangement): Promise<void> {

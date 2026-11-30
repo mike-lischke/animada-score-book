@@ -25,6 +25,7 @@ const memberGroupId = 10;
 const foreignGroupId = 20;
 
 const memberUserId = 3;
+const adminUserId = 1;
 const scoreId = 7;
 
 const config: IServerConfig = {
@@ -39,10 +40,17 @@ const config: IServerConfig = {
 /** Answers the handful of statements the tag routes and the permission checks issue. */
 class FakeDatabase implements IDatabaseAdapter {
     public readonly tags: ITagRow[] = [
-        { id: 1, name: "Demo Score", colorIndex: 1, groupId: null, systemKey: "demo" },
-        { id: 2, name: "Caixa", colorIndex: 2, groupId: null, systemKey: "instrument:5" },
-        { id: 3, name: "Internal", colorIndex: 5, groupId: foreignGroupId, systemKey: null },
-        { id: 4, name: "Set list", colorIndex: 4, groupId: memberGroupId, systemKey: null },
+        { id: 1, name: "Demo Score", colorIndex: 1, ownerUserId: null, ownerGroupId: null, systemKey: "demo" },
+        {
+            id: 2, name: "Caixa", colorIndex: 2, ownerUserId: null, ownerGroupId: null, systemKey: "instrument:5",
+        },
+        {
+            id: 3, name: "Internal", colorIndex: 5, ownerUserId: null, ownerGroupId: foreignGroupId,
+            systemKey: null,
+        },
+        {
+            id: 4, name: "Set list", colorIndex: 4, ownerUserId: null, ownerGroupId: memberGroupId, systemKey: null,
+        },
     ];
 
     public readonly scores = [{ id: scoreId, name: "Samba", content: "{\"k\":[[1,\"5\",[]]]}" }];
@@ -60,7 +68,10 @@ class FakeDatabase implements IDatabaseAdapter {
         { id: foreignGroupId, name: "Fremd", adminId: 4 },
     ];
 
-    public readonly userGroups = [{ userId: memberUserId, groupId: memberGroupId }];
+    public readonly userGroups = [
+        { userId: memberUserId, groupId: memberGroupId },
+        { userId: adminUserId, groupId: adminsGroupId },
+    ];
 
     public testConnection(): Promise<ITestConnectionResult> {
         return Promise.resolve({ success: true });
@@ -128,7 +139,8 @@ class FakeDatabase implements IDatabaseAdapter {
                 id,
                 name: String(params[0]),
                 colorIndex: Number(params[1]),
-                groupId: params[2] === null ? null : Number(params[2]),
+                ownerUserId: null,
+                ownerGroupId: params[2] === null ? null : Number(params[2]),
                 systemKey: null,
             });
 
@@ -179,6 +191,26 @@ class FakeDatabase implements IDatabaseAdapter {
             });
         }
 
+        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope")) {
+            const userId = params[1] === null || params[1] === undefined ? 0 : Number(params[1]);
+            const groupId = params[2] === null || params[2] === undefined ? 0 : Number(params[2]);
+
+            return this.tags.filter((tag) => {
+                const excluded = sql.includes("AND id != ?") && tag.id === Number(params[3]);
+
+                return !excluded && tag.name === String(params[0])
+                    && (tag.ownerUserId ?? 0) === userId && (tag.ownerGroupId ?? 0) === groupId;
+            }).map((tag) => {
+                return { id: tag.id };
+            });
+        }
+
+        if (sql.includes("FROM tags WHERE name = ?")) {
+            return this.tags.filter((tag) => {
+                return tag.name === String(params[0]);
+            });
+        }
+
         if (sql.includes("FROM `groups` WHERE name = ?")) {
             return this.groups.filter((entry) => {
                 return entry.name === String(params[0]);
@@ -199,10 +231,22 @@ class FakeDatabase implements IDatabaseAdapter {
             });
         }
 
-        if (sql.includes("FROM permissions")) {
-            const owner = this.permissions.get(Number(params[1]));
+        if (sql.includes("FROM tags") && !sql.includes("WHERE")) {
+            return this.tags.map((tag) => {
+                return { ...tag };
+            });
+        }
 
-            return owner === undefined ? [] : [{ entityId: Number(params[1]), ownerId: owner }];
+        if (sql.includes("FROM permissions")) {
+            const entityIds = params.slice(1).map((value) => {
+                return Number(value);
+            });
+
+            return entityIds.filter((entityId) => {
+                return this.permissions.has(entityId);
+            }).map((entityId) => {
+                return { entityId, ownerId: this.permissions.get(entityId) };
+            });
         }
 
         if (sql.includes("FROM entity_groups")) {
@@ -222,6 +266,44 @@ class FakeDatabase implements IDatabaseAdapter {
             const assigned = tag !== undefined && this.assignments.has(`${String(params[0])}:${tag.id}`);
 
             return [{ cnt: assigned ? 1 : 0 }];
+        }
+
+        if (sql.includes("SELECT id, name FROM scores WHERE id IN")) {
+            const ids = params.map((value) => {
+                return Number(value);
+            });
+
+            return this.scores.filter((score) => {
+                return ids.includes(score.id);
+            }).map((score) => {
+                return { id: score.id, name: score.name };
+            });
+        }
+
+        if (sql.includes("SELECT id, content FROM scores")) {
+            const ids = params.map((value) => {
+                return Number(value);
+            });
+
+            return this.scores.filter((score) => {
+                return ids.includes(score.id);
+            }).map((score) => {
+                return { id: score.id, content: score.content };
+            });
+        }
+
+        if (sql.includes("FROM scores s")) {
+            return this.scores.map((score) => {
+                return { id: score.id, name: score.name };
+            });
+        }
+
+        if (sql.includes("FROM score_tags")) {
+            return Array.from(this.assignments).map((entry) => {
+                const [assignedScore, assignedTag] = entry.split(":");
+
+                return { scoreId: Number(assignedScore), tagId: Number(assignedTag) };
+            });
         }
 
         if (sql.includes("SELECT content FROM scores")) {
@@ -294,14 +376,34 @@ const setup = (): { database: FakeDatabase; routes: TagActions; } => {
 };
 
 describe("tag actions — assigning", () => {
-    it("assigns a usable tag of the caller's group", async () => {
+    it("assigns a tag of the group the caller administers", async () => {
         const { database, routes } = setup();
         const { res, captured } = createResponse();
 
-        await routes.handleAssignTag(createRequest({ scoreId, tagId: 2 }, memberUserId), res);
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 4 }, memberUserId), res);
 
         expect(captured.status).toBe(200);
-        expect(Array.from(database.assignments)).toEqual([`${scoreId}:2`]);
+        expect(Array.from(database.assignments)).toEqual([`${scoreId}:4`]);
+    });
+
+    it("lets an administrator assign a global tag", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 1 }, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(Array.from(database.assignments)).toEqual([`${scoreId}:1`]);
+    });
+
+    it("refuses to assign an instrument tag, which follows the tracks", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 2 }, adminUserId), res);
+
+        expect(captured.status).toBe(400);
+        expect(database.assignments.size).toBe(0);
     });
 
     it("answers 404 for a tag of a foreign group, so its existence does not leak", async () => {
@@ -314,7 +416,17 @@ describe("tag actions — assigning", () => {
         expect(database.assignments.size).toBe(0);
     });
 
-    it("keeps the demo tag with the administrators, whatever the write permission says", async () => {
+    it("refuses a global tag for a caller who does not manage it", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 2 }, memberUserId), res);
+
+        expect(captured.status).toBe(403);
+        expect(database.assignments.size).toBe(0);
+    });
+
+    it("keeps the demo tag with the administrators", async () => {
         const { database, routes } = setup();
         const { res, captured } = createResponse();
 
@@ -324,16 +436,27 @@ describe("tag actions — assigning", () => {
         expect(database.assignments.size).toBe(0);
     });
 
-    it("refuses to change a score another user holds the lock for", async () => {
+    it("answers 404 for a score the caller cannot read", async () => {
+        const { database, routes } = setup();
+        database.permissions.delete(scoreId);
+        const { res, captured } = createResponse();
+
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 4 }, memberUserId), res);
+
+        expect(captured.status).toBe(404);
+        expect(database.assignments.size).toBe(0);
+    });
+
+    it("changes the tags while another user edits the score, because tags are not part of the content", async () => {
         const { database, routes } = setup();
         database.locks.set(scoreId, { userId: 9, lockedAt: new Date() });
 
         const { res, captured } = createResponse();
 
-        await routes.handleAssignTag(createRequest({ scoreId, tagId: 2 }, memberUserId), res);
+        await routes.handleAssignTag(createRequest({ scoreId, tagId: 4 }, memberUserId), res);
 
-        expect(captured.status).toBe(409);
-        expect(database.assignments.size).toBe(0);
+        expect(captured.status).toBe(200);
+        expect(Array.from(database.assignments)).toEqual([`${scoreId}:4`]);
     });
 
     it("answers 401 without a session", async () => {
@@ -346,6 +469,85 @@ describe("tag actions — assigning", () => {
     });
 });
 
+describe("tag actions — score list", () => {
+    it("refuses a filter that names a tag the caller cannot use instead of widening it", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        // Tag 3 belongs to a foreign group, so it stays outside this caller's catalogue.
+        await routes.handleListScores(createRequest({ groups: [{ tags: [2, 3] }] }, memberUserId), res);
+
+        expect(captured.status).toBe(409);
+        expect((captured.body as { ignoredTagIds: number[]; }).ignoredTagIds).toEqual([3]);
+        expect((captured.body as { scores?: unknown; }).scores).toBeUndefined();
+    });
+
+    it("refuses a filter that names a tag no score could carry", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleListScores(createRequest({ groups: [{ tags: [999] }] }, memberUserId), res);
+
+        expect(captured.status).toBe(409);
+        expect((captured.body as { ignoredTagIds: number[]; }).ignoredTagIds).toEqual([999]);
+    });
+
+    it("rejects a malformed tag id instead of widening the request by dropping it", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleListScores(createRequest({ groups: [{ tags: ["Caixa"] }] }, memberUserId), res);
+
+        expect(captured.status).toBe(400);
+        expect((captured.body as { scores?: unknown; }).scores).toBeUndefined();
+    });
+
+    it("returns the lineup of every listed score, keeping repeated instruments apart", async () => {
+        const secondScoreId = scoreId + 1;
+
+        const { database, routes } = setup();
+        database.scores.push({
+            id: secondScoreId,
+            name: "Samba Reggae",
+            content: "{\"v\":7,\"p\":[\"4/4\",110,1,\"q\"],\"k\":[[1,\"5\",[]],[2,\"5\",[]],[3,\"7\",[]]]}",
+        });
+        database.permissions.set(secondScoreId, memberUserId);
+
+        const { res, captured } = createResponse();
+
+        await routes.handleListScores(createRequest({ groups: [] }, memberUserId), res);
+
+        const body = captured.body as { scores: Array<{ id: number; lineup: unknown; }> };
+        const listed = body.scores.find((entry) => {
+            return entry.id === secondScoreId;
+        });
+
+        expect(listed?.lineup).toEqual({
+            status: "ok",
+            tracks: [
+                { trackId: 1, instrumentTypeId: "5" },
+                { trackId: 2, instrumentTypeId: "5" },
+                { trackId: 3, instrumentTypeId: "7" },
+            ],
+        });
+    });
+
+    it("lists a score whose content it cannot read instead of dropping it", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleListScores(createRequest({ groups: [] }, memberUserId), res);
+
+        const body = captured.body as { scores: Array<{ id: number; lineup: unknown; }> };
+        const listed = body.scores.find((entry) => {
+            return entry.id === scoreId;
+        });
+
+        expect(listed).toBeDefined();
+        expect(listed?.lineup).toEqual({ status: "unreadable", tracks: [] });
+    });
+});
+
 describe("tag actions — unassigning", () => {
     it("keeps an instrument tag the score still uses", async () => {
         const { database, routes } = setup();
@@ -353,7 +555,7 @@ describe("tag actions — unassigning", () => {
 
         const { res, captured } = createResponse();
 
-        await routes.handleUnassignTag(createRequest({ scoreId, tagId: 2 }, memberUserId), res);
+        await routes.handleUnassignTag(createRequest({ scoreId, tagId: 2 }, adminUserId), res);
 
         expect(captured.status).toBe(409);
         expect(database.assignments.has(`${scoreId}:2`)).toBe(true);
@@ -366,7 +568,7 @@ describe("tag actions — unassigning", () => {
 
         const { res, captured } = createResponse();
 
-        await routes.handleUnassignTag(createRequest({ scoreId, tagId: 2 }, memberUserId), res);
+        await routes.handleUnassignTag(createRequest({ scoreId, tagId: 2 }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.assignments.size).toBe(0);
@@ -378,7 +580,7 @@ describe("tag actions — colour", () => {
         const { database, routes } = setup();
         const { res, captured } = createResponse();
 
-        await routes.handleCreateTag(createRequest({ name: "Ensaio", groupId: memberGroupId }, memberUserId), res);
+        await routes.handleCreateTag(createRequest({ name: "Ensaio", groupId: memberGroupId }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags[4].colorIndex).toBe(104 % TagPalette.count);
@@ -389,7 +591,7 @@ describe("tag actions — colour", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: 7 }, memberUserId),
+            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: 7 }, adminUserId),
             res,
         );
 
@@ -405,7 +607,7 @@ describe("tag actions — colour", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: TagPalette.count }, memberUserId),
+            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: TagPalette.count }, adminUserId),
             res,
         );
 
@@ -440,7 +642,7 @@ describe("tag actions — name length", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "x".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, memberUserId),
+            createRequest({ name: "x".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, adminUserId),
             res,
         );
 
@@ -453,7 +655,7 @@ describe("tag actions — name length", () => {
         const { res, captured } = createResponse();
         const name = "x".repeat(TagAccess.maxNameLength);
 
-        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, memberUserId), res);
+        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags.some((tag) => {
@@ -484,7 +686,7 @@ describe("tag actions — name length", () => {
 
         expect(name.length).toBeGreaterThan(TagAccess.maxNameLength);
 
-        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, memberUserId), res);
+        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags.some((tag) => {
@@ -497,7 +699,7 @@ describe("tag actions — name length", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "𝄞".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, memberUserId),
+            createRequest({ name: "𝄞".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, adminUserId),
             res,
         );
 

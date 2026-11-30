@@ -547,7 +547,7 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     typeId: "7",
     icon: highSurdoIcon,
     displayOrder: 8,
-    displayName: "Surdo Terceira",
+    displayName: "Surdo 3ª",
     role: InstrumentRole.GroundRhythm,
     variants: [
         {
@@ -585,7 +585,7 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     typeId: "8",
     icon: midSurdoIcon,
     displayOrder: 9,
-    displayName: "Surdo Segunda",
+    displayName: "Surdo 2ª",
     role: InstrumentRole.GroundRhythm,
     variants: [
         {
@@ -623,7 +623,7 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     typeId: "9",
     icon: lowSurdoIcon,
     displayOrder: 10,
-    displayName: "Surdo Primeira",
+    displayName: "Surdo 1ª",
     role: InstrumentRole.GroundRhythm,
     variants: [
         {

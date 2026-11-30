@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppStorage } from "../../src/core/AppStorage.js";
 import { Arrangement } from "../../src/core/Arrangement.js";
+import { ScoreLineupStatus } from "../../src/core/DatabaseTypes.js";
 import { MeasureLayout } from "../../src/core/MeasureLayout.js";
 import { HairpinEnd, RangeArticulations } from "../../src/core/RangeArticulations.js";
-import { ScoreBookDataModel, SbDmEntityType, type ISbDmScore, type ISbDmTrackPiece }
-    from "../../src/core/ScoreBookDataModel.js";
+import {
+    ScoreBookDataModel, ScoreQueryResult, SbDmEntityType, type ISbDmScore, type ISbDmTrackPiece,
+} from "../../src/core/ScoreBookDataModel.js";
 import { TagCombination } from "../../src/core/TagCombination.js";
 import { reduceFraction } from "../../src/core/serialisation/numeric-functions.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
@@ -2229,7 +2231,7 @@ const responseOf = (status: number, body: unknown = {}): Response => {
 
 /** The filter a `listScores` request carries. */
 interface IListScoresRequest {
-    groups: number[][];
+    groups: Array<{ tags: number[]; text?: string; }>;
 }
 
 /** The assignment an `assignTag` request carries. */
@@ -2289,6 +2291,19 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         const content = await model.saveArrangement();
 
         expect(content).toBeTruthy();
+    });
+
+    it("refreshes the catalogue and the filtered list after a save", async () => {
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true }));
+
+        await model.saveArrangement();
+
+        const actions = fetchMock.mock.calls.map((call) => {
+            return new URL(String(call[0]), "http://localhost").searchParams.get("action");
+        });
+
+        expect(actions).toContain("listTags");
+        expect(actions).toContain("listScores");
     });
 
     it("claims the missing permission when the backend refuses the save with 403", async () => {
@@ -2357,9 +2372,11 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         // A login clears that state, so the next refusal is answered with a refresh again.
         vi.spyOn(globalThis, "fetch")
             .mockResolvedValueOnce(responseOf(200, sessionBody))
-            // A login reloads the tag catalogue and the owner scopes, because both depend on the session.
+            // A login reloads the tag catalogue, the owner scopes and the set lists, because they depend on the
+            // session.
             .mockResolvedValueOnce(responseOf(200, { tags: [] }))
             .mockResolvedValueOnce(responseOf(200, { scopes: [] }))
+            .mockResolvedValueOnce(responseOf(200, { setLists: [], readableScoreCount: 0 }))
             .mockResolvedValueOnce(responseOf(401, { error: "Authentication required." }))
             .mockResolvedValueOnce(responseOf(200, { token: "fresh-token" }))
             .mockResolvedValueOnce(responseOf(200, { authenticated: true, ...sessionBody }))
@@ -2483,11 +2500,63 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         await model.queryScores(TagCombination.empty);
         const score = model.scores[0];
 
-        await model.queryScores({ groups: [[5]] });
+        await model.queryScores({ groups: [{ tags: [5] }] });
 
         expect(model.scores[0]).toBe(score);
         expect(score.name).toBe("B");
         expect(score.tagIds).toEqual([]);
+    });
+
+    it("answers a filter the backend refuses with the tags it could not use", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { scores: [{ id: 1, name: "A", tagIds: [5], perm }] }))
+            .mockResolvedValueOnce(responseOf(409, {
+                error: "The filter names tags that are not available.",
+                ignoredTagIds: [9],
+            }));
+
+        await model.queryScores(TagCombination.empty);
+        const listed = model.scores;
+
+        const outcome = await model.queryScores({ groups: [{ tags: [9] }] });
+
+        expect(outcome.result).toBe(ScoreQueryResult.InvalidFilter);
+        expect(outcome.ignoredTagIds).toEqual([9]);
+
+        // A refused filter leaves the list as it was instead of showing the wider answer the backend would have.
+        expect(model.scores).toBe(listed);
+    });
+
+    it("answers a query the backend did not serve as failed", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(500, { error: "Database is gone" }));
+
+        const outcome = await model.queryScores({ groups: [{ tags: [5] }] });
+
+        expect(outcome.result).toBe(ScoreQueryResult.Failed);
+    });
+
+    it("drops the answer of a query a newer one replaced", async () => {
+        const pending: Array<(response: Response) => void> = [];
+
+        vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+            return new Promise<Response>((resolve) => {
+                pending.push(resolve);
+            });
+        });
+
+        const older = model.queryScores({ groups: [{ tags: [5] }] });
+        const newer = model.queryScores({ groups: [{ tags: [7] }] });
+
+        pending[1](responseOf(200, { scores: [{ id: 2, name: "Newer", tagIds: [7], perm }] }));
+        await newer;
+
+        pending[0](responseOf(200, { scores: [{ id: 1, name: "Older", tagIds: [5], perm }] }));
+        const outcome = await older;
+
+        expect(outcome.result).toBe(ScoreQueryResult.Superseded);
+        expect(model.scores.map((score) => {
+            return score.name;
+        })).toEqual(["Newer"]);
     });
 
     it("repeats the active combination when a save refreshes the list", async () => {
@@ -2496,7 +2565,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
             .mockResolvedValueOnce(responseOf(200, { success: true, id: 42 }))
             .mockResolvedValueOnce(responseOf(200, { scores: [] }));
 
-        await model.queryScores({ groups: [[5]] });
+        await model.queryScores({ groups: [{ tags: [5] }] });
 
         model.startNewArrangement([createInstrument("5", 0, 0)]);
         await model.saveArrangement();
@@ -2506,7 +2575,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         });
         const refreshBody = requestBodyOf<IListScoresRequest>(listCalls[listCalls.length - 1]);
 
-        expect(refreshBody.groups).toEqual([[5]]);
+        expect(refreshBody.groups).toEqual([{ tags: [5] }]);
     });
 
     it("assigns the tags a new arrangement was started with when it is first stored", async () => {
@@ -2613,5 +2682,28 @@ describe("ScoreBookDataModel — score list entries", { concurrent: false }, () 
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(403, { error: "Forbidden" }));
 
         expect(await model.ensureScoreContent(entry(""))).toBeUndefined();
+    });
+
+    it("derives the lineup of a score from the content it saves", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true }));
+        const score = entry("");
+
+        await model.updateScoreContent(score,
+            "{\"v\":7,\"p\":[\"4/4\",110,1,\"q\"],\"k\":[[1,\"5\",[]],[2,\"5\",[]]]}");
+
+        expect(score.lineup?.status).toBe(ScoreLineupStatus.Ok);
+        expect(score.lineup?.tracks).toEqual([
+            { trackId: 1, instrumentTypeId: "5" },
+            { trackId: 2, instrumentTypeId: "5" },
+        ]);
+    });
+
+    it("starts a created score with the lineup of the content it was given", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true, id: 77 }));
+
+        const created = await model.addScore("Samba",
+            "{\"v\":7,\"p\":[\"4/4\",110,1,\"q\"],\"k\":[[3,\"2\",[]]]}");
+
+        expect(created?.lineup?.tracks).toEqual([{ trackId: 3, instrumentTypeId: "2" }]);
     });
 });

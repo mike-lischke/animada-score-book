@@ -52,12 +52,633 @@
     background-color: var(--color-base-200);
 }
 
+/* The score library dialog: generous on a desktop and nearly the whole viewport on a narrow screen. */
+.dialog.score-library-dialog {
+    width: min(1100px, calc(100% - 48px));
+    height: min(820px, calc(100% - 48px));
+
+    /* The library brings its own header, padding and scrolling, so the dialog frame adds none. */
+    .dialog-content {
+        display: flex;
+        min-height: 0;
+        padding: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .dialog.score-library-dialog {
+        width: calc(100% - 8px);
+        height: calc(100% - 8px);
+        max-width: calc(100% - 8px);
+        max-height: calc(100% - 8px);
+        min-width: 0;
+    }
+}
+
+/* The set-list editor: the running order of the edited list, beside the score cards it belongs to. */
+.set-list-editor {
+    flex: 1 1 320px;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-primary);
+    border-radius: 12px;
+    background-color: var(--color-base-100);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 20%, transparent);
+
+    /* The two cards above the rows: what the list is, and where an element between the scores goes. They keep one
+       height for every pane width, so their width may exceed it. */
+    .set-list-editor-cards {
+        flex: 0 0 auto;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .set-list-editor-card {
+        box-sizing: border-box;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100px;
+        border-radius: 12px;
+    }
+
+    /* The list's cover: the design picture behind the name and the facts, with the primary colour as its fallback. */
+    .set-list-editor-card-info {
+        justify-content: flex-end;
+        gap: 2px;
+        padding: 10px;
+        background-color: var(--color-primary);
+        background-image: url("../assets/images/icons/design.svg");
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: cover;
+        background-blend-mode: soft-light;
+        color: var(--color-primary-content);
+
+        /* The name takes only the room its text needs, so the rename button follows it directly. */
+        .set-list-editor-card-title {
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .set-list-editor-card-name {
+            flex: 0 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            font-size: 12pt;
+            font-weight: 700;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        /* The rename button sits on the cover: no surface of its own, and the icon takes the card's text colour. */
+        .set-list-editor-card-action {
+            flex: 0 0 auto;
+            box-sizing: border-box;
+            width: 20px;
+            min-width: 20px;
+            height: 20px;
+            min-height: 20px;
+            margin: 0;
+            padding: 0;
+            border: none;
+            background: none;
+            box-shadow: none;
+            color: var(--color-primary-content);
+
+            .icon {
+                color: inherit;
+                font-size: 13px;
+            }
+
+            &:hover {
+                background-color: color-mix(in srgb, var(--color-primary-content) 25%, transparent);
+            }
+        }
+
+        /* The facts of the list sit in one row, each behind the icon that stands for it. */
+        .set-list-editor-card-facts {
+            gap: 6px;
+            min-width: 0;
+            font-size: 9pt;
+            opacity: 0.9;
+        }
+
+        .set-list-editor-card-fact {
+            flex: 0 0 auto;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .set-list-editor-card-fact-icon {
+            flex: 0 0 auto;
+            color: inherit;
+            font-size: 12px;
+            opacity: 0.85;
+        }
+
+        .set-list-editor-card-fact-caption {
+            white-space: nowrap;
+        }
+
+        .set-list-editor-card-fact-separator {
+            flex: 0 0 auto;
+            opacity: 0.7;
+        }
+    }
+
+    /* The card that will put a pause or a note between two scores. It is a button, since pressing it is the way to
+       add one - the elements themselves follow in a later step. */
+    /* The card that puts a pause or an announcement between the scores: it is dragged onto a score row, which is what
+       opens the form for its values. */
+    .set-list-editor-card-insert {
+        position: relative;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 10px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 12px;
+        background-color: var(--color-base-200);
+        color: var(--color-base-content);
+        font: inherit;
+        white-space: normal;
+        text-align: center;
+        cursor: grab;
+
+        &.is-dragging {
+            opacity: 0.6;
+        }
+
+        /* The icon names what the card is for, from the corner, while the caption stays in the middle. */
+        .set-list-editor-card-insert-icon {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            color: inherit;
+            font-size: 30px;
+            opacity: 0.5;
+        }
+
+        .set-list-editor-card-insert-body {
+            align-items: center;
+            gap: 2px;
+        }
+
+        .set-list-editor-card-insert-title {
+            font-size: 10pt;
+            font-weight: 600;
+        }
+
+        .set-list-editor-card-insert-hint {
+            font-size: 9pt;
+            opacity: 0.7;
+        }
+    }
+
+    .set-list-editor-message {
+        flex: 0 0 auto;
+        padding: 4px 6px;
+        border-radius: 6px;
+        background-color: color-mix(in srgb, var(--color-warning) 15%, var(--color-base-100));
+        font-size: 10pt;
+    }
+
+    .set-list-editor-conflict {
+        background-color: color-mix(in srgb, var(--color-error) 15%, var(--color-base-100));
+    }
+
+    .set-list-editor-empty {
+        flex: 0 0 auto;
+        margin-top: 4px;
+        font-size: 10pt;
+        opacity: 0.7;
+    }
+
+    .set-list-editor-rows {
+        flex: 1 1 auto;
+        min-height: 0;
+        gap: 4px;
+        padding-right: 4px;
+        overflow-y: auto;
+    }
+
+    /* While an entry is dragged, the parts of a row must let the drag events through: the row itself has to keep
+       them, otherwise entering a child ends the highlight it just started. */
+    .set-list-editor-rows.is-dragging {
+        .set-list-editor-row * {
+            pointer-events: none;
+        }
+    }
+}
+
+/* One entry of the running order: two lines with the score, and the description line below them. */
+.set-list-editor-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 4px;
+    padding: 5px 8px;
+    border: 1px solid var(--color-base-300);
+    border-radius: 10px;
+    background-color: var(--color-base-100);
+    cursor: grab;
+
+    &:hover {
+        border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-base-300));
+    }
+
+    &.set-list-editor-row-dragging {
+        opacity: 0.5;
+    }
+
+    &.set-list-editor-row-target {
+        border-color: var(--color-primary);
+        background-color: color-mix(in srgb, var(--color-primary) 8%, var(--color-base-100));
+    }
+
+    /* An element between the scores reads as a between-stop: lighter, and without the description line below it. */
+    &.set-list-editor-row-element {
+        border-style: dashed;
+        background-color: color-mix(in srgb, var(--color-primary) 4%, var(--color-base-100));
+    }
+
+    .set-list-editor-element-icon {
+        flex: 0 0 auto;
+        font-size: 18px;
+        opacity: 0.7;
+    }
+
+    .set-list-editor-element-length {
+        font-size: 9pt;
+        opacity: 0.7;
+    }
+
+    .set-list-editor-entry {
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .set-list-editor-handle {
+        flex: 0 0 auto;
+        color: var(--color-base-content);
+        opacity: 0.45;
+    }
+
+    /* The position of a row as a badge: the row is what the set list plays, so the number carries the order. */
+    .set-list-editor-position {
+        flex: 0 0 auto;
+        justify-content: center;
+        min-width: 24px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .set-list-editor-identity {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 2px;
+    }
+
+    .set-list-editor-name {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 12pt;
+        font-weight: 600;
+    }
+
+    .set-list-editor-row-actions {
+        flex: 0 0 auto;
+        gap: 2px;
+
+        .btn {
+            box-sizing: border-box;
+            width: 24px;
+            min-width: 24px;
+            height: 24px;
+            min-height: 24px;
+            margin: 0;
+            padding: 0;
+            color: inherit;
+        }
+
+        .icon {
+            color: inherit;
+        }
+    }
+
+    /* The description line, set off from the entry by a hairline. */
+    .set-list-editor-foot {
+        gap: 6px;
+        min-width: 0;
+        padding-top: 3px;
+        border-top: 1px solid var(--color-base-300);
+    }
+
+    .set-list-editor-foot-icon {
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        color: var(--color-primary);
+        opacity: 0.8;
+    }
+
+    .set-list-editor-note {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 10pt;
+        font-style: italic;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .set-list-editor-note-empty {
+        opacity: 0.5;
+        font-style: italic;
+    }
+
+    .set-list-editor-foot-edit {
+        flex: 0 0 auto;
+        align-items: center;
+        height: auto;
+        margin: 0;
+        padding: 0 6px;
+        border: none;
+        background: none;
+        color: var(--color-primary);
+        font-size: 10pt;
+        font-weight: 600;
+    }
+}
+
+/* The form that creates a set list, which asks for its name and nothing else. */
+.dialog.set-list-create-dialog {
+    width: min(420px, calc(100% - 48px));
+
+    .dialog-content {
+        padding: 16px;
+    }
+}
+
+.set-list-create-form {
+    gap: 8px;
+
+    .set-list-create-name {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 6px;
+        background-color: var(--color-base-100);
+        color: inherit;
+        font: inherit;
+    }
+
+    .set-list-create-message {
+        padding: 4px 6px;
+        border-radius: 6px;
+        background-color: color-mix(in srgb, var(--color-warning) 15%, var(--color-base-100));
+        font-size: 10pt;
+    }
+
+    .set-list-create-actions {
+        gap: 8px;
+        margin-top: 4px;
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            height: auto;
+            padding: 4px 10px;
+        }
+    }
+}
+
+/* The shape the pointer carries while the element card is dragged. It is rendered off screen so the browser can use
+   it as a drag image; it never shows on the page itself. Both classes are named on purpose: the preview is a
+   `Container`, and its own `position: relative` must not decide which rule wins. */
+.set-list-editor-row.set-list-editor-row-preview {
+    position: fixed;
+    top: -400px;
+    left: -400px;
+    width: 260px;
+    pointer-events: none;
+}
+
+/* The form a drop opens: what the element says and how long it takes. */
+.dialog.set-list-element-dialog {
+    width: min(360px, calc(100% - 48px));
+
+    .dialog-content {
+        padding: 16px;
+    }
+}
+
+.set-list-element-form {
+    gap: 8px;
+
+    .set-list-element-note,
+    .set-list-element-minutes {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 6px;
+        background-color: var(--color-base-100);
+        color: inherit;
+        font: inherit;
+    }
+
+    .set-list-element-minutes {
+        width: 90px;
+    }
+
+    /* The catalogue takes the room it needs, up to a limit, so the Insert button stays in view. */
+    .set-list-element-icons {
+        max-height: 200px;
+        gap: 6px;
+        overflow-y: auto;
+    }
+
+    .set-list-element-actions {
+        margin-top: 4px;
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            height: auto;
+            padding: 4px 10px;
+        }
+    }
+}
+
+/* The mini editor of one entry, shown in the popup the description line opens. */
+.set-list-entry-editor {
+    gap: 8px;
+    width: min(420px, calc(var(--popup-viewport-width, 100vw) - 48px));
+
+    .set-list-entry-editor-note {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 6px;
+        background-color: var(--color-base-100);
+        color: inherit;
+        font: inherit;
+        font-size: 10pt;
+        resize: vertical;
+    }
+
+    .set-list-entry-editor-icons {
+        max-height: 240px;
+        gap: 6px;
+        overflow-y: auto;
+    }
+}
+
+.set-list-icon-group {
+    gap: 2px;
+}
+
+.set-list-icon-group-caption {
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.set-list-icon-row {
+    gap: 3px;
+}
+
+.set-list-icon-choice {
+    box-sizing: border-box;
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-base-300);
+    border-radius: 6px;
+    color: inherit;
+
+    .icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    &:hover {
+        border-color: var(--color-primary);
+    }
+
+    &.is-selected {
+        border-color: var(--color-primary);
+        background-color: color-mix(in srgb, var(--color-primary) 15%, var(--color-base-100));
+        color: var(--color-primary);
+    }
+}
+
+/* The read-only facts about a score: the cards and the set-list editor's rows share this row of pills. */
+.score-meta {
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+    height: 18px;
+
+    .score-meta-tag {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 3px;
+        box-sizing: border-box;
+        padding: 0 6px;
+        border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+        border-radius: 999px;
+        background-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-base-100));
+        color: color-mix(in srgb, var(--color-accent) 70%, var(--color-base-content));
+        font-size: 8pt;
+        font-variant-numeric: tabular-nums;
+        line-height: 16px;
+        white-space: nowrap;
+
+        /* The icon of the framework floors its box at 16 px and follows the font size above that, so the floor has to
+           come off for the small pills. */
+        .score-meta-tag-icon {
+            flex: 0 0 auto;
+            min-width: 0;
+            min-height: 0;
+            font-size: 12px;
+            opacity: 0.75;
+        }
+    }
+
+    /* The length is derived from tempo and bars rather than stated by the score itself, so its pill sits further back
+       than the others: a lighter ground and a fainter frame. */
+    .score-meta-tag-length {
+        border-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+        background-color: color-mix(in srgb, var(--color-accent) 5%, var(--color-base-100));
+    }
+}
+
+/* The labelled edit switch of the collection: a status dot and the mode it stands for. The card's tags and the set
+   list's running order are switched with the same control, so both edit modes read the same. The pill shape is set
+   here explicitly: daisyUI rounds a button with --radius-field (6 px), or with the corners a join group hands it. */
+.edit-switch {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    box-sizing: border-box;
+    width: auto;
+    min-width: auto;
+    height: 26px;
+    min-height: 26px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    .edit-switch-dot {
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: #b4b4b4;
+    }
+
+    .edit-switch-label {
+        transform: translateY(-0.04em);
+    }
+
+    &.is-active {
+        z-index: 1;
+        border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+        background-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-base-100));
+
+        .edit-switch-dot {
+            background-color: var(--color-primary);
+        }
+    }
+}
+
 #libraryPaneContent {
     gap: 8px;
     height: 100%;
-    padding: 8px;
-    width: 25vw;
-    min-width: 250px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
 
     .score-library-header {
         flex: 0 0 auto;
@@ -73,172 +694,678 @@
         .score-library-header-actions {
             flex: 0 0 auto;
             align-items: center;
-            gap: 4px;
+            gap: 0;
             margin-left: auto;
         }
     }
 
-    .score-library-selector {
+    /* The header's two actions are square buttons that share one border, so the bundle reads as one control. */
+    .score-library-header-actions .btn.imageOnly {
+        box-sizing: border-box;
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+        min-height: 32px;
+        padding: 0;
+        margin: 0;
+    }
+
+    .score-library-header-actions .icon {
+        color: inherit;
+        font-size: 18px;
+        min-width: 18px;
+        min-height: 18px;
+    }
+
+    /* Without the overlap the two 1 px borders of the neighbours read as a double line. */
+    .score-library-header-actions .btn + .btn {
+        margin-inline-start: -1px;
+    }
+
+    .score-filter-row-actions .btn.imageOnly {
+        box-sizing: border-box;
+        width: 24px;
+        min-width: 24px;
+        height: 24px;
+        min-height: 24px;
+        padding: 0;
+        margin: 0;
+    }
+
+    /* The selector above the cards: All Scores and one pill per set list, scrolling horizontally when needed. */
+    .set-list-section {
+        flex: 0 0 auto;
+        gap: 4px;
+        min-width: 0;
+        margin-top: 8px;
+    }
+
+    .set-list-bar {
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .set-list-bar-label {
+        flex: 0 0 auto;
+        font-size: 10pt;
+        font-weight: 600;
+    }
+
+    .set-list-tabs {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        padding-bottom: 2px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+
+    /* A fade at the right edge signals that more pills follow. */
+    .set-list-tabs-cut {
+        mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    }
+
+    /* The pill is the frame the tab and its delete button share, so both sit inside one rounded border. */
+    .set-list-pill {
+        display: inline-flex;
         flex: 0 0 auto;
         align-items: center;
-        gap: 2px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 999px;
+        background-color: var(--color-base-100);
+        color: inherit;
+        font-size: 10pt;
+        white-space: nowrap;
 
-        .score-library-tag-selector {
+        &:hover {
+            border-color: var(--color-primary);
+        }
+
+        .set-list-pill-select {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border: none;
+            border-radius: 999px;
+            background: none;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 2px solid var(--color-primary);
+                outline-offset: -2px;
+            }
+        }
+
+        .set-list-pill-count {
+            padding: 0 5px;
+            border-radius: 999px;
+            background-color: var(--color-base-300);
+            font-size: 8pt;
+        }
+
+        /* The cross sits on the active pill without a surface of its own: no frame, no fill, no shadow. */
+        .set-list-pill-delete {
+            flex: 0 0 auto;
+            box-sizing: border-box;
+            width: 18px;
+            min-width: 18px;
+            height: 18px;
+            min-height: 18px;
+            margin: 0 5px 0 0;
+            padding: 0;
+            border: none;
+            border-radius: 50%;
+            background: none;
+            box-shadow: none;
+            color: inherit;
+            transition: background-color 0.15s ease;
+
+            .icon {
+                min-width: 0;
+                min-height: 0;
+                font-size: 13px;
+                color: inherit;
+            }
+
+            /* Only on hover does a faint tint of the pill's text colour appear under the cross. */
+            &:hover {
+                background-color: color-mix(in srgb, currentColor 20%, transparent);
+            }
+        }
+    }
+
+    .set-list-pill-active {
+        border-color: var(--color-primary);
+        background-color: var(--color-primary);
+        color: var(--color-primary-content);
+
+        .set-list-pill-count {
+            background-color: color-mix(in srgb, var(--color-primary-content) 25%, transparent);
+        }
+    }
+
+    /* The switch follows its row: the pills beside it are content-sized, so the switch takes their padding and font
+       size instead of the fixed height it has beside the square buttons of a card. */
+    .edit-switch {
+        height: auto;
+        min-height: auto;
+        padding: 4px 10px;
+        font-size: 10pt;
+    }
+
+    /* The round button that opens the form for a new set list. Its colours are the default button style the
+       framework gives it. */
+    .set-list-add {
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: 24px;
+        min-width: 24px;
+        height: 24px;
+        min-height: 24px;
+        margin: 0;
+        padding: 0;
+
+        /* The framework paints an icon with the text colour of the theme; on a coloured button the surface's colour
+           belongs here. */
+        > .icon {
+            color: inherit;
+        }
+    }
+
+    .set-list-notice {
+        padding-left: 4px;
+        font-size: 9pt;
+        color: var(--color-warning);
+    }
+
+    /* The manual tag filter: its summary and one row per AND group. The rows are OR-ed. */
+    .score-filter {
+        flex: 0 0 auto;
+        gap: 4px;
+    }
+
+    .score-filter-summary {
+        /* One height for the whole row, so the Reset button does not make it taller when it appears. */
+        --score-filter-summary-height: 20px;
+
+        gap: 6px;
+        min-width: 0;
+        min-height: var(--score-filter-summary-height);
+        flex-wrap: wrap;
+        margin: 4px 0;
+
+        .score-filter-icon {
+            flex: 0 0 auto;
+            font-size: 18px;
+            color: var(--color-primary);
+        }
+
+        .score-filter-count {
+            flex: 0 0 auto;
+            font-size: 10pt;
+            font-weight: 600;
+            line-height: var(--score-filter-summary-height);
+        }
+
+        .score-filter-reset {
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 4px;
+            height: var(--score-filter-summary-height);
+            margin: 0 0 0 auto;
+            padding: 0 8px;
+            border: none;
+            background: none;
+            color: var(--color-primary);
+            font-size: 10pt;
+        }
+    }
+
+    .score-filter-row {
+        gap: 2px;
+        min-width: 0;
+    }
+
+    /* The filter keeps 4px between its children, so two rows add the rest of their 8px gap. */
+    .score-filter-row + .score-filter-row {
+        margin-top: 4px;
+    }
+
+    .score-filter-line {
+        gap: 8px;
+        min-width: 0;
+
+        .score-filter-tags {
             flex: 1 1 auto;
             min-width: 0;
         }
+    }
 
-        /* The drag handle of the tag combination. */
-        .score-library-drag-handle {
-            display: inline-flex;
-            flex: 0 0 auto;
-            align-items: center;
-            color: var(--color-base-content);
-            opacity: 0.4;
+    /* The two buttons that follow their row: one appends a row below it, the other removes the row. They form one
+       joined pair, like the actions elsewhere in the library. */
+    .score-filter-row-actions {
+        flex: 0 0 auto;
+        align-self: center;
+        gap: 0;
+
+        /* As tall as the tag field beside them: its 10 pt text line (20 px), its 2 px padding and its 1 px border. */
+        .btn.imageOnly {
+            width: 30px;
+            min-width: 30px;
+            height: 26px;
+            min-height: 26px;
+        }
+
+        /* Without the overlap the two 1 px borders of the neighbours read as a double line. */
+        .btn + .btn {
+            margin-inline-start: -1px;
         }
     }
 
-    .score-library-sort {
-        flex: 0 0 auto;
-        align-items: center;
-        justify-content: flex-end;
-    }
-
-    /* The area below the score list that holds the favourite combinations. */
-    .score-library-favourites {
-        flex: 0 0 auto;
-        min-height: 64px;
-        padding: 8px;
-        border: 1px dashed var(--color-base-300);
-        border-radius: 8px;
-
-        .label {
-            font-size: 10pt;
-            opacity: 0.6;
-        }
+    .score-filter-missing {
+        padding-left: 4px;
+        font-size: 9pt;
+        color: var(--color-warning);
     }
 }
 
-#scoreTreeHost {
+/* The cards and the set-list editor share the width of the pane while the editor is open. The row wraps instead of
+   squeezing both: a narrow pane puts them below each other, each keeping half of the height. */
+#scoreListSplit {
     flex: 1 1 auto;
+    flex-wrap: wrap;
     min-height: 0;
+    min-width: 0;
+    gap: 12px;
+}
 
+#scoreCardsHost {
+    flex: 1 1 320px;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    gap: 8px;
+    padding-right: 4px;
+
+    /* A card follows its content instead of jumping: a description that appears or a tag that leaves changes its
+       height smoothly. The keyword `auto` only interpolates where the browser understands `interpolate-size`; without
+       it the height simply changes at once. */
+    interpolate-size: allow-keywords;
+
+    /* Loading, a failed request and an unusable filter each say what happened instead of showing an empty list. */
+    .score-list-loading {
+        gap: 8px;
+        padding: 8px 4px;
+        font-size: 11pt;
+        opacity: 0.8;
+    }
+
+    .score-list-problem {
+        gap: 6px;
+        padding: 8px 4px;
+        color: var(--color-base-content);
+
+        .label {
+            font-size: 11pt;
+        }
+
+        .score-filter-reset {
+            align-self: flex-start;
+            align-items: center;
+            gap: 4px;
+            height: auto;
+            margin: 0;
+            padding: 2px 8px;
+            border: none;
+            background: none;
+            color: var(--color-primary);
+            font-size: 10pt;
+        }
+    }
+
+    /* An empty list says so in one centred line inside a thin frame that hugs the text. */
     .score-list-empty {
-        margin: 4px 0 0 4px;
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-self: center;
+        max-width: 100%;
+        margin: auto;
+        padding: 8px 14px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 8px;
+        text-align: center;
         opacity: 0.7;
     }
 
-    .score-tree-entry {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        min-width: 0;
-        width: 100%;
-        padding: 3px 0;
-        font-size: 12pt;
+    .score-card {
+        flex: 0 0 auto;
+        gap: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 12px;
+        background-color: var(--color-base-100);
         user-select: none;
 
-        .score-entry-main {
-            align-items: center;
-            gap: 4px;
-            min-width: 0;
-            width: 100%;
+        /* A card changes its height with its content, and the height above blends between the two; the content has to
+           stay inside the frame while the height follows it. */
+        overflow: hidden;
+        transition: height 500ms ease-out;
+
+        &:hover {
+            border-color: var(--color-primary);
         }
 
-        /* The badges wrap, so the row grows with them. */
-        .score-entry-tags {
-            align-items: center;
-            gap: 3px;
-            min-width: 0;
-            width: 100%;
-            margin-top: 2px;
+        /* A card the new view dropped keeps the place it held, so it fades out there while the cards that remain take
+           its room. It takes no pointer while it goes. */
+        &.score-card-leaving {
+            pointer-events: none;
+            z-index: 1;
         }
+    }
+
+    /* A pause or an announcement between two score cards. Its dashed frame and lighter ground read as a between-stop:
+       part of the running order, but not a score. */
+    .set-list-element-card {
+        flex: 0 0 auto;
+        gap: 8px;
+        padding: 8px 12px;
+        border: 1px dashed var(--color-base-300);
+        border-radius: 12px;
+        background-color: color-mix(in srgb, var(--color-primary) 4%, var(--color-base-100));
+        font-size: 10pt;
+        user-select: none;
+    }
+
+    .set-list-element-card-position {
+        flex: 0 0 auto;
+        padding: 0 8px;
+        border: none;
+        border-radius: 999px;
+        background-color: var(--color-base-300);
+        font-size: 9pt;
+        opacity: 0.6;
+    }
+
+    .set-list-element-card-icon {
+        flex: 0 0 auto;
+        color: var(--color-primary);
+        font-size: 18px;
+        opacity: 0.9;
+    }
+
+    .set-list-element-card-note {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: 600;
+    }
+
+    .set-list-element-card-length {
+        flex: 0 0 auto;
+        opacity: 0.75;
+    }
+
+    .score-card-header {
+        gap: 8px;
+        min-width: 0;
+        width: 100%;
+    }
+
+    /* The membership checkbox of the set-list edit mode, leading the card it puts into the edited list. */
+    .score-card-member {
+        flex: 0 0 auto;
+        align-self: flex-start;
+        margin-top: 12px;
+        cursor: pointer;
+    }
+
+    .score-card-icon {
+        flex: 0 0 auto;
+        align-self: flex-start;
+        box-sizing: border-box;
+        width: 40px;
+        height: 40px;
+        padding: 7px;
+        border-radius: 50%;
+        background-color: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
+        color: var(--color-primary);
+    }
+
+    .score-card-identity {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 2px;
+    }
+
+    .score-card-title-row {
+        gap: 6px;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .score-card-position {
+        flex: 0 0 auto;
+        padding: 0 8px;
+        border-radius: 999px;
+        background-color: var(--color-base-200);
+        font-size: 9pt;
+        opacity: 0.8;
+    }
+
+    .score-card-open {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        justify-content: flex-start;
+        border: none;
+        background: none;
+        box-shadow: none;
+        font-size: 13pt;
+        font-weight: 600;
+        text-align: left;
+        color: var(--color-base-content);
+
+        .score-card-name {
+            display: block;
+            min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        &:hover .score-card-name {
+            text-decoration: underline;
+        }
+    }
+
+    /* The name of a card that cannot be opened is plain text, in the size and weight the button would have. */
+    .score-card-name-static {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--color-base-content);
+        font-size: 13pt;
+        font-weight: 600;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    /* The badges wrap, so a card grows with them. */
+    /* The tag row keeps one height in both states, so switching a card into edit mode does not resize it. */
+    .score-card-tags {
+        align-items: center;
+        gap: 3px;
+        min-width: 0;
+        width: 100%;
+        height: 24px;
+        min-height: 24px;
+        margin: 3px 0;
+    }
+
+    /* The card's actions: one joined group of small square buttons, the edit switch first. */
+    .score-card-actions {
+        flex: 0 0 auto;
+        margin-left: auto;
 
         .btn {
+            box-sizing: border-box;
+            width: 26px;
+            min-width: 26px;
+            height: 26px;
+            min-height: 26px;
             margin: 0;
             padding: 0;
-            height: auto;
-
-            .icon:is(svg) {
-                font-size: 22px;
-            }
+            color: inherit;
         }
 
-        .label {
-            display: block;
-            flex: 1 1 auto;
-            color: currentColor;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+        /* The neighbours share one border: without the overlap their two 1 px borders read as a double line. */
+        .btn + .btn {
+            margin-inline-start: -1px;
+        }
+
+        /* The edit switch is the one labelled button of the group: it takes the height of the square buttons beside
+           it, but its own width from the caption. The gap keeps it apart from the actions it is not part of. */
+        .edit-switch {
+            width: auto;
+            min-width: auto;
+            margin-inline-end: 8px;
+            padding: 0 10px;
+        }
+
+        /* The button after the switch starts a new group, so it keeps its border instead of overlapping by a pixel. */
+        .edit-switch + .btn {
+            margin-inline-start: 0;
+        }
+
+        .icon {
+            color: inherit;
+        }
+    }
+
+    /* What the entry says in the set list the collection shows: the icon its author picked and the description. */
+    .score-card-description {
+        gap: 5px;
+        min-width: 0;
+        padding: 0 8px;
+        color: var(--color-base-content);
+        font-size: 10pt;
+        opacity: 0.85;
+
+        .score-card-description-icon {
+            flex: 0 0 auto;
+            font-size: 13px;
+            opacity: 0.8;
+        }
+
+        .score-card-description-note {
             min-width: 0;
-            user-select: none;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
         }
+    }
+
+    .score-card-lineup-toggle {
+        justify-content: flex-start;
+        gap: 6px;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        padding: 4px 8px;
+        border: none;
+        border-radius: 8px;
+        background-color: var(--color-base-200);
+        color: var(--color-base-content);
+        font-size: 10pt;
+        text-align: left;
 
         .icon:is(svg) {
             flex: 0 0 auto;
+            color: var(--color-primary);
         }
 
-        .action-box {
-            display: flex;
-            justify-content: flex-end;
+        .score-card-lineup-caption {
+            flex: 1 1 auto;
+            font-weight: 600;
+        }
+
+        .score-card-chevron {
+            transition: transform 500ms ease-out;
+        }
+    }
+
+    .score-card-expanded .score-card-lineup-toggle .score-card-chevron {
+        transform: rotate(180deg);
+    }
+
+    /* The lineup sections sit in a grid that adds a column whenever the card is wide enough, and falls back to a
+       single column on a narrow card, so the groups stand side by side or all below each other. */
+    .score-card-lineup {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        align-items: start;
+        gap: 8px 12px;
+        padding: 2px 0 2px 6px;
+    }
+
+    .score-card-lineup-section {
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .score-card-lineup-heading {
+        gap: 6px;
+
+        .score-card-role-dot {
+            flex: 0 0 auto;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .score-card-role-caption {
+            font-size: 9pt;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            opacity: 0.8;
+        }
+    }
+
+    .score-card-track {
+        gap: 6px;
+        padding-left: 14px;
+        font-size: 11pt;
+
+        .score-card-track-icon {
+            flex: 0 0 auto;
+            width: 16px;
+            height: 16px;
+            object-fit: contain;
+        }
+
+        .score-card-track-name {
+            min-width: 0;
             overflow: hidden;
-            min-width: fit-content;
-
-            > .actionButton,
-            > .dropdown-host > .btn {
-                top: 1px;
-                right: 0;
-                width: 20px;
-                min-width: 0;
-                min-height: 0;
-                margin: 0;
-                border: none;
-                color: var(--color-primary);
-                background-color: transparent;
-            }
-
-            > .actionButton:first-of-type {
-                margin-left: auto;
-            }
-        }
-
-        &:hover .action-box > .actionButton:hover .icon {
-            color: var(--color-primary);
-            border: 1px solid var(--color-primary);
-            border-radius: 4px;
+            white-space: nowrap;
+            text-overflow: ellipsis;
         }
     }
 
-    .scoreTreeIcon {
-        font-size: 24px;
-
-        &.score {
-            color: var(--color-primary);
-        }
-    }
-
-    .tabulator-row:hover .action-box {
-        display: flex;
-    }
-
-    .tabulator {
-        .tabulator-cell {
-            display: flex;
-            align-items: center;
-        }
-
-        .tabulator-tableholder .tabulator-table {
-            background: none;
-
-            .tabulator-row {
-                background: none;
-
-                &.tabulator-selected {
-                    background-color: var(--selection-background);
-                }
-            }
-        }
+    .score-card-lineup-note {
+        padding-left: 14px;
+        font-size: 10pt;
+        opacity: 0.7;
     }
 
     /* ---- Permission indicator ---- */
@@ -248,8 +1375,6 @@
         align-items: center;
         gap: 2px;
         flex: 0 0 auto;
-        margin-left: auto;
-        margin-right: 4px;
         cursor: default;
         opacity: 0.7;
 
@@ -291,6 +1416,9 @@
 #permissionEditor {
     padding: 16px;
 
+    /* The editor grows with its content, so a long group name widens the popup instead of being cut off. */
+    max-width: calc(var(--popup-viewport-width, 100vw) - 16px);
+
     #permissionEditorHeader {
         font-size: 1rem;
         font-weight: bold;
@@ -325,7 +1453,6 @@
         align-content: flex-start;
         gap: 4px;
         min-height: 36px;
-        max-width: 250px;
         padding: 4px;
         border: 1px dashed var(--color-base-300, #ccc);
         border-radius: 4px;
@@ -1096,6 +2223,7 @@
 
 /* The signet drifts slightly, the badge ring pulses, so the eye finds the dialog without aggressive motion. */
 @keyframes email-confirmation-float {
+
     0%,
     100% {
         transform: translateY(0);
@@ -1107,6 +2235,7 @@
 }
 
 @keyframes email-confirmation-ping {
+
     60%,
     100% {
         transform: scale(2.2);
@@ -1115,6 +2244,7 @@
 }
 
 @keyframes email-confirmation-pulse {
+
     0%,
     100% {
         opacity: 1;
@@ -1127,11 +2257,16 @@
 
 @media (prefers-reduced-motion: reduce) {
     #emailConfirmationDialog {
+
         .email-confirmation-signet,
         .email-confirmation-badge-ping,
         .email-confirmation-pending-dot {
             animation: none;
         }
     }
-}
 
+    /* A reader who asked for reduced motion gets the cards without the height following their content. */
+    #scoreCardsHost .score-card {
+        transition: none;
+    }
+}

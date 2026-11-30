@@ -201,6 +201,14 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             return;
         }
 
+        if (action === "listSetLists") {
+            const body = JSON.stringify({ setLists: [], readableScoreCount: 0, canCreate: true });
+
+            await route.fulfill({ status: 200, contentType: "application/json", body });
+
+            return;
+        }
+
         // Fallback — log unhandled actions so we can see what's missing.
         const unhandledAction = url.searchParams.get("action") ?? "(none)";
 
@@ -223,24 +231,18 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
 const openGroupAccess = async (page: Page): Promise<void> => {
     await page.goto("/");
     await page.click("#scoreLibraryButton");
-    await page.waitForSelector("#scoreTreeHost .score-tree-entry", { timeout: 10000 });
+    await page.waitForSelector("#scoreCardsHost .score-card", { timeout: 10000 });
 
-    const entry = page.locator("#scoreTreeHost .score-tree-entry").first();
+    const entry = page.locator("#scoreCardsHost .score-card").first();
 
     await entry.hover();
 
-    const kebab = entry.locator(".action-box button").first();
-
-    await kebab.click();
-
-    const menuItem = page.locator(".menu-item").filter({ hasText: "Group Access" });
-
-    await menuItem.click();
+    await entry.locator('.score-card-action[title="Group Access"]').click();
     await expect(page.locator("#permissionEditor")).toBeVisible({ timeout: 5000 });
 };
 
 test.describe("Permission Editor", () => {
-    test("opens via Group Access menu item on a score", async ({ page }) => {
+    test("opens via Group Access button on a score", async ({ page }) => {
         await setupPermissionApi(page);
         await openGroupAccess(page);
 

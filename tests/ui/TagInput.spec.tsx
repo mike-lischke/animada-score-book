@@ -372,4 +372,52 @@ describe("TagInput", () => {
 
         expect(onAdd).not.toHaveBeenCalled();
     });
+
+    it("holds its tags and the free text in one field in the inline shape", () => {
+        const tags: ITag[] = [{ id: 1, caption: "Alpha" }];
+
+        renderResult = render(<TagInput tags={tags} inline searchText="samba" onSearchTextChange={vi.fn()} />);
+        const field = renderResult.container.querySelector(".tag-input-inline")!;
+        const input = field.querySelector<HTMLInputElement>("input")!;
+
+        expect(field.querySelectorAll(".tag-input-tag").length).toBe(1);
+        expect(input.value).toBe("samba");
+    });
+
+    it("reports the search text instead of turning it into a tag", () => {
+        const onAdd = vi.fn();
+        const onSearchTextChange = vi.fn();
+        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 7 }];
+
+        renderResult = render(
+            <TagInput tags={[]} completions={completions} allowNew inline onAdd={onAdd}
+                onSearchTextChange={onSearchTextChange} />,
+        );
+        const input = renderResult.container.querySelector("input")!;
+
+        fireEvent.input(input, { target: { value: "App" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        expect(onSearchTextChange).toHaveBeenCalledWith("App");
+        expect(onAdd).not.toHaveBeenCalled();
+        // The text searches, so no completion list competes with it.
+        expect(renderResult.container.querySelector("ul")).toBeFalsy();
+    });
+
+    it("takes the last tag off when a delete key meets an empty search text", () => {
+        const onRemove = vi.fn();
+        const tags: ITag[] = [{ id: 1, caption: "Alpha" }, { id: 2, caption: "Beta" }];
+
+        renderResult = render(
+            <TagInput tags={tags} removable inline searchText="" onRemove={onRemove}
+                onSearchTextChange={vi.fn()} />,
+        );
+        const input = renderResult.container.querySelector("input")!;
+
+        fireEvent.keyDown(input, { key: "Backspace" });
+        expect(onRemove).toHaveBeenCalledWith(2);
+
+        fireEvent.keyDown(input, { key: "Delete" });
+        expect(onRemove).toHaveBeenCalledTimes(2);
+    });
 });

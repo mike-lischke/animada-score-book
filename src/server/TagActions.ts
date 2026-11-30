@@ -7,10 +7,15 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
 import { TagPalette } from "../core/TagPalette.js";
+import type { ITagFilterGroup } from "../core/types/tags.js";
 import { AccessLevel, EntityType, type ITokenPayload } from "./Auth.js";
 import { InstrumentTags } from "./InstrumentTags.js";
 import { type RequestContext } from "./RequestContext.js";
-import { ScoreLock } from "./ScoreLock.js";
+import { ScoreEntries } from "./ScoreEntries.js";
+import { SetListAccess, type ISetListRow } from "./SetListAccess.js";
+import { SetListEntryKind } from "./SetListEntries.js";
+import { TagFilter } from "./TagFilter.js";
+import { TagRights, type ITagRights } from "./TagRights.js";
 import { SystemTagKind, TagAccess, type ITagAccessContext, type ITagRow } from "./TagAccess.js";
 
 /** A tag as the client receives it. */
@@ -25,9 +30,24 @@ interface ITagJson {
     /** The instrument the tag stands for; set for instrument tags only. */
     instrumentTypeId?: string;
 
+    /** The set list this tag defines; absent for an ordinary metadata tag. */
+    setListId?: number;
+
     editable: boolean;
     assignable: boolean;
     usageCount: number;
+}
+
+/**
+ * What reading a requested combination yields: the groups the backend can use, and the tag ids it had to leave
+ * out. A filter is never widened silently, so an id the caller cannot use turns the request into an explicit
+ * rejection.
+ */
+interface IFilterReading {
+    groups: ITagFilterGroup[];
+
+    /** Tag ids the caller cannot use, whether they are unknown or belong to a scope the caller has no access to. */
+    ignoredTagIds: number[];
 }
 
 /**
@@ -36,12 +56,6 @@ interface ITagJson {
  * combination matches. The rules themselves live in `TagAccess`; these handlers enforce them and build the JSON.
  */
 export class TagActions {
-    /** The most AND groups one combination may hold. */
-    private static readonly maxFilterGroups = 20;
-
-    /** The most tags one AND group may hold. */
-    private static readonly maxFilterTagsPerGroup = 32;
-
     public constructor(private readonly ctx: RequestContext) { }
 
     /**
@@ -53,7 +67,7 @@ export class TagActions {
     public async handleListTags(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const user = this.ctx.getAuthUser(req);
         const context = await TagAccess.contextFor(this.ctx.auth, user);
-        const usable = await this.usableTags(context);
+        const usable = await this.usableTags(context, user);
 
         if (usable.length === 0) {
             this.ctx.sendJson(res, { tags: [] });
@@ -62,12 +76,14 @@ export class TagActions {
         }
 
         const groupNames = await this.groupNames();
+        const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
+        const rights = await TagRights.of(this.ctx.auth, user, usable);
         const usage = await this.usageCounts(user, usable.map((tag) => {
             return tag.id;
         }));
 
         const entries = usable.map((tag) => {
-            return TagActions.tagJson(context, tag, groupNames, usage.get(tag.id) ?? 0);
+            return TagActions.tagJson(tag, rights.get(tag.id), groupNames, setListIds, usage.get(tag.id) ?? 0);
         }).sort((left, right) => {
             return NameText.compare(left.name, right.name);
         });
@@ -85,27 +101,28 @@ export class TagActions {
         const user = this.ctx.getAuthUser(req);
         const context = await TagAccess.contextFor(this.ctx.auth, user);
 
-        const scopes: Array<{ groupId?: number; name: string; }> = [];
+        // Only an administrator creates tags, and every group may be the owner of one.
+        if (!TagAccess.canCreate(context)) {
+            this.ctx.sendJson(res, { scopes: [] });
 
-        if (context.isAdmin) {
-            scopes.push({ name: TagAccess.globalScopeName });
+            return;
         }
 
-        for (const groupId of context.adminGroupIds) {
-            const rows = await this.ctx.auth.adapter.query<{ name: string; }>(
-                "SELECT name FROM `groups` WHERE id = ?", [groupId],
-            );
+        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+            "SELECT id, name FROM `groups`", [],
+        );
 
-            if (rows.length > 0) {
-                scopes.push({ groupId, name: rows[0].name });
-            }
+        const scopes: Array<{ groupId?: number; name: string; }> = [{ name: TagAccess.globalScopeName }];
+        for (const row of rows) {
+            scopes.push({ groupId: row.id, name: row.name });
         }
 
         this.ctx.sendJson(res, { scopes });
     }
 
     /**
-     * Creates a tag in an owner scope. A name the caller can already use returns the existing tag instead.
+     * Creates a tag. Only an administrator may, and the tag is either the installation's own (no owner) or belongs
+     * to a group. A name the caller can already use returns the existing tag instead.
      *
      * @param req The incoming HTTP request.
      * @param res The response to write to.
@@ -114,7 +131,7 @@ export class TagActions {
         const user = this.ctx.getAuthUser(req);
         const context = await TagAccess.contextFor(this.ctx.auth, user);
 
-        if (!context.isSignedIn) {
+        if (!TagAccess.canCreate(context)) {
             this.ctx.sendError(res, "Forbidden", 403);
 
             return;
@@ -122,7 +139,7 @@ export class TagActions {
 
         const body = await this.ctx.readJsonBody(req);
         const name = this.storableName(res, body.name);
-        const groupId = TagActions.optionalId(body.groupId);
+        const ownerGroupId = TagActions.optionalId(body.groupId);
         const colourIndex = TagPalette.optionalIndex(body.colorIndex);
 
         if (name === undefined) {
@@ -135,25 +152,39 @@ export class TagActions {
             return;
         }
 
-        if (!TagAccess.canOwnScope(context, groupId)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+        if (body.groupId !== undefined && body.groupId !== null && ownerGroupId === undefined) {
+            this.ctx.sendError(res, "Invalid group id");
 
             return;
         }
 
-        const existing = await this.usableTagNamed(context, name);
+        const existing = await this.usableTagNamed(user, name);
         if (existing !== undefined) {
+            const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
+            const rights = await TagRights.of(this.ctx.auth, user, [existing]);
             this.ctx.sendJson(res, {
                 success: true, created: false,
-                tag: TagActions.tagJson(context, existing, await this.groupNames(), 0),
+                tag: TagActions.tagJson(existing, rights.get(existing.id), await this.groupNames(), setListIds, 0),
             });
 
             return;
         }
 
+        // The name is unique per owner, and the generated scope columns are what the unique key runs on.
+        const taken = await this.ctx.auth.adapter.query<{ id: number; }>(
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = 0 AND name_group_scope = IFNULL(?, 0)",
+            [name, ownerGroupId ?? null],
+        );
+
+        if (taken.length > 0) {
+            this.ctx.sendError(res, "A tag with that name already exists.", 409);
+
+            return;
+        }
+
         const result = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO tags (name, color_index, group_id) VALUES (?, ?, ?)",
-            [name, colourIndex ?? 0, groupId ?? null],
+            "INSERT INTO tags (name, color_index, owner_group_id, name_group_scope) VALUES (?, ?, ?, ?)",
+            [name, colourIndex ?? 0, ownerGroupId ?? null, ownerGroupId ?? 0],
         );
         const tagId = result.insertId;
 
@@ -169,10 +200,12 @@ export class TagActions {
             return;
         }
 
+        const rights = await TagRights.of(this.ctx.auth, user, [created]);
         this.ctx.sendJson(res, {
             success: true,
             created: true,
-            tag: TagActions.tagJson(context, created, await this.groupNames(), 0)
+            tag: TagActions.tagJson(created, rights.get(created.id), await this.groupNames(),
+                await SetListAccess.listIdsByTag(this.ctx.auth.adapter), 0),
         });
     }
 
@@ -193,9 +226,11 @@ export class TagActions {
             return;
         }
 
-        const context = await TagAccess.contextFor(this.ctx.auth, this.ctx.getAuthUser(req));
+        const user = this.ctx.getAuthUser(req);
+        const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
+        const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
-        if (!TagAccess.owns(context, tag)) {
+        if (rights.get(tag.id)?.editable !== true) {
             this.ctx.sendError(res, "Forbidden", 403);
 
             return;
@@ -222,23 +257,35 @@ export class TagActions {
         }
 
         const duplicate = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM tags WHERE name = ? AND owner_scope = IFNULL(?, 0) AND id != ?",
-            [name, tag.groupId, tagId],
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, 0) "
+            + "AND name_group_scope = IFNULL(?, 0) AND id != ?",
+            [name, tag.ownerUserId, tag.ownerGroupId, tagId],
         );
 
         if (duplicate.length > 0) {
-            this.ctx.sendError(res, "A tag with that name already exists in this scope.", 409);
+            this.ctx.sendError(res, "A tag with that name already exists.", 409);
 
             return;
         }
 
+        const previousName = tag.name;
+
         await this.ctx.auth.adapter.execute("UPDATE tags SET name = ?, color_index = ? WHERE id = ?",
             [name, colourIndex, tagId]);
 
+        // A set list carries its tag's name, so renaming the tag renames the list and is a change of the list.
+        const listId = setListIds.get(tagId);
+        if (listId !== undefined && name !== previousName) {
+            await this.ctx.auth.adapter.execute("UPDATE set_lists SET revision = revision + 1 WHERE id = ?", [listId]);
+        }
+
         const updated = await this.tagById(tagId);
+        const updatedRights = updated === undefined
+            ? undefined
+            : await TagRights.of(this.ctx.auth, user, [updated]);
         const tagJson = updated === undefined
             ? undefined
-            : TagActions.tagJson(context, updated, await this.groupNames(), 0);
+            : TagActions.tagJson(updated, updatedRights?.get(updated.id), await this.groupNames(), setListIds, 0);
 
         this.ctx.sendJson(res, { success: true, tag: tagJson });
     }
@@ -260,9 +307,10 @@ export class TagActions {
             return;
         }
 
-        const context = await TagAccess.contextFor(this.ctx.auth, this.ctx.getAuthUser(req));
+        const user = this.ctx.getAuthUser(req);
+        const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
-        if (!TagAccess.owns(context, tag)) {
+        if (rights.get(tag.id)?.editable !== true) {
             this.ctx.sendError(res, "Forbidden", 403);
 
             return;
@@ -274,9 +322,30 @@ export class TagActions {
             return;
         }
 
-        await this.ctx.auth.adapter.execute("DELETE FROM tags WHERE id = ?", [tagId]);
+        const list = await SetListAccess.forTag(this.ctx.auth.adapter, tagId);
+        if (list === undefined) {
+            await this.ctx.auth.adapter.execute("DELETE FROM tags WHERE id = ?", [tagId]);
 
-        this.ctx.sendJson(res, { success: true });
+            this.ctx.sendJson(res, { success: true });
+
+            return;
+        }
+
+        // Deleting a set-list tag deletes the list with it. The tag, its assignments and the list rows vanish through
+        // their foreign keys; the sharing rows carry no key, so they are removed here in the same transaction.
+        await this.ctx.auth.adapter.executeTransaction([
+            { sql: "DELETE FROM tags WHERE id = ?", params: [tagId] },
+            {
+                sql: "DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
+                params: [EntityType.SetList, list.id],
+            },
+            {
+                sql: "DELETE FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+                params: [EntityType.SetList, list.id],
+            },
+        ]);
+
+        this.ctx.sendJson(res, { success: true, setListId: list.id });
     }
 
     /**
@@ -292,10 +361,28 @@ export class TagActions {
             return;
         }
 
-        await this.ctx.auth.adapter.execute("INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)",
-            [resolved.scoreId, resolved.tag.id]);
+        const { tag, scoreId, list } = resolved;
 
-        this.ctx.sendJson(res, { success: true });
+        // An instrument tag follows the tracks of the score and is maintained by the backend; it is never assigned
+        // by hand, even though its global scope makes it an administrator's tag.
+        if (TagAccess.systemKind(tag) === SystemTagKind.Instrument) {
+            this.ctx.sendError(res, "Instrument tags follow the tracks of a score and cannot be assigned.", 400);
+
+            return;
+        }
+
+        if (list === undefined) {
+            await this.ctx.auth.adapter.execute("INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)",
+                [scoreId, tag.id]);
+
+            this.ctx.sendJson(res, { success: true });
+
+            return;
+        }
+
+        await this.assignSetListMember(list.id, scoreId, tag.id);
+
+        this.ctx.sendJson(res, { success: true, setListId: list.id });
     }
 
     /**
@@ -311,7 +398,7 @@ export class TagActions {
             return;
         }
 
-        const { tag, scoreId } = resolved;
+        const { tag, scoreId, list } = resolved;
 
         if (TagAccess.systemKind(tag) === SystemTagKind.Instrument
             && await InstrumentTags.isInUse(this.ctx.auth.adapter, scoreId, tag.id)) {
@@ -320,76 +407,70 @@ export class TagActions {
             return;
         }
 
-        await this.ctx.auth.adapter.execute("DELETE FROM score_tags WHERE score_id = ? AND tag_id = ?",
-            [scoreId, tag.id]);
+        if (list === undefined) {
+            await this.ctx.auth.adapter.execute("DELETE FROM score_tags WHERE score_id = ? AND tag_id = ?",
+                [scoreId, tag.id]);
 
-        this.ctx.sendJson(res, { success: true });
+            this.ctx.sendJson(res, { success: true });
+
+            return;
+        }
+
+        await this.unassignSetListMember(list.id, scoreId, tag.id);
+
+        this.ctx.sendJson(res, { success: true, setListId: list.id });
     }
 
     /**
-     * Lists the scores a tag combination matches. Every group is an AND, the groups are OR-ed, and an empty
-     * combination returns every readable score.
+     * Lists the scores a tag combination matches. Every group is an AND of its tags and its title text, the groups
+     * are OR-ed, and an empty combination returns every readable score.
      *
      * @param req The incoming HTTP request.
      * @param res The response to write to.
      */
     public async handleListScores(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const body = await this.ctx.readJsonBody(req);
-        const groups = await this.effectiveFilterGroups(req, body.groups);
+        const reading = await this.effectiveFilterGroups(req, body.groups);
 
-        if (groups === undefined) {
+        if (reading === undefined) {
             this.ctx.sendError(res, "Invalid tag combination");
 
             return;
         }
 
-        const user = this.ctx.getAuthUser(req);
-        const scores = await this.readableScores(user, groups);
-
-        if (scores.length === 0) {
-            this.ctx.sendJson(res, { scores: [] });
+        // A tag the caller cannot use would narrow the request. Answering with the scores that remain would show a
+        // wider list than asked for, so the request is rejected instead.
+        if (reading.ignoredTagIds.length > 0) {
+            this.ctx.sendJson(res, {
+                error: "The filter names tags that are not available.",
+                ignoredTagIds: reading.ignoredTagIds,
+            }, 409);
 
             return;
         }
 
-        const summaries = await this.ctx.auth.getPermissionSummaries(user, EntityType.Score,
-            scores.map((score) => {
-                return score.id;
-            }));
-
-        const context = await TagAccess.contextFor(this.ctx.auth, user);
-        const usableIds = new Set((await this.usableTags(context)).map((tag) => {
-            return tag.id;
-        }));
-        const tagIds = await this.tagIdsPerScore(scores.map((score) => {
+        const user = this.ctx.getAuthUser(req);
+        const scores = await this.readableScores(user, reading.groups);
+        const entries = await ScoreEntries.list(this.ctx.auth, user, scores.map((score) => {
             return score.id;
-        }), usableIds);
-
-        const entries = scores.map((score) => {
-            const summary = summaries.get(score.id)!;
-
-            return {
-                id: score.id,
-                name: score.name,
-                tagIds: tagIds.get(score.id) ?? [],
-                perm: summary,
-            };
-        });
+        }));
 
         this.ctx.sendJson(res, { scores: entries });
     }
 
     /**
-     * @param context The rules of the caller.
      * @param tag The tag to describe.
+     * @param rights What the caller may do with it, or undefined when the caller has no rights on it.
      * @param groupNames The group names, keyed by id.
+     * @param setListIds The list id of every set-list tag, keyed by tag id.
      * @param usageCount How many readable scores carry the tag.
      *
      * @returns The tag as the client expects it.
      */
-    private static tagJson(context: ITagAccessContext, tag: ITagRow, groupNames: Map<number, string>,
-        usageCount: number): ITagJson {
-        const groupId = tag.groupId ?? undefined;
+    private static tagJson(tag: ITagRow, rights: ITagRights | undefined, groupNames: Map<number, string>,
+        setListIds: Map<number, number>, usageCount: number): ITagJson {
+        const groupId = tag.ownerGroupId ?? undefined;
+        const editable = rights?.editable === true;
 
         return {
             id: tag.id,
@@ -399,8 +480,9 @@ export class TagActions {
             groupName: groupId === undefined ? undefined : groupNames.get(groupId),
             systemKind: TagAccess.systemKind(tag),
             instrumentTypeId: TagAccess.instrumentTypeId(tag),
-            editable: TagAccess.owns(context, tag),
-            assignable: TagAccess.canAssign(context, tag),
+            setListId: setListIds.get(tag.id),
+            editable,
+            assignable: editable,
             usageCount,
         };
     }
@@ -470,10 +552,12 @@ export class TagActions {
      * @param req The incoming HTTP request.
      * @param res The response to write to.
      *
-     * @returns The score id and the tag, or undefined when the response is already written.
+     * @returns The score id, the tag and the set list that tag defines, or undefined when the response is already
+     * written.
      */
-    private async resolveAssignment(req: IncomingMessage,
-        res: ServerResponse): Promise<{ scoreId: number; tag: ITagRow; } | undefined> {
+    private async resolveAssignment(req: IncomingMessage, res: ServerResponse): Promise<{
+        scoreId: number; tag: ITagRow; list?: ISetListRow;
+    } | undefined> {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
@@ -492,11 +576,18 @@ export class TagActions {
             return undefined;
         }
 
-        const context = await TagAccess.contextFor(this.ctx.auth, user);
         const tag = await this.tagById(tagId);
 
-        // An unusable tag answers 404 like an unknown one, so its existence does not leak.
-        if (tag === undefined || !TagAccess.canUse(context, tag)) {
+        if (tag === undefined) {
+            this.ctx.sendError(res, "Tag not found", 404);
+
+            return undefined;
+        }
+
+        // Both answers come from one place: a set-list tag follows its list, every other tag its own rules.
+        const rights = (await TagRights.of(this.ctx.auth, user, [tag])).get(tag.id);
+
+        if (rights?.readable !== true) {
             this.ctx.sendError(res, "Tag not found", 404);
 
             return undefined;
@@ -506,71 +597,57 @@ export class TagActions {
             "SELECT id FROM scores WHERE id = ?", [scoreId],
         );
 
-        if (scores.length === 0) {
+        // A score the caller cannot read answers like an unknown one, so tagging never touches invisible content.
+        const readable = await this.ctx.auth.checkPermission(user, EntityType.Score, scoreId, AccessLevel.Read);
+
+        if (scores.length === 0 || !readable) {
             this.ctx.sendError(res, "Score not found", 404);
 
             return undefined;
         }
 
-        const allowed = TagAccess.systemKind(tag) === SystemTagKind.Demo
-            ? context.isAdmin
-            : await this.ctx.auth.checkPermission(user, EntityType.Score, scoreId, AccessLevel.Write);
-
-        if (!allowed) {
+        // A tag is its own entity: changing it on a score follows the tag, not the score.
+        if (!rights.editable) {
             this.ctx.sendError(res, "Forbidden", 403);
 
             return undefined;
         }
 
-        if (await ScoreLock.heldByOther(this.ctx.auth.adapter, scoreId, user.userId)) {
-            this.ctx.sendError(res, "Score is locked by another user. Refresh and try again.", 409);
+        const list = await SetListAccess.forTag(this.ctx.auth.adapter, tag.id);
 
-            return undefined;
-        }
-
-        return { scoreId, tag };
+        return { scoreId, tag, list };
     }
 
     /**
-     * Drops the tag ids the caller cannot use from a combination and drops the groups that become empty that way.
+     * Reads the filter of a request and reports the tag ids it names that the caller cannot use.
      *
      * @param req The incoming HTTP request.
      * @param rawGroups The `groups` value of the request body.
      *
      * @returns The effective groups, or undefined when the request is not a valid combination.
      */
-    private async effectiveFilterGroups(req: IncomingMessage, rawGroups: unknown): Promise<number[][] | undefined> {
+    private async effectiveFilterGroups(req: IncomingMessage,
+        rawGroups: unknown): Promise<IFilterReading | undefined> {
         if (rawGroups === undefined) {
-            return [];
+            return { groups: [], ignoredTagIds: [] };
         }
 
-        if (!Array.isArray(rawGroups) || rawGroups.length > TagActions.maxFilterGroups) {
+        const groups = TagFilter.readGroups(rawGroups);
+        if (groups === undefined) {
             return undefined;
         }
 
-        const context = await TagAccess.contextFor(this.ctx.auth, this.ctx.getAuthUser(req));
-        const usableIds = new Set((await this.usableTags(context)).map((tag) => {
+        const user = this.ctx.getAuthUser(req);
+        const context = await TagAccess.contextFor(this.ctx.auth, user);
+        const usableIds = new Set((await this.usableTags(context, user)).map((tag) => {
             return tag.id;
         }));
 
-        const groups: number[][] = [];
-        for (const rawGroup of rawGroups) {
-            if (!Array.isArray(rawGroup) || rawGroup.length > TagActions.maxFilterTagsPerGroup) {
-                return undefined;
-            }
+        const ignoredTagIds = TagFilter.tagIds(groups).filter((tagId) => {
+            return !usableIds.has(tagId);
+        });
 
-            const group = rawGroup.map((value) => {
-                return Number(value);
-            }).filter((value) => {
-                return Number.isInteger(value) && usableIds.has(value);
-            });
-
-            if (group.length > 0) {
-                groups.push(Array.from(new Set(group)));
-            }
-        }
-
-        return groups;
+        return { groups, ignoredTagIds };
     }
 
     /**
@@ -580,23 +657,11 @@ export class TagActions {
      * @returns The readable scores the combination matches, ordered by name.
      */
     private async readableScores(user: ITokenPayload | undefined,
-        groups: number[][]): Promise<Array<{ id: number; name: string; }>> {
-        const conditions: string[] = [];
-        const params: unknown[] = [];
-
-        for (const group of groups) {
-            const placeholders = group.map(() => {
-                return "?";
-            }).join(", ");
-
-            conditions.push(`s.id IN (SELECT score_id FROM score_tags WHERE tag_id IN (${placeholders}) `
-                + "GROUP BY score_id HAVING COUNT(DISTINCT tag_id) = ?)");
-            params.push(...group, group.length);
-        }
-
-        const where = conditions.length === 0 ? "" : ` WHERE ${conditions.join(" OR ")}`;
+        groups: readonly ITagFilterGroup[]): Promise<Array<{ id: number; name: string; }>> {
+        const condition = TagFilter.scoreCondition(groups);
+        const where = condition.sql.length === 0 ? "" : ` WHERE ${condition.sql}`;
         const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
-            `SELECT s.id, s.name FROM scores s${where}`, params,
+            `SELECT s.id, s.name FROM scores s${where}`, condition.params,
         );
 
         const summaries = await this.ctx.auth.getPermissionSummaries(user, EntityType.Score, rows.map((row) => {
@@ -647,75 +712,109 @@ export class TagActions {
     }
 
     /**
-     * @param scoreIds The scores to look at.
-     * @param usableIds The tag ids the caller can use; everything else stays invisible.
+     * Adds a score to a set list: the tag assignment and the appended place are stored together, so the list never
+     * holds a member without a position. A score that already carries the tag keeps its place.
      *
-     * @returns The usable tag ids of every score.
+     * @param listId The list of the assigned tag.
+     * @param scoreId The score that receives the tag.
+     * @param tagId The set-list tag.
      */
-    private async tagIdsPerScore(scoreIds: number[], usableIds: Set<number>): Promise<Map<number, number[]>> {
-        const result = new Map<number, number[]>();
-
-        if (scoreIds.length === 0) {
-            return result;
-        }
-
-        const placeholders = scoreIds.map(() => {
-            return "?";
-        }).join(", ");
-        const rows = await this.ctx.auth.adapter.query<{ scoreId: number; tagId: number; }>(
-            `SELECT score_id AS scoreId, tag_id AS tagId FROM score_tags WHERE score_id IN (${placeholders})`,
-            scoreIds,
+    private async assignSetListMember(listId: number, scoreId: number, tagId: number): Promise<void> {
+        const assigned = await this.ctx.auth.adapter.query<{ scoreId: number; }>(
+            "SELECT score_id AS scoreId FROM score_tags WHERE score_id = ? AND tag_id = ?", [scoreId, tagId],
         );
 
-        for (const row of rows) {
-            if (!usableIds.has(row.tagId)) {
-                continue;
-            }
-
-            const ids = result.get(row.scoreId) ?? [];
-            ids.push(row.tagId);
-            result.set(row.scoreId, ids);
+        if (assigned.length > 0) {
+            return;
         }
 
-        return result;
+        // A newly tagged score is appended; the position is read before the transaction so the insert stays a
+        // single statement. A tie can only come from two simultaneous assignments and is broken by the score id.
+        const rows = await this.ctx.auth.adapter.query<{ position: number; }>(
+            "SELECT COALESCE(MAX(position), 0) + 1 AS position FROM set_list_entries WHERE set_list_id = ?",
+            [listId],
+        );
+        const position = rows[0]?.position ?? 1;
+
+        await this.ctx.auth.adapter.executeTransaction([
+            { sql: "INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)", params: [scoreId, tagId] },
+            {
+                sql: "INSERT IGNORE INTO set_list_entries (set_list_id, kind, score_id, position) VALUES (?, ?, ?, ?)",
+                params: [listId, SetListEntryKind.Score, scoreId, position],
+            },
+            { sql: "UPDATE set_lists SET revision = revision + 1 WHERE id = ?", params: [listId] },
+        ]);
+    }
+
+    /**
+     * Removes a score from a set list: the tag assignment and the place go together, so a score that is tagged
+     * again later starts at the end.
+     *
+     * @param listId The list of the removed tag.
+     * @param scoreId The score that loses the tag.
+     * @param tagId The set-list tag.
+     */
+    private async unassignSetListMember(listId: number, scoreId: number, tagId: number): Promise<void> {
+        const assigned = await this.ctx.auth.adapter.query<{ scoreId: number; }>(
+            "SELECT score_id AS scoreId FROM score_tags WHERE score_id = ? AND tag_id = ?", [scoreId, tagId],
+        );
+
+        if (assigned.length === 0) {
+            return;
+        }
+
+        await this.ctx.auth.adapter.executeTransaction([
+            {
+                sql: "DELETE FROM score_tags WHERE score_id = ? AND tag_id = ?", params: [scoreId, tagId],
+            },
+            {
+                sql: "DELETE FROM set_list_entries WHERE set_list_id = ? AND score_id = ?",
+                params: [listId, scoreId],
+            },
+            { sql: "UPDATE set_lists SET revision = revision + 1 WHERE id = ?", params: [listId] },
+        ]);
     }
 
     /**
      * @param context The rules of the caller.
+     * @param user The caller the list rules are read for, which decide about the set-list tags.
      *
      * @returns The tags the caller can use.
      */
-    private async usableTags(context: ITagAccessContext): Promise<ITagRow[]> {
+    private async usableTags(context: ITagAccessContext,
+        user: ITokenPayload | undefined): Promise<ITagRow[]> {
         if (!context.isSignedIn) {
             return [];
         }
 
         const tags = await this.ctx.auth.adapter.query<ITagRow>(
-            "SELECT id, name, color_index AS colorIndex, group_id AS groupId, "
-            + "system_key AS systemKey FROM tags", [],
+            "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
+            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags", [],
         );
 
-        return tags.filter((tag) => {
-            return TagAccess.canUse(context, tag);
-        });
+        return TagRights.readable(this.ctx.auth, user, tags);
     }
 
     /**
-     * @param context The rules of the caller.
+     * @param user The authenticated caller, or undefined for a visitor.
      * @param name The name to look for.
      *
      * @returns The tag with that name the caller can use, if there is one. The name is compared by the column
      * collation, which ignores case.
      */
-    private async usableTagNamed(context: ITagAccessContext, name: string): Promise<ITagRow | undefined> {
+    private async usableTagNamed(user: ITokenPayload | undefined, name: string): Promise<ITagRow | undefined> {
         const rows = await this.ctx.auth.adapter.query<ITagRow>(
-            "SELECT id, name, color_index AS colorIndex, group_id AS groupId, "
-            + "system_key AS systemKey FROM tags WHERE name = ?", [name],
+            "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
+            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags WHERE name = ?", [name],
         );
 
-        return rows.find((tag) => {
-            return TagAccess.canUse(context, tag);
+        // A set-list tag is never adopted as an ordinary one, so a list never enters the catalogue by its name.
+        const listIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
+        const catalogue = rows.filter((tag) => {
+            return !listIds.has(tag.id);
         });
+
+        return (await TagRights.readable(this.ctx.auth, user, catalogue))[0];
     }
 
     /**
@@ -725,8 +824,8 @@ export class TagActions {
      */
     private async tagById(tagId: number): Promise<ITagRow | undefined> {
         const rows = await this.ctx.auth.adapter.query<ITagRow>(
-            "SELECT id, name, color_index AS colorIndex, group_id AS groupId, "
-            + "system_key AS systemKey FROM tags WHERE id = ?", [tagId],
+            "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
+            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags WHERE id = ?", [tagId],
         );
 
         return rows.length > 0 ? rows[0] : undefined;

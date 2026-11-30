@@ -62,6 +62,17 @@ export class NameText {
     }
 
     /**
+     * @param name The name to search in.
+     * @param text The text to look for.
+     *
+     * @returns Whether the name contains the text. Case and accents do not count, which is what a `LIKE` comparison
+     * against the name column of the database does as well.
+     */
+    public static contains(name: string, text: string): boolean {
+        return NameText.fold(name).includes(NameText.fold(text));
+    }
+
+    /**
      * @param left The first name.
      * @param right The second name.
      *
@@ -69,5 +80,15 @@ export class NameText {
      */
     public static compare(left: string, right: string): number {
         return NameText.collator.compare(left, right);
+    }
+
+    /**
+     * @param value The name to fold.
+     *
+     * @returns The name in lower case and without diacritics, so two names the collation counts as equal end up
+     * identical. A collator compares whole names, which a search inside a name cannot use.
+     */
+    private static fold(value: string): string {
+        return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     }
 }

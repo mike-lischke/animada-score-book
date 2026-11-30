@@ -35,6 +35,9 @@ export interface ITagInfo {
     /** The instrument type id; set for instrument tags only, which map an instrument to its tag. */
     readonly instrumentTypeId?: string;
 
+    /** The set list this tag defines; absent for an ordinary metadata tag. */
+    readonly setListId?: number;
+
     /** The current user owns the tag's scope, so they may rename, recolour and delete it. */
     readonly editable: boolean;
 
@@ -52,9 +55,22 @@ export interface ITagOwnerScope {
 }
 
 /**
- * A tag filter: an OR of AND groups, so `[[a, b], [c]]` means `(a AND b) OR c`. It is stored exactly as it is, so
- * a favourite restores what the user picked.
+ * One AND group of a tag filter: the tags a score has to carry and the text its title has to contain. A group with
+ * neither names no condition, so it carries nothing to filter and is dropped.
+ */
+export interface ITagFilterGroup {
+    /** The tags the score has to carry, all of them. */
+    tags: number[];
+
+    /** The text the score's title has to contain. Absent when the group only names tags. */
+    text?: string;
+}
+
+/**
+ * A tag filter: an OR of AND groups, so `[{ tags: [a, b] }, { tags: [c], text: "samba" }]` means
+ * `(a AND b) OR (c AND title contains "samba")`. It is stored exactly as it is, so a favourite restores what the
+ * user picked.
  */
 export interface ITagCombination {
-    groups: number[][];
+    groups: ITagFilterGroup[];
 }

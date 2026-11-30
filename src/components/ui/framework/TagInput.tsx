@@ -11,7 +11,8 @@ import { TagPalette } from "../../../core/TagPalette.js";
 import { Button } from "./Button.js";
 import { Container } from "./Container.js";
 import { Icon } from "./Icon.js";
-import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
+import { Popup } from "./Popup.js";
+import { ComponentPlacement, UIComponent, type ICommonUIProperties } from "./UIComponent.js";
 import { UIIcon } from "./UIIcon.js";
 import { ChildAlignment, ChildWrap } from "./ui-types.js";
 
@@ -40,6 +41,9 @@ export interface ITagCompletion {
 
     /** Who owns the tag, a group name or the caption of the global scope. Shown when the name is not unique. */
     owner?: string;
+
+    /** The index of the tag's colour in {@link TagPalette}, so the picker can show the tag as its badge looks. */
+    colorIndex?: number;
 }
 
 export interface ITagInputProperties extends ICommonUIProperties {
@@ -63,6 +67,28 @@ export interface ITagInputProperties extends ICommonUIProperties {
      */
     allowNew?: boolean;
 
+    /**
+     * Offers every tag of the completion list as a pill, as soon as the field takes the focus. A filter uses this so
+     * a condition can be picked without typing anything.
+     */
+    picker?: boolean;
+
+    /** The hint the empty field shows, which says what adding a tag does there. */
+    placeholder?: string;
+
+    /**
+     * Renders the control as one bordered field that holds the tags and the free text together, like a token field:
+     * the text leads no tag and never becomes one, only a completion the picker offers adds a tag, and Backspace or
+     * Delete on the empty text takes the last tag off. Needs `onSearchTextChange`.
+     */
+    inline?: boolean;
+
+    /** The free text the inline field holds beside its tags. */
+    searchText?: string;
+
+    /** Called while the text of the inline field changes. The text never becomes a tag. */
+    onSearchTextChange?: (text: string) => void;
+
     /** The tags the input offers while typing. */
     completions?: ITagCompletion[];
 
@@ -82,6 +108,9 @@ export interface ITagInputProperties extends ICommonUIProperties {
 interface ITagInputState {
     inputValue: string;
     activeCompletionIndex: number;
+
+    /** Whether the pill list of every tag is open, which a click into the field opens. */
+    pickerOpen: boolean;
 }
 
 /**
@@ -93,6 +122,11 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     private static readonly maxCompletions = 5;
 
     private inputRef = createRef<HTMLInputElement | null>();
+    private containerRef = createRef<HTMLDivElement | null>();
+    private pickerRef = createRef<Popup | null>();
+
+    /** Whether the picker popup was asked to open, which its own state reports only a render later. */
+    private pickerShown = false;
 
     public constructor(props: ITagInputProperties) {
         super(props);
@@ -100,12 +134,19 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         this.state = {
             inputValue: "",
             activeCompletionIndex: -1,
+            pickerOpen: false,
         };
     }
 
+    public override componentDidUpdate(): void {
+        this.syncPicker();
+    }
+
     public render(): ComponentChild {
-        const { tags, readOnly, id, style, wrap = ChildWrap.Wrap } = this.props;
-        const className = this.generateFinalClassName(["tag-input"]);
+        const { tags, readOnly, id, style, wrap = ChildWrap.Wrap, inline = false } = this.props;
+        const className = this.generateFinalClassName(["tag-input", inline ? "tag-input-inline" : undefined]);
+
+        const adder = this.renderPickerTrigger();
 
         const tagRows = tags.map((tag) => {
             return this.renderTag(tag);
@@ -116,18 +157,54 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
             entry = this.renderEntry();
         }
 
+        const picker = this.renderPicker();
+
         return (
             <Container
                 id={id}
+                innerRef={this.containerRef}
                 className={className}
                 mainAlignment={ChildAlignment.Start}
+                crossAlignment={ChildAlignment.Center}
                 wrap={wrap}
                 gap="4px"
                 style={style}
+                onClick={this.handleContainerClick}
             >
+                {adder}
                 {tagRows}
                 {entry}
+                {picker}
             </Container>
+        );
+    }
+
+    /**
+     * @returns The round button that leads the field and opens the picker, or nothing when the field offers no
+     * picker. The picker opens on this button alone, so a click into the field leaves it closed.
+     */
+    private renderPickerTrigger(): ComponentChild {
+        const { picker = false, readOnly } = this.props;
+
+        if (!picker || readOnly) {
+            return undefined;
+        }
+
+        // Without a tag left to offer the button has nothing to show, so it says so instead of opening an empty list.
+        const offered = this.availableCompletions().length > 0;
+
+        return (
+            <Button
+                className="tag-input-add-button"
+                imageOnly
+                round
+                isDefault
+                title={offered ? "Add a tag" : "Every tag you can use is already in this filter"}
+                disabled={!offered}
+                onClick={this.handlePickerTrigger}
+            >
+                <Icon src={UIIcon.Add} />
+            </Button>
         );
     }
 
@@ -192,7 +269,24 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     }
 
     private renderEntry(): ComponentChild {
+        const { placeholder = "Add…", inline = false, searchText = "" } = this.props;
         const { inputValue } = this.state;
+
+        // The inline field only holds a text beside the tags, so it offers no completion list while typing.
+        if (inline) {
+            return (
+                <input
+                    ref={this.inputRef}
+                    className="tag-input-field tag-input-field-inline"
+                    value={searchText}
+                    placeholder={placeholder}
+                    onInput={this.handleSearchInput}
+                    onKeyDown={this.handleKeyDown}
+                    onFocus={this.handleFocus}
+                    onBlur={this.handleBlur}
+                />
+            );
+        }
 
         const matches = this.matchingCompletions();
         const completionRows = matches.map((completion, index) => {
@@ -214,12 +308,84 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
                     ref={this.inputRef}
                     className="du-input du-input-bordered du-input-xs tag-input-field"
                     value={inputValue}
-                    placeholder="Add…"
+                    placeholder={placeholder}
                     onInput={this.handleInput}
                     onKeyDown={this.handleKeyDown}
+                    onFocus={this.handleFocus}
+                    onBlur={this.handleBlur}
                 />
                 {completionList}
             </div>
+        );
+    }
+
+    /**
+     * @returns The popup with the pill list of every tag the field can still take, or undefined without a picker.
+     */
+    private renderPicker(): ComponentChild {
+        const { picker = false } = this.props;
+
+        if (!picker) {
+            return undefined;
+        }
+
+        const available = this.availableCompletions();
+        const pills = available.map((completion) => {
+            const key = `${completion.tagId ?? "new"}-${completion.caption}-${completion.owner ?? ""}`;
+
+            // The owner only tells same-named tags apart, so it is shown only where it matters.
+            let owner: ComponentChild = undefined;
+            if (completion.owner && this.isAmbiguousName(completion)) {
+                owner = <span className="tag-input-picker-owner">{completion.owner}</span>;
+            }
+
+            // A pill wears the colour of its tag, so the picker reads like the badges the field shows.
+            const pillStyle: CSSProperties = {};
+            const colourIndex = completion.colorIndex;
+            if (colourIndex !== undefined) {
+                pillStyle["--tag-color"] = TagPalette.colourAt(colourIndex).color;
+            }
+
+            const className = cx(
+                "tag-input-picker-pill",
+                this.classFromProperty(colourIndex !== undefined, "tag-input-picker-pill-colored"),
+            );
+
+            return (
+                <button
+                    key={key}
+                    type="button"
+                    className={className}
+                    style={pillStyle}
+                    title={completion.owner ? `${completion.caption} — ${completion.owner}` : completion.caption}
+                    // Keep the focus in the field, so the picker stays open for the next tag.
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        this.commit(completion);
+                    }}
+                >
+                    {completion.caption}
+                    {owner}
+                </button>
+            );
+        });
+
+        // The pills lie in a popup below the field, so opening them does not push the layout around.
+        return (
+            <Popup
+                ref={this.pickerRef}
+                className="tag-input-picker-popup"
+                placement={ComponentPlacement.BottomLeft}
+                showArrow={true}
+                offset={4}
+                restoreFocusOnClose={false}
+                boundsProvider={this.pickerBounds}
+                onClose={this.handlePickerClose}
+            >
+                <div className="tag-input-picker" role="listbox" aria-label="Available tags">
+                    {pills}
+                </div>
+            </Popup>
         );
     }
 
@@ -276,9 +442,16 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     }
 
     /**
-     * @returns The completions whose name starts with the typed text.
+     * @returns The completions whose name starts with the typed text. The inline field holds a search text, so it
+     * offers no completion list at all.
      */
     private matchingCompletions(): ITagCompletion[] {
+        const { inline = false } = this.props;
+
+        if (inline) {
+            return [];
+        }
+
         const typed = NameText.normalize(this.state.inputValue);
 
         if (!typed) {
@@ -310,23 +483,134 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     }
 
     private commit(completion: ITagCompletion): void {
-        const { onAdd } = this.props;
+        const { onAdd, inline = false } = this.props;
 
         onAdd?.(completion);
+
+        // The inline field keeps the text it holds: it searches titles, which adding a tag does not finish.
+        if (inline) {
+            this.inputRef.current?.focus();
+
+            return;
+        }
+
         this.setState({ inputValue: "", activeCompletionIndex: -1 }, () => {
             this.inputRef.current?.focus();
         });
     }
+
+    /** Opens the picker popup while the field wants it and there is a tag left to offer, and closes it otherwise. */
+    private syncPicker(): void {
+        const { pickerOpen } = this.state;
+        const popup = this.pickerRef.current;
+        const anchor = this.containerRef.current;
+
+        if (!popup || !anchor) {
+            return;
+        }
+
+        const show = pickerOpen && this.availableCompletions().length > 0;
+        if (show) {
+            if (!this.pickerShown) {
+                this.pickerShown = true;
+                popup.open(anchor);
+            } else {
+                popup.updatePosition(anchor);
+            }
+
+            return;
+        }
+
+        if (this.pickerShown) {
+            this.pickerShown = false;
+            popup.close(true);
+        }
+
+        // A picker with nothing left to offer is no longer wanted, so the next tag has to be asked for again.
+        if (pickerOpen && this.availableCompletions().length === 0) {
+            this.setState({ pickerOpen: false });
+        }
+    }
+
+    private pickerBounds = (): DOMRect | undefined => {
+        const { inline = false } = this.props;
+        const element = inline ? this.containerRef.current : this.inputRef.current;
+
+        return element?.getBoundingClientRect();
+    };
+
+    /** The popup closes on its own after a press beside it or Escape; the field then no longer wants it either. */
+    private handlePickerClose = (): void => {
+        const { pickerOpen } = this.state;
+
+        this.pickerShown = false;
+        if (pickerOpen) {
+            this.setState({ pickerOpen: false });
+        }
+    };
+
+    /**
+     * Opens the picker, or closes it when it is already open. The button that leads the field is the only trigger:
+     * a click into the field itself leaves the picker closed.
+     */
+    private handlePickerTrigger = (): void => {
+        const { pickerOpen } = this.state;
+
+        this.setState({ pickerOpen: !pickerOpen }, () => {
+            this.inputRef.current?.focus();
+        });
+    };
+
+    private handleFocus = (): void => {
+        const { picker = false, inline = false } = this.props;
+
+        // The picker belongs to its button in the inline field, which is what keeps a click into the text a search.
+        if (picker && !inline) {
+            this.setState({ pickerOpen: true });
+        }
+    };
+
+    private handleBlur = (): void => {
+        const { pickerOpen } = this.state;
+
+        if (pickerOpen) {
+            this.setState({ pickerOpen: false });
+        }
+    };
 
     private handleInput = (e: Event): void => {
         const target = e.target as HTMLInputElement;
         this.setState({ inputValue: target.value, activeCompletionIndex: -1 });
     };
 
+    private handleSearchInput = (e: Event): void => {
+        const { onSearchTextChange } = this.props;
+        const target = e.target as HTMLInputElement;
+
+        onSearchTextChange?.(target.value);
+    };
+
     private handleKeyDown = (e: KeyboardEvent): void => {
+        const { inline = false } = this.props;
+
+        if (inline) {
+            this.handleInlineKeyDown(e);
+
+            return;
+        }
+
         const { allowNew } = this.props;
-        const { inputValue, activeCompletionIndex } = this.state;
+        const { inputValue, activeCompletionIndex, pickerOpen } = this.state;
         const matches = this.matchingCompletions();
+
+        // Escape closes this entry, not the layer it sits in, while text, a completion list or the picker is open.
+        if (e.key === "Escape" && (inputValue.length > 0 || activeCompletionIndex >= 0 || pickerOpen)) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.setState({ inputValue: "", activeCompletionIndex: -1, pickerOpen: false });
+
+            return;
+        }
 
         if (e.key === "ArrowDown" && matches.length > 0) {
             e.preventDefault();
@@ -380,5 +664,63 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         if (allowNew) {
             this.commit({ caption });
         }
+    };
+
+    /**
+     * Handles a key of the inline field: the text only searches, so no key turns it into a tag, and the delete keys
+     * take the last tag off while the text is empty.
+     *
+     * @param e The key event of the field.
+     */
+    private handleInlineKeyDown(e: KeyboardEvent): void {
+        const { tags, removable, onRemove } = this.props;
+        const { pickerOpen } = this.state;
+        const field = e.target as HTMLInputElement;
+
+        if (e.key === "Escape" && pickerOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.setState({ pickerOpen: false });
+
+            return;
+        }
+
+        if (e.key === "Enter") {
+            e.preventDefault();
+
+            return;
+        }
+
+        if (e.key !== "Backspace" && e.key !== "Delete") {
+            return;
+        }
+
+        if (field.value.length > 0 || tags.length === 0) {
+            return;
+        }
+
+        const last = tags[tags.length - 1];
+        if (!removable || last.locked) {
+            return;
+        }
+
+        e.preventDefault();
+        onRemove?.(last.id);
+    }
+
+    /**
+     * A press into the field beside the tags puts the cursor back into the text, as a text field behaves.
+     *
+     * @param e The click event of the field.
+     */
+    private handleContainerClick = (e: MouseEvent | KeyboardEvent): void => {
+        const { inline = false } = this.props;
+        const container = this.containerRef.current;
+
+        if (!inline || container === null || e.target !== container) {
+            return;
+        }
+
+        this.inputRef.current?.focus();
     };
 }

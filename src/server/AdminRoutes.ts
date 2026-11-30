@@ -6,11 +6,12 @@
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { TagPalette } from "../core/TagPalette.js";
-import { Auth, isValidEntityType } from "./Auth.js";
+import { Auth, EntityType, isValidEntityType } from "./Auth.js";
 import type { IDbStatement } from "./database.js";
 import { EmailConfirmation } from "./EmailConfirmation.js";
 import { ConfirmationReason } from "./Mailer.js";
 import { type RequestContext } from "./RequestContext.js";
+import { SetListAccess } from "./SetListAccess.js";
 
 export class AdminRoutes {
     public constructor(private readonly ctx: RequestContext) { }
@@ -676,6 +677,21 @@ export class AdminRoutes {
             return;
         }
 
+        if (entityType === EntityType.SetList) {
+            const worldGroupId = await this.ctx.auth.getWorldGroupId();
+            const requested = Array.isArray(body.addGroups)
+                ? body.addGroups as Array<{ groupId: number; }> : [];
+            const sharesWorld = requested.some((group) => {
+                return group.groupId === worldGroupId;
+            });
+
+            if (sharesWorld) {
+                this.ctx.sendError(res, "A set list cannot be shared with the World group.", 400);
+
+                return;
+            }
+        }
+
         const isAdmin = await this.ctx.auth.isUserInAdminGroup(user.userId);
         const resolvedOwner = await this.ctx.auth.getExplicitOwner(entityType, entityId);
 
@@ -685,16 +701,33 @@ export class AdminRoutes {
             return;
         }
 
+        if (entityType === EntityType.SetList && !await this.checkSetListShare(res, entityId, body.addGroups)) {
+            return;
+        }
+
+        if (entityType === EntityType.SetList) {
+            const revision = body.revision === undefined ? undefined : Number(body.revision);
+            const row = await SetListAccess.find(this.ctx.auth.adapter, entityId);
+
+            if (row === undefined) {
+                this.ctx.sendError(res, "Set list not found", 404);
+
+                return;
+            }
+
+            if (revision !== undefined && revision !== row.revision) {
+                this.ctx.sendJson(res, {
+                    error: "The set list was changed in the meantime.", conflict: true, revision: row.revision,
+                }, 409);
+
+                return;
+            }
+        }
+
         if (body.ownerId !== undefined) {
             const newOwnerId = body.ownerId !== null ? Number(body.ownerId) : null;
 
             await this.ctx.auth.setOwner(entityType, entityId, newOwnerId);
-        }
-
-        if (Array.isArray(body.addGroups)) {
-            for (const g of body.addGroups as Array<{ groupId: number; writable: boolean; }>) {
-                await this.ctx.auth.addEntityGroup(entityType, entityId, g.groupId, g.writable);
-            }
         }
 
         if (Array.isArray(body.removeGroups)) {
@@ -703,8 +736,83 @@ export class AdminRoutes {
             }
         }
 
+        if (Array.isArray(body.addGroups)) {
+            for (const g of body.addGroups as Array<{ groupId: number; writable: boolean; }>) {
+                await this.ctx.auth.addEntityGroup(entityType, entityId, g.groupId, g.writable);
+            }
+        }
+
+        if (entityType === EntityType.SetList) {
+            const changed = body.ownerId !== undefined
+                || (Array.isArray(body.addGroups) && body.addGroups.length > 0)
+                || (Array.isArray(body.removeGroups) && body.removeGroups.length > 0);
+
+            // A changed audience is a changed list: the next edit has to see this revision.
+            if (changed) {
+                await this.ctx.auth.adapter.execute(
+                    "UPDATE set_lists SET revision = revision + 1 WHERE id = ?", [entityId],
+                );
+            }
+
+            const updated = await SetListAccess.find(this.ctx.auth.adapter, entityId);
+            this.ctx.sendJson(res, { success: true, revision: updated?.revision });
+
+            return;
+        }
+
         this.ctx.sendJson(res, { success: true });
     };
+
+    /**
+     * Checks the audience a set list is about to gain: every named group has to exist, and no group may end up
+     * holding two lists of the same name. Its members pick their lists by that name, so a second one would be
+     * indistinguishable there.
+     *
+     * @param res The response to report a refusal to.
+     * @param listId The list whose audience changes.
+     * @param addGroups The `addGroups` field of the request body.
+     *
+     * @returns Whether the share may be stored.
+     */
+    private async checkSetListShare(res: ServerResponse, listId: number, addGroups: unknown): Promise<boolean> {
+        if (!Array.isArray(addGroups) || addGroups.length === 0) {
+            return true;
+        }
+
+        const groupIds = Array.from(new Set((addGroups as Array<{ groupId: number; }>).map((group) => {
+            return group.groupId;
+        })));
+
+        const placeholders = groupIds.map(() => {
+            return "?";
+        }).join(", ");
+        const existing = await this.ctx.auth.adapter.query<{ id: number; }>(
+            `SELECT id FROM \`groups\` WHERE id IN (${placeholders})`, [...groupIds],
+        );
+
+        if (existing.length !== groupIds.length) {
+            this.ctx.sendError(res, "Forbidden", 403);
+
+            return false;
+        }
+
+        const entry = await SetListAccess.load(this.ctx.auth.adapter, listId);
+        if (entry === undefined) {
+            this.ctx.sendError(res, "Set list not found", 404);
+
+            return false;
+        }
+
+        const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, entry.tag.name, groupIds,
+            listId);
+        if (conflicting !== undefined) {
+            this.ctx.sendError(res, `The group "${conflicting}" already holds a set list with that name.`, 409);
+
+            return false;
+        }
+
+        return true;
+    }
 
     /**
      * Builds the statements that hand the tags of a group over to the administrators, so that deleting the group
@@ -717,16 +825,20 @@ export class AdminRoutes {
     private async tagTransferStatements(groupId: number): Promise<IDbStatement[]> {
         const statements: IDbStatement[] = [];
         const tags = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
-            "SELECT id, name FROM tags WHERE group_id = ?", [groupId],
+            "SELECT id, name FROM tags WHERE owner_group_id = ?", [groupId],
         );
 
         for (const tag of tags) {
             const globalRows = await this.ctx.auth.adapter.query<{ id: number; }>(
-                "SELECT id FROM tags WHERE group_id IS NULL AND name = ?", [tag.name],
+                "SELECT id FROM tags WHERE owner_user_id IS NULL AND owner_group_id IS NULL AND name = ?", [tag.name],
             );
 
             if (globalRows.length === 0) {
-                statements.push({ sql: "UPDATE tags SET group_id = NULL WHERE id = ?", params: [tag.id] });
+                // The scope column mirrors the owner, which is what the unique key over the name runs on.
+                statements.push({
+                    sql: "UPDATE tags SET owner_group_id = NULL, name_group_scope = 0 WHERE id = ?",
+                    params: [tag.id],
+                });
 
                 continue;
             }
