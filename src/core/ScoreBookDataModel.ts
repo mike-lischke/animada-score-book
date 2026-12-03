@@ -2732,7 +2732,8 @@ export class ScoreBookDataModel {
     }
 
     /**
-     * Creates a new score in the backend and adds it to the score list.
+     * Creates a new score in the backend and adds it to the score list. The arrangement the app has loaded keeps its
+     * own identity, so creating an entry does not turn the open score into it.
      *
      * @param name The name of the new score.
      * @param content The packed arrangement to store with it.
@@ -2757,10 +2758,6 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        if (this.data.arrangement) {
-            (this.data.arrangement as Arrangement).scoreId = id;
-        }
-
         const newScore: ISbDmScore = {
             type: SbDmEntityType.Score,
             id,
@@ -2776,12 +2773,12 @@ export class ScoreBookDataModel {
             },
         };
 
-        this.data.scores.push(newScore);
-        this.data.scores.sort((left, right) => {
-            return NameText.compare(left.name, right.name);
-        });
+        // The list is the backend's answer to the current filter, so the new score is brought in by asking again.
+        // Pushed in, it would land in a list whose filter it does not match, and the counted scores would stay stale.
+        await this.reloadSetLists();
+        await this.queryScores(this.scoreListCombination, this.activeSetList);
 
-        return newScore;
+        return this.findScore(id) ?? newScore;
     }
 
     /**
@@ -2882,7 +2879,9 @@ export class ScoreBookDataModel {
             body: JSON.stringify({ type: "score", id: entry.id }),
         });
 
-        if (!res) {
+        if (res?.ok !== true) {
+            // A refused deletion must leave the entry in the list, or a score the backend still holds would vanish
+            // from the library. The refusal itself is reported by the request.
             return;
         }
 
@@ -2894,6 +2893,10 @@ export class ScoreBookDataModel {
             this.data.scores.splice(index, 1);
             void requisitions.execute("scoreBookLoaded", ScoreBookChangeReason.EntryDeleted);
         }
+
+        // The deleted score leaves the counted scores and every set list it was a member of, so the catalogue that
+        // carries both numbers is read again.
+        await this.reloadSetLists();
     }
 
     /**
@@ -3179,7 +3182,17 @@ export class ScoreBookDataModel {
      * @returns The report, or the refusal with its status and message.
      */
     public async applyArchive(request: IArchiveRequestData): Promise<IArchiveResponseData<IArchiveApplyReportData>> {
-        return this.postArchive<IArchiveApplyReportData>("applyArchive", request);
+        const response = await this.postArchive<IArchiveApplyReportData>("applyArchive", request);
+
+        if (response.ok && response.body !== undefined) {
+            // A restore writes scores, tags and set lists behind the caller's back, so the catalogues and the score
+            // list are read again. Without this the library keeps showing what it had before the restore.
+            await this.reloadTags();
+            await this.reloadSetLists();
+            await this.queryScores(this.scoreListCombination, this.activeSetList);
+        }
+
+        return response;
     }
 
     public async listUsers(): Promise<IUserRow[]> {

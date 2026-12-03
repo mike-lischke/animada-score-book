@@ -399,7 +399,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
     });
 
-    it("keeps the tag filter while the library is closed", async () => {
+    it("keeps the tag filter while the library is closed and queries it again on reopening", async () => {
         const model = createMockDataModel([caixaTag]);
 
         renderLibrary(model);
@@ -408,7 +408,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(1);
+        expect(model.queryScores).toHaveBeenCalledTimes(2);
 
         renderResult!.rerender(
             <ScoreLibrary dataModel={asDataModel(model)} open={false} />,
@@ -424,7 +424,12 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             expect(libraryDialog().textContent).toContain("Caixa");
         });
-        expect(model.queryScores).toHaveBeenCalledTimes(1);
+
+        // The reopened dialog asks the backend again, so a score that arrived while it was closed shows up.
+        await waitFor(() => {
+            expect(model.queryScores).toHaveBeenCalledTimes(3);
+        });
+        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
     });
 
     it("keeps an open lineup open when the list changes", async () => {
@@ -447,6 +452,25 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             expect(document.body.querySelectorAll(".score-card-lineup")).toHaveLength(1);
         });
+    });
+
+    it("shows a score that a refresh brought in while it is open", async () => {
+        const model = createMockDataModel([], [createScore(1, "Surdo")]);
+
+        renderLibrary(model);
+
+        await waitFor(() => {
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
+        });
+
+        // An import stores the score and has the list queried again, so the collection hears about a new answer.
+        model.scores = [createScore(1, "Surdo"), createScore(2, "Samba")];
+        await requisitions.execute("scoreBookLoaded", ScoreBookChangeReason.LibraryRefreshed);
+
+        await waitFor(() => {
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
+        });
+        expect(document.body.querySelector("#scoreCardsHost")?.textContent).toContain("Samba");
     });
 
     it("keeps instrument tags out of the card chips", async () => {
@@ -592,12 +616,12 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(1);
+        expect(model.queryScores).toHaveBeenCalledTimes(2);
 
         await requisitions.execute("scoreTagsChanged", portableId(1));
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(2);
+            expect(model.queryScores).toHaveBeenCalledTimes(3);
         });
         expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
     });
@@ -614,9 +638,9 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await requisitions.execute("authChanged", undefined);
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(1);
+            expect(model.queryScores).toHaveBeenCalledTimes(2);
         });
-        expect(model.queryScores).toHaveBeenCalledWith({ groups: [] });
+        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] });
     });
 
     it("closes on Escape and reports the close", async () => {
@@ -813,17 +837,20 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     it("shows that the scores are loading only while the query takes noticeably long", async () => {
         const model = createMockDataModel([caixaTag], [createScore(1, "Surdo")]);
         const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
-        model.queryScores.mockImplementation(() => {
-            return new Promise((resolve) => {
-                pending.push(resolve);
-            });
-        });
 
         renderLibrary(model);
 
         await waitFor(() => {
             expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
         });
+
+        // The query that opening started is answered; the ones the filter sends stay pending.
+        model.queryScores.mockImplementation(() => {
+            return new Promise((resolve) => {
+                pending.push(resolve);
+            });
+        });
+
         await commitTag("Caixa");
 
         // A quick answer must not flash the spinner, so the list keeps what it has and its count.
@@ -875,7 +902,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(1);
+        expect(model.queryScores).toHaveBeenCalledTimes(2);
 
         // The tag is deleted: it leaves the catalogue while the filter still names it.
         model.tags = [];
@@ -886,7 +913,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
         expect(document.body.querySelector("#scoreListInvalidFilter")?.textContent)
             .toContain(`#${portableId(7)}`);
-        expect(model.queryScores).toHaveBeenCalledTimes(1);
+        expect(model.queryScores).toHaveBeenCalledTimes(2);
         expect(document.body.querySelectorAll(".score-card")).toHaveLength(0);
     });
 
@@ -951,17 +978,20 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     it("keeps the result of the newer filter when an older answer arrives after it", async () => {
         const model = createMockDataModel([caixaTag, competitionTag]);
         const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
-        model.queryScores.mockImplementation(() => {
-            return new Promise((resolve) => {
-                pending.push(resolve);
-            });
-        });
 
         renderLibrary(model);
 
         await waitFor(() => {
             filterGroup();
         });
+
+        // The query that opening started is answered; the ones the filter sends stay pending.
+        model.queryScores.mockImplementation(() => {
+            return new Promise((resolve) => {
+                pending.push(resolve);
+            });
+        });
+
         await commitTag("Caixa");
         await commitTag("Wettkampf");
         expect(pending).toHaveLength(2);
@@ -983,17 +1013,20 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     it("keeps a filter that names an unavailable tag when an older answer arrives", async () => {
         const model = createMockDataModel([caixaTag]);
         const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
-        model.queryScores.mockImplementation(() => {
-            return new Promise((resolve) => {
-                pending.push(resolve);
-            });
-        });
 
         renderLibrary(model);
 
         await waitFor(() => {
             filterGroup();
         });
+
+        // The query that opening started is answered; the one the filter sends stays pending.
+        model.queryScores.mockImplementation(() => {
+            return new Promise((resolve) => {
+                pending.push(resolve);
+            });
+        });
+
         await commitTag("Caixa");
 
         // The tag is deleted while the answer to the filter that names it is still on its way.
@@ -1048,7 +1081,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         renderLibrary(model);
         await commitTag("Caixa");
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(1);
+            expect(model.queryScores).toHaveBeenCalledTimes(2);
         });
 
         const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);

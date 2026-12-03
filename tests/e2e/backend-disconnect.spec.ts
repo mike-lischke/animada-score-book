@@ -83,17 +83,26 @@ const routeApiToggleable = async (page: Page): Promise<{ disconnect: () => void;
 const importUrl = "http://127.0.0.1:4173/?t=Bolero%203&a2=6-8.50.1.3-8.8.319ihbrp-4UX1WbY5oS";
 
 /**
- * Opens the score library and runs the import for a fixed BananaDrum link, which is the request the disconnect
- * tests need.
+ * Opens the score library while the connection is still healthy. The tests need the cards and the toolbar in place
+ * before the backend goes down, because a lost connection reports itself as soon as the library asks for its list —
+ * and the dialog it opens blocks the whole app.
+ *
+ * @param page The page under test.
+ */
+const openLibrary = async (page: Page): Promise<void> => {
+    if (!(await page.locator("#scoreLibraryDialog").isVisible())) {
+        await page.locator("#scoreLibraryButton").click();
+    }
+
+    await expect(page.locator("#scoreCardsHost")).toBeVisible({ timeout: 5000 });
+};
+
+/**
+ * Runs the import for a fixed BananaDrum link, which is the request the disconnect tests need.
  *
  * @param page The page under test.
  */
 const startImport = async (page: Page): Promise<void> => {
-    if (!(await page.locator("#scoreCardsHost").isVisible())) {
-        await page.locator("#scoreLibraryButton").click();
-        await expect(page.locator("#scoreCardsHost")).toBeVisible({ timeout: 5000 });
-    }
-
     await page.locator("button[title='Import Score']").click();
     await expect(page.locator("#importScoreDialog")).toBeVisible({ timeout: 5000 });
 
@@ -115,6 +124,8 @@ test.describe("Backend disconnect handling", () => {
         await expect(page.locator("#appRoot")).toBeVisible({ timeout: 10000 });
         await expect(page.locator("#backendDisconnectedDialog")).not.toBeVisible();
 
+        await openLibrary(page);
+
         // Simulate backend going down.
         toggle.disconnect();
 
@@ -129,6 +140,8 @@ test.describe("Backend disconnect handling", () => {
         await page.goto("/");
 
         await expect(page.locator("#appRoot")).toBeVisible({ timeout: 10000 });
+
+        await openLibrary(page);
 
         // Trigger disconnect.
         toggle.disconnect();
@@ -155,6 +168,8 @@ test.describe("Backend disconnect handling", () => {
         await page.goto("/");
 
         await expect(page.locator("#appRoot")).toBeVisible({ timeout: 10000 });
+
+        await openLibrary(page);
 
         // Trigger disconnect.
         toggle.disconnect();

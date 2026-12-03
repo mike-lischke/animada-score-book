@@ -333,6 +333,11 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private openDialog(): void {
         this.dialogRef.current?.open();
 
+        // The cards outlive a close, and the content may have changed while the dialog was away: a score was
+        // imported, or an administrator restored an archive. Opening therefore asks for the list the filter
+        // produces now instead of showing what the previous visit left behind.
+        void this.applyFilter();
+
         setTimeout(() => {
             document.querySelector<HTMLInputElement>("#scoreLibraryDialog .tag-input-field-inline")?.focus();
         }, 0);
@@ -1333,17 +1338,22 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     }
 
     /**
-     * @returns Where the score cards stand right now, which is what the animation of a list change starts from.
+     * A closed library has its cards detached from the document, where they have no place to measure. Starting an
+     * animation from there would make every card slide in from the corner, so a closed dialog reports no places.
+     *
+     * @returns Where the score cards stand right now, which is what the animation of a list change starts from, or
+     * undefined while the dialog is not on screen.
      */
-    private measureCards(): Map<string, DOMRect> {
+    private measureCards(): Map<string, DOMRect> | undefined {
         const host = this.cardsHostRef.current;
-        const places = new Map<string, DOMRect>();
-
-        if (host !== null) {
-            host.querySelectorAll<HTMLElement>("[data-score-id]").forEach((card) => {
-                places.set(`score:${card.dataset.scoreId}`, card.getBoundingClientRect());
-            });
+        if (host?.isConnected !== true) {
+            return undefined;
         }
+
+        const places = new Map<string, DOMRect>();
+        host.querySelectorAll<HTMLElement>("[data-score-id]").forEach((card) => {
+            places.set(`score:${card.dataset.scoreId}`, card.getBoundingClientRect());
+        });
 
         return places;
     }

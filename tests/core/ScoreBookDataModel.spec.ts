@@ -2863,4 +2863,140 @@ describe("ScoreBookDataModel — score list entries", { concurrent: false }, () 
 
         expect(created?.lineup?.tracks).toEqual([{ trackId: 3, instrumentId: repinique }]);
     });
+
+    it("reads the counted scores again after a delete", async () => {
+        const score = entry("");
+        model.scores.push(score);
+
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 2, canCreate: false }));
+            }
+
+            return Promise.resolve(responseOf(200, { success: true }));
+        });
+
+        await model.deleteEntry(score);
+
+        // The library follows the removal through its own requisition; the counts come with the catalogue.
+        expect(model.scores).toHaveLength(0);
+        expect(model.readableScoreCount).toBe(2);
+    });
+
+    it("keeps the entry when the backend refuses the delete", async () => {
+        const score = entry("");
+        model.scores.push(score);
+
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(500, { error: "Boom" }));
+
+        await model.deleteEntry(score);
+
+        // Only the request ran; the failed deletion must not leave the library without a score the backend holds.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(model.scores).toHaveLength(1);
+    });
+
+    it("leaves the loaded arrangement alone when it creates a score", async () => {
+        model.startNewArrangement([createInstrument("a", 0, 0)]);
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true, id: id(77) }));
+
+        await model.addScore("Samba", "{}");
+
+        // The imported entry is a score of its own; the open arrangement must not be saved over it later.
+        expect(model.arrangement?.scoreId).toBeUndefined();
+    });
+
+    it("brings a created score into the list through a fresh query", async () => {
+        const urls: string[] = [];
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+            urls.push(url);
+
+            if (url.includes("action=addScore")) {
+                return Promise.resolve(responseOf(200, { success: true, id: id(77) }));
+            }
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 3, canCreate: false }));
+            }
+
+            if (url.includes("action=listScores")) {
+                return Promise.resolve(responseOf(200, {
+                    scores: [{
+                        id: id(77), name: "Samba", tagIds: [],
+                        perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+                    }],
+                }));
+            }
+
+            return Promise.resolve(responseOf(200, {}));
+        });
+
+        const created = await model.addScore("Samba", "{}");
+
+        // The list is the answer to the current filter, not an entry pushed into whatever it held before.
+        expect(urls.some((url) => {
+            return url.includes("action=listScores");
+        })).toBe(true);
+        expect(model.scores.map((score) => {
+            return score.id;
+        })).toEqual([id(77)]);
+        expect(model.readableScoreCount).toBe(3);
+        expect(created?.id).toBe(id(77));
+    });
+});
+
+describe("ScoreBookDataModel — archive restore", { concurrent: false }, () => {
+    let model: ScoreBookDataModel;
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        model = new ScoreBookDataModel();
+    });
+
+    it("reads the catalogues and the score list again after a restore", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+
+            if (url.includes("action=applyArchive")) {
+                return Promise.resolve(responseOf(200, { sections: [], warnings: [] }));
+            }
+
+            if (url.includes("action=listTags")) {
+                return Promise.resolve(responseOf(200, {
+                    tags: [{ id: id(5), name: "Caixa", colorIndex: 2, usageCount: 1 }],
+                }));
+            }
+
+            if (url.includes("action=listTagOwnerScopes")) {
+                return Promise.resolve(responseOf(200, { scopes: [] }));
+            }
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 1, canCreate: false }));
+            }
+
+            if (url.includes("action=listScores")) {
+                return Promise.resolve(responseOf(200, {
+                    scores: [{
+                        id: id(77), name: "Restored", tagIds: [],
+                        perm: { isOwner: false, canRead: true, canWrite: false, isWorld: true, groupIds: [] },
+                    }],
+                }));
+            }
+
+            return Promise.resolve(responseOf(200, {}));
+        });
+
+        const response = await model.applyArchive({ archive: {} });
+
+        expect(response.ok).toBe(true);
+        expect(model.tags).toHaveLength(1);
+        expect(model.readableScoreCount).toBe(1);
+        expect(model.scores.map((score) => {
+            return score.id;
+        })).toEqual([id(77)]);
+    });
 });
