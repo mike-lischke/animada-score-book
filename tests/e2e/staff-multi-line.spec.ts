@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 test.beforeEach(async ({ page }) => {
@@ -16,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 /**
  * Builds a minimal 1-bar arrangement snapshot with a single track and one note.
  *
- * @param instrumentId The id of the instrument to bind to the single track.
+ * @param instrumentId The BananaDrum key of the instrument to bind to the single track.
  * @param title The arrangement title.
  * @param noteStyleId The id of the note style used for the single note.
  *
@@ -29,7 +30,7 @@ const buildSnapshot = (instrumentId: string, title: string, noteStyleId = "1") =
         timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 100,
-            instrumentId,
+            instrumentId: instrumentIdOf(instrumentId),
             measures: [{
                 number: 1,
                 meter: {
@@ -169,7 +170,7 @@ test.describe("Staff view multi-line rendering", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 100,
-                instrumentId: "a",
+                instrumentId: instrumentIdOf("a"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -259,7 +260,7 @@ test.describe("Staff view multi-line rendering", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 100,
-                instrumentId: "a",
+                instrumentId: instrumentIdOf("a"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },

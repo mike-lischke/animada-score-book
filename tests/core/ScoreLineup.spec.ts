@@ -7,16 +7,21 @@ import { describe, expect, it } from "vitest";
 
 import { ScoreLineupStatus } from "../../src/core/DatabaseTypes.js";
 import { ScoreLineup } from "../../src/core/ScoreLineup.js";
+import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+
+const surdo = instrumentIdOf("5");
+const caixa = instrumentIdOf("7");
 
 /**
  * @param version The schema version of the packed arrangement.
- * @param tracks The packed tracks, each with its id, instrument type id and no measures.
+ * @param tracks The packed tracks, each with its id, instrument and no measures.
  *
  * @returns Packed arrangement content as a score stores it.
  */
 const packedContent = (version: number, tracks: Array<[number, string]>): string => {
-    const packedTracks = tracks.map(([id, instrumentTypeId]) => {
-        return [id, instrumentTypeId, []];
+    const packedTracks = tracks.map(([id, instrument]) => {
+        return [id, instrument, []];
     });
 
     return JSON.stringify({ v: version, p: ["4/4", 110, 1, "q"], k: packedTracks });
@@ -24,35 +29,35 @@ const packedContent = (version: number, tracks: Array<[number, string]>): string
 
 describe("ScoreLineup", () => {
     it("reads the tracks of a current arrangement in score order", () => {
-        const lineup = ScoreLineup.read(packedContent(7, [[1, "5"], [2, "7"], [3, "5"]]));
+        const content = packedContent(arrangementSnapshotVersion, [[1, surdo], [2, caixa], [3, surdo]]);
+        const lineup = ScoreLineup.read(content);
 
         expect(lineup).toEqual({
             status: ScoreLineupStatus.Ok,
             tracks: [
-                { trackId: 1, instrumentTypeId: "5" },
-                { trackId: 2, instrumentTypeId: "7" },
-                { trackId: 3, instrumentTypeId: "5" },
+                { trackId: 1, instrumentId: surdo },
+                { trackId: 2, instrumentId: caixa },
+                { trackId: 3, instrumentId: surdo },
             ],
         });
     });
 
     it("keeps two tracks of the same instrument apart", () => {
-        const lineup = ScoreLineup.read(packedContent(7, [[4, "5"], [9, "5"]]));
+        const lineup = ScoreLineup.read(packedContent(arrangementSnapshotVersion, [[4, surdo], [9, surdo]]));
 
         expect(lineup.tracks.map((track) => {
             return track.trackId;
         })).toEqual([4, 9]);
     });
 
-    it("reads an older arrangement this build upgrades", () => {
-        const lineup = ScoreLineup.read(packedContent(5, [[1, "2"]]));
+    it("reports an older arrangement that names its instruments by BananaDrum key as unreadable", () => {
+        const lineup = ScoreLineup.read(packedContent(7, [[1, "2"]]));
 
-        expect(lineup.status).toBe(ScoreLineupStatus.Ok);
-        expect(lineup.tracks).toEqual([{ trackId: 1, instrumentTypeId: "2" }]);
+        expect(lineup).toEqual({ status: ScoreLineupStatus.Unreadable, tracks: [] });
     });
 
     it("reports an arrangement of a newer schema as unsupported", () => {
-        const lineup = ScoreLineup.read(packedContent(99, [[1, "5"]]));
+        const lineup = ScoreLineup.read(packedContent(99, [[1, surdo]]));
 
         expect(lineup).toEqual({ status: ScoreLineupStatus.Unsupported, tracks: [] });
     });
@@ -70,13 +75,17 @@ describe("ScoreLineup", () => {
     });
 
     it("reports a track without an instrument as unreadable instead of a partial lineup", () => {
-        const content = JSON.stringify({ v: 7, p: ["4/4", 110, 1, "q"], k: [[1, "5", []], [2, "", []]] });
+        const content = JSON.stringify({
+            v: arrangementSnapshotVersion,
+            p: ["4/4", 110, 1, "q"],
+            k: [[1, surdo, []], [2, "", []]],
+        });
 
         expect(ScoreLineup.read(content).status).toBe(ScoreLineupStatus.Unreadable);
     });
 
     it("reads an arrangement without tracks as an empty lineup", () => {
-        const lineup = ScoreLineup.read(packedContent(7, []));
+        const lineup = ScoreLineup.read(packedContent(arrangementSnapshotVersion, []));
 
         expect(lineup).toEqual({ status: ScoreLineupStatus.Ok, tracks: [] });
     });

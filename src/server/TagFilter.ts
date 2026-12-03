@@ -4,6 +4,7 @@
  */
 
 import { NameText } from "../core/NameText.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagCombination } from "../core/TagCombination.js";
 import type { ITagFilterGroup } from "../core/types/tags.js";
 import { type Auth, type ITokenPayload } from "./Auth.js";
@@ -17,16 +18,16 @@ export interface IFilterCondition {
     params: unknown[];
 }
 
-/** What keeps a requested filter from being used. */
+/** What keeps a requested filter from being used. Appended to as needed; the numbers are part of the API. */
 export enum TagFilterProblem {
     /** The value is not a tag combination within the limits. */
-    Malformed = "malformed",
+    Malformed,
 
     /** A tag of the combination no longer exists. */
-    UnavailableTag = "unavailable-tag",
+    UnavailableTag,
 
     /** A tag of the combination belongs to a scope the caller may not use. */
-    NotUsable = "not-usable",
+    NotUsable,
 }
 
 /**
@@ -72,7 +73,7 @@ export class TagFilter {
      *
      * @returns Every tag id the combination names.
      */
-    public static tagIds(groups: readonly ITagFilterGroup[]): number[] {
+    public static tagIds(groups: readonly ITagFilterGroup[]): PortableId[] {
         return Array.from(new Set(groups.flatMap((group) => {
             return group.tags;
         })));
@@ -158,7 +159,7 @@ export class TagFilter {
         }).join(", ");
         const tags = await auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey "
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId "
             + `FROM tags WHERE id IN (${placeholders})`, tagIds,
         );
 
@@ -198,10 +199,10 @@ export class TagFilter {
             return undefined;
         }
 
-        const tags: number[] = [];
+        const tags: PortableId[] = [];
         for (const rawTagId of rawTags) {
-            const tagId = Number(rawTagId);
-            if (!Number.isInteger(tagId) || tagId <= 0) {
+            const tagId = PortableIds.parsePortableId(rawTagId);
+            if (tagId === undefined) {
                 return undefined;
             }
 

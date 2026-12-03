@@ -44,7 +44,8 @@ export class ArrangementMigrator {
                 }
 
                 return {
-                    arrangement: this.createArrangementFromSnapshot(unpackArrangementSnapshot(packed), instruments),
+                    arrangement: this.createArrangementFromSnapshot(unpackArrangementSnapshot(packed, instruments),
+                        instruments),
                     migrated: packed.v !== arrangementSnapshotVersion,
                 };
             }

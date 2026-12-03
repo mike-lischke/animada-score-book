@@ -21,7 +21,7 @@ export default defineConfig({
     webServer: {
         command: env.CI ? "npm run serve:e2e" : "npm run build && npm run serve:e2e",
         url: "http://127.0.0.1:4173",
-        reuseExistingServer: true,
+        reuseExistingServer: false,
         timeout: 120_000,
     },
     projects: [

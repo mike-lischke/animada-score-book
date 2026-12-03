@@ -94,7 +94,7 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
      */
     private renderTags(): ComponentChild {
         const { arrangement, dataModel } = this.props;
-        const score = dataModel.findScore(arrangement.id);
+        const score = arrangement.scoreId === undefined ? undefined : dataModel.findScore(arrangement.scoreId);
         const tags = TagBadges.userTags(score?.tagIds ?? [], dataModel.tags);
 
         if (tags.length === 0) {
@@ -103,7 +103,7 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
 
         const shown = tags.slice(0, ArrangementIdentity.maxTags);
         if (shown.length < tags.length) {
-            shown.push({ id: 0, caption: `+${tags.length - shown.length}` });
+            shown.push({ id: tags[shown.length].id, caption: `+${tags.length - shown.length}` });
         }
 
         return <TagInput className="arrangementIdentityTags" tags={shown} readOnly />;

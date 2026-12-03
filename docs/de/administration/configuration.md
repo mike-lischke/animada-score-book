@@ -51,7 +51,11 @@ Zwei optionale Einstellungen entscheiden, was ein Besucher ohne Sitzung tun darf
 - `registration.enabled` öffnet die öffentliche Aktion `register`, die aus Benutzername und Passwort ein Konto anlegt. Standard ist `false`, und nur der Wert `true` aktiviert sie. Das Beispiel einer kombinierten Auslieferung schaltet sie ein; eine Installation nur der Anwendung bleibt geschlossen, bis ihr Betreiber sie freigibt.
 - `demo.scoreIds` listet die Partituren, die eine Demo öffnen darf, in der Reihenfolge der Auswahlliste im Header. Der erste Eintrag ist das, was ein erster Demo-Start öffnet. Eine leere Liste schaltet den Katalog ab, und eine Demo beginnt dann mit einem leeren Takt.
 
-Eine Demo bietet nur diese Partituren an: `listDemoScores` veröffentlicht ihre IDs und Namen, und `getScore` gewährt ohne Sitzung Lesezugriff auf eine ID aus der Liste, unabhängig von den Berechtigungszeilen. Jede andere Partitur bleibt dort, wohin die Berechtigungen sie stellen, für einen Aufrufer ohne Sitzung also bei den `World`-Freigaben.
+Eine Demo bietet nur diese Partituren an: Das Zuweisen des eingebauten Tags `Demo Score` veröffentlicht eine Partitur,
+indem es der Gruppe `World` Lesezugriff gewährt; `listDemoScores` veröffentlicht die IDs und Namen dieser Partituren,
+und `getScore` prüft wie bei jeder anderen Partitur die gewöhnlichen Berechtigungszeilen. Das Entfernen des Tags nimmt
+die `World`-Freigabe wieder zurück. Jede Partitur außerhalb des Katalogs bleibt dort, wohin die Berechtigungen sie
+stellen, für einen Aufrufer ohne Sitzung also bei den `World`-Freigaben.
 
 Einen Katalog, den es nicht ausliefern kann, benennt der Server: Eine leere Liste erzeugt einen Hinweis beim Start, und konfigurierte IDs ohne passende Partitur werden als fehlend gemeldet.
 

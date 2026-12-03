@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 /** Background the default theme (Light+) paints. */
@@ -35,7 +36,7 @@ const openScore = async (page: Page, sessionId: string): Promise<void> => {
         timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 100,
-            instrumentId: "1",
+            instrumentId: instrumentIdOf("1"),
             measures: [{
                 number: 1,
                 meter,

@@ -5,52 +5,47 @@
 
 import { describe, expect, it } from "vitest";
 
-import { SystemTagKind, TagAccess, type ITagAccessContext, type ITagRow } from "../../src/server/TagAccess.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { testPortableId } from "../portable-id.js";
+import { builtInTagIds } from "../../src/core/BuiltInIds.js";
+import { TagAccess, type ITagAccessContext, type ITagRow } from "../../src/server/TagAccess.js";
+
+const id = testPortableId;
+
+/** Stands in for the Admins group, which owns the instrument tags and the demo tag. */
+const adminsGroupId = id(30);
 
 const demoTag: ITagRow = {
-    id: 1, name: "Demo Score", colorIndex: 1, ownerUserId: null, ownerGroupId: null, systemKey: "demo",
+    id: builtInTagIds.demo, name: "Demo Score", colorIndex: 1, ownerUserId: null, ownerGroupId: adminsGroupId,
+    instrumentId: null,
 };
 const instrumentTag: ITagRow = {
-    id: 2, name: "Caixa", colorIndex: 2, ownerUserId: null, ownerGroupId: null, systemKey: "instrument:5",
+    id: id(2), name: "Caixa", colorIndex: 2, ownerUserId: null, ownerGroupId: adminsGroupId,
+    instrumentId: instrumentIdOf("5"),
 };
 const administeredTag: ITagRow = {
-    id: 3, name: "Set list", colorIndex: 4, ownerUserId: null, ownerGroupId: 10, systemKey: null,
+    id: id(3), name: "Set list", colorIndex: 4, ownerUserId: null, ownerGroupId: id(10), instrumentId: null,
 };
 const foreignTag: ITagRow = {
-    id: 4, name: "Internal", colorIndex: 5, ownerUserId: null, ownerGroupId: 20, systemKey: null,
+    id: id(4), name: "Internal", colorIndex: 5, ownerUserId: null, ownerGroupId: id(20), instrumentId: null,
 };
 const personalTag: ITagRow = {
-    id: 5, name: "Meins", colorIndex: 6, ownerUserId: 3, ownerGroupId: null, systemKey: null,
+    id: id(5), name: "Meins", colorIndex: 6, ownerUserId: id(3), ownerGroupId: null, instrumentId: null,
 };
 const unownedTag: ITagRow = {
-    id: 6, name: "Wettkampf", colorIndex: 7, ownerUserId: null, ownerGroupId: null, systemKey: null,
+    id: id(6), name: "Wettkampf", colorIndex: 7, ownerUserId: null, ownerGroupId: null, instrumentId: null,
 };
 
 const administrator: ITagAccessContext = {
-    isSignedIn: true, userId: 1, isAdmin: true, memberGroupIds: [], adminGroupIds: [],
+    isSignedIn: true, userId: id(1), isAdmin: true, memberGroupIds: [adminsGroupId], adminGroupIds: [],
 };
 const groupAdmin: ITagAccessContext = {
-    isSignedIn: true, userId: 2, isAdmin: false, memberGroupIds: [10], adminGroupIds: [10],
+    isSignedIn: true, userId: id(2), isAdmin: false, memberGroupIds: [id(10)], adminGroupIds: [id(10)],
 };
 const member: ITagAccessContext = {
-    isSignedIn: true, userId: 3, isAdmin: false, memberGroupIds: [20], adminGroupIds: [],
+    isSignedIn: true, userId: id(3), isAdmin: false, memberGroupIds: [id(20)], adminGroupIds: [],
 };
 const visitor: ITagAccessContext = { isSignedIn: false, isAdmin: false, memberGroupIds: [], adminGroupIds: [] };
-
-describe("TagAccess — system tags", () => {
-    it("tells the kinds apart", () => {
-        expect(TagAccess.systemKind(demoTag)).toBe(SystemTagKind.Demo);
-        expect(TagAccess.systemKind(instrumentTag)).toBe(SystemTagKind.Instrument);
-        expect(TagAccess.systemKind(administeredTag)).toBeUndefined();
-    });
-
-    it("names the instrument tag by its instrument type id", () => {
-        expect(TagAccess.instrumentSystemKey("5")).toBe("instrument:5");
-        expect(TagAccess.instrumentTypeId(instrumentTag)).toBe("5");
-        expect(TagAccess.instrumentTypeId(demoTag)).toBeUndefined();
-        expect(TagAccess.instrumentTypeId(administeredTag)).toBeUndefined();
-    });
-});
 
 describe("TagAccess — usable tags", () => {
     it("gives a visitor without a session no tags", () => {
@@ -59,11 +54,18 @@ describe("TagAccess — usable tags", () => {
         expect(TagAccess.canUse(visitor, unownedTag)).toBe(false);
     });
 
-    it("lets every signed-in user use the installation's vocabulary", () => {
-        expect(TagAccess.canUse(administrator, demoTag)).toBe(true);
-        expect(TagAccess.canUse(member, demoTag)).toBe(true);
-        expect(TagAccess.canUse(groupAdmin, instrumentTag)).toBe(true);
+    it("lets every signed-in user use an unowned tag", () => {
         expect(TagAccess.canUse(member, unownedTag)).toBe(true);
+        expect(TagAccess.canUse(groupAdmin, unownedTag)).toBe(true);
+    });
+
+    it("treats the instrument tags and the demo tag like any tag of the Admins group", () => {
+        expect(TagAccess.canUse(administrator, demoTag)).toBe(true);
+        expect(TagAccess.canUse(administrator, instrumentTag)).toBe(true);
+
+        // Everybody else reaches them through the grant to World, which TagRights checks.
+        expect(TagAccess.canUse(member, demoTag)).toBe(false);
+        expect(TagAccess.canUse(groupAdmin, instrumentTag)).toBe(false);
     });
 
     it("keeps a group tag with the members of that group", () => {

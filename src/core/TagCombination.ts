@@ -3,13 +3,14 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import type { PortableId } from "../supplement/PortableIds.js";
 import { NameText } from "./NameText.js";
 import type { ITagCombination, ITagFilterGroup, ITagInfo } from "./types/tags.js";
 
 /** A score as a combination judges it. */
 export interface IFilterTarget {
     /** The tags the score carries. */
-    tagIds: ReadonlySet<number>;
+    tagIds: ReadonlySet<PortableId>;
 
     /** The title of the score. */
     name: string;
@@ -43,7 +44,7 @@ export class TagCombination {
 
         for (const group of combination.groups) {
             const tags = Array.from(new Set(group.tags)).sort((left, right) => {
-                return left - right;
+                return left.localeCompare(right);
             });
             const text = NameText.normalize(group.text ?? "");
 
@@ -55,11 +56,19 @@ export class TagCombination {
         }
 
         groups.sort((left, right) => {
-            const leftOrder = left.tags[0] ?? Number.MAX_SAFE_INTEGER;
-            const rightOrder = right.tags[0] ?? Number.MAX_SAFE_INTEGER;
+            const leftOrder = left.tags.at(0);
+            const rightOrder = right.tags.at(0);
 
-            if (leftOrder !== rightOrder) {
-                return leftOrder - rightOrder;
+            if (leftOrder === undefined && rightOrder !== undefined) {
+                return 1;
+            }
+
+            if (leftOrder !== undefined && rightOrder === undefined) {
+                return -1;
+            }
+
+            if (leftOrder !== undefined && rightOrder !== undefined && leftOrder !== rightOrder) {
+                return leftOrder.localeCompare(rightOrder);
             }
 
             return (left.text ?? "").localeCompare(right.text ?? "");
@@ -106,7 +115,7 @@ export class TagCombination {
      *
      * @returns The restricted, normalised combination.
      */
-    public static restrict(combination: ITagCombination, usableIds: ReadonlySet<number>): ITagCombination {
+    public static restrict(combination: ITagCombination, usableIds: ReadonlySet<PortableId>): ITagCombination {
         return TagCombination.normalize({
             groups: combination.groups.map((group) => {
                 const tags = group.tags.filter((id) => {
@@ -146,7 +155,7 @@ export class TagCombination {
      */
     public static caption(combination: ITagCombination, tags: readonly ITagInfo[]): string {
         const namesById = new Map(tags.map((tag) => {
-            return [tag.id, tag.name] as [number, string];
+            return [tag.id, tag.name] as [PortableId, string];
         }));
 
         const groups = combination.groups.map((group) => {

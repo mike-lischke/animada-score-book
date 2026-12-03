@@ -135,6 +135,7 @@ All P2 motives are captured.
 | S-51 | `en/troubleshooting/error-page.png`       | Error page of the error boundary: warning title, retry and reload, GitHub link, collapsed technical details |
 | S-52 | `en/administration/backend-setup.png`     | Backend Setup dialog with engine, host, port and database, offering `Initialize Database`                   |
 | S-53 | `en/presentation/release-notes.png`       | Release notes dialog, newest entry 2.1.0                                                                    |
+| S-58 | `en/administration/backup-restore.png`    | Backup & Restore dialog: archive file chosen, all six areas checked, `Preview Restore` enabled      |
 
 Notes on this batch:
 
@@ -145,6 +146,8 @@ Notes on this batch:
 - The Users & Groups dialog has no tabs: S-18 and S-19 are the two lists of the same dialog.
 - `S-12` shows "No groups available", because the demo backend exposes no group logins.
 - `S-13` needs an empty database; it was taken against the throwaway database `asb_firstrun`, which is deleted again.
+- `S-58` needs an administrator and a chosen archive; the capture shows the state before `Preview Restore`, so no plan
+  or result rows appear. The dialog is 720 px wide and its body scrolls, so the footer stays visible.
 - `S-32` uses the second bar, because the simile action is disabled in the first one.
 - `S-50` was captured with the database server stopped; the dialog names the failed connection, and its
   spinner is the reconnect attempt. It has no attempt counter to show.

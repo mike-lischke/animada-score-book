@@ -532,6 +532,29 @@ test.describe("Users & Groups Dialog", () => {
         await expect(dialog).toContainText("newuser@example.com");
     });
 
+    test("shows the backend's user-creation error without a disconnect dialog", async ({ page }) => {
+        const error = "Creating an account needs a mail account. Add the mail settings and restart the backend.";
+        await page.route("**/api?action=createUser", async (route) => {
+            await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error }) });
+        });
+
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+        await page.locator("#ug-add-user").click();
+
+        const popup = page.locator(".popup");
+
+        await popup.locator("input").nth(0).fill("newuser@example.com");
+        await popup.locator("input").nth(1).fill("New User");
+        await popup.locator("input").nth(2).fill("password123");
+        await popup.locator("button").filter({ hasText: "Create" }).click();
+
+        await expect(popup).toBeVisible();
+        await expect(popup).toContainText(error);
+        await expect(page.locator("#backendDisconnectedDialog")).not.toBeVisible();
+        await expect(page.locator("#userGroupEditorDialog")).not.toContainText("newuser@example.com");
+    });
+
     test("shows validation error for an unusable address", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);

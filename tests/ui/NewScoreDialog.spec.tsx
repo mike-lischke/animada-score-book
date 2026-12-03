@@ -13,6 +13,7 @@ import {
 import type { ISelectionDialogItem } from "../../src/components/ui/composites/SelectionDialog.js";
 import { DialogResponseClosure } from "../../src/components/ui/framework/Dialog.js";
 import { requireCurrent } from "../unit-test-helpers.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 
 describe("NewScoreDialog", { concurrent: false }, () => {
     let renderResult: RenderResult | null;
@@ -153,19 +154,19 @@ describe("NewScoreDialog", { concurrent: false }, () => {
     it("pre-fills the dialog from the last-used creation settings", async () => {
         const dialog = renderDialog();
 
-        const numericItems: ISelectionDialogItem[] = [
-            { id: "10", label: "Agogô" },
-            { id: "1", label: "Chocalho" },
-            { id: "2", label: "Tamborim" },
+        const instrumentItems: ISelectionDialogItem[] = [
+            { id: instrumentIdOf("a"), label: "Agogô" },
+            { id: instrumentIdOf("1"), label: "Chocalho" },
+            { id: instrumentIdOf("2"), label: "Tamborim" },
         ];
 
         const promise = dialog.show({
-            items: numericItems,
+            items: instrumentItems,
             defaultSettings: {
                 timeSignature: "6/8",
                 tempo: "132",
                 barCount: 4,
-                instruments: [1, 2],
+                instruments: [instrumentIdOf("1"), instrumentIdOf("2")],
             },
         });
 
@@ -182,9 +183,13 @@ describe("NewScoreDialog", { concurrent: false }, () => {
         const signatureSelect = document.body.querySelector<HTMLSelectElement>("#newScoreTimeSignature")!;
         expect(signatureSelect.value).toBe("6/8");
 
-        expect(document.body.querySelector("[data-selection-id='10']")!.className).not.toContain("is-selected");
-        expect(document.body.querySelector("[data-selection-id='1']")!.className).toContain("is-selected");
-        expect(document.body.querySelector("[data-selection-id='2']")!.className).toContain("is-selected");
+        const selectionOf = (typeId: string): Element => {
+            return document.body.querySelector(`[data-selection-id='${instrumentIdOf(typeId)}']`)!;
+        };
+
+        expect(selectionOf("a").className).not.toContain("is-selected");
+        expect(selectionOf("1").className).toContain("is-selected");
+        expect(selectionOf("2").className).toContain("is-selected");
 
         fireEvent.click(document.body.querySelector("#cancel")!);
         await promise;

@@ -15,6 +15,7 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { ScoreLineupStatus, type IScoreLineupTrack } from "../core/DatabaseTypes.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import {
     InstrumentRole, type ISbDmInstrument, type ISbDmScore,
 } from "../core/ScoreBookDataModel.js";
@@ -106,8 +107,8 @@ export interface IScoreCardProperties extends ICommonUIProperties {
     onOpen: (score: ISbDmScore) => void;
     onAction: (action: string, score: ISbDmScore) => void;
     onToggleEdit: (score: ISbDmScore) => void;
-    onTagAdd: (score: ISbDmScore, tagId: number) => void;
-    onTagRemove: (score: ISbDmScore, tagId: number) => void;
+    onTagAdd: (score: ISbDmScore, tagId: PortableId) => void;
+    onTagRemove: (score: ISbDmScore, tagId: PortableId) => void;
     onToggleMembership: (score: ISbDmScore) => void;
 }
 
@@ -149,7 +150,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         if (instrument === undefined) {
             return {
                 trackId: track.trackId,
-                name: `Unknown instrument ${track.instrumentTypeId}`,
+                name: `Unknown instrument ${track.instrumentId}`,
             };
         }
 
@@ -444,19 +445,19 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
 
     /**
      * @returns The lineup grouped by the role of its instruments, in pulse-to-effect order. Tracks without a known
-     * instrument keep their place in the last section and are named by their type.
+     * instrument keep their place in the last section and are named by their instrument ID.
      */
     private buildSections(): ILineupSection[] {
         const { score, instruments } = this.props;
         const tracks = score.lineup?.status === ScoreLineupStatus.Ok ? score.lineup.tracks : [];
 
-        const byTypeId = new Map(instruments.map((instrument) => {
-            return [instrument.typeId, instrument];
+        const byId = new Map(instruments.map((instrument) => {
+            return [instrument.id, instrument];
         }));
 
         const grouped = new Map<InstrumentRole | undefined, ILineupRow[]>();
         for (const track of tracks) {
-            const instrument = byTypeId.get(track.instrumentTypeId);
+            const instrument = byId.get(track.instrumentId);
             const role = instrument?.role;
             const rows = grouped.get(role) ?? [];
 
@@ -544,7 +545,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         }
     };
 
-    private handleTagRemove = (tagId: number): void => {
+    private handleTagRemove = (tagId: PortableId): void => {
         const { score, onTagRemove } = this.props;
 
         onTagRemove(score, tagId);

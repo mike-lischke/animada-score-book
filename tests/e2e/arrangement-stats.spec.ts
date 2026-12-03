@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot, ITrackPieceSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { beijaFlorImportPath, expectImportedPolyrhythmSong, routeApi } from "./e2e-test-helpers.js";
 
 const meter = { beats: 4, beatUnits: 4 };
@@ -34,7 +35,7 @@ const repeatedSnapshot = (): IArrangementSnapshot => {
         version: arrangementSnapshotVersion,
         title: "E2E arrangement stats repeat",
         timeParams: { timeSignature: "4/4", tempo: 120, length: 3, pulse: "1/4" },
-        tracks: [{ id: 300, instrumentId: "0", measures: [restPiece(1), restPiece(2), restPiece(3)] }],
+        tracks: [{ id: 300, instrumentId: instrumentIdOf("0"), measures: [restPiece(1), restPiece(2), restPiece(3)] }],
         extensions: { repeatBars: { 2: { start: true, end: true } } },
     };
 };

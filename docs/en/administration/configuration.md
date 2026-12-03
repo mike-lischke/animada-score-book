@@ -50,7 +50,10 @@ Two opt-in settings decide what a visitor without a session may do:
 - `registration.enabled` opens the public `register` action, which creates an account from a username and a password. It is `false` by default, and only the value `true` enables it. The example configuration of a combined deployment turns it on; an installation of the application alone stays closed until its operator opts in.
 - `demo.scoreIds` lists the scores a demo may open, in the order the header dropdown shows them. The first entry is what a first demo start opens. An empty list disables the catalog, and a demo then starts on a blank one-bar sheet.
 
-A demo offers only these scores: `listDemoScores` publishes their ids and names, and `getScore` grants read for an allowlisted id without a session, whatever the permission rows say. Every other score stays where the permissions put it, which for a caller without a session means the `World` grants.
+A demo offers only these scores: assigning the built-in `Demo Score` tag publishes a score by granting the `World`
+group read access, `listDemoScores` publishes the ids and names of those scores, and `getScore` checks the ordinary
+permission rows like for every other score. Removing the tag withdraws the `World` grant again. Every score outside
+the catalog stays where the permissions put it, which for a caller without a session means the `World` grants.
 
 The server names a catalog it cannot serve: an empty list logs a startup hint, and configured ids without a matching score are reported as missing.
 

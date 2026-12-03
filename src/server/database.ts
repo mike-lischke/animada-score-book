@@ -27,6 +27,18 @@ export interface IDatabaseConfig {
 /** Generic row type returned by queries. */
 export type DbRow = Record<string, unknown>;
 
+/** A read of a SELECT-like statement, running against one consistent state of the database. */
+export type DbRead = <T extends DbRow = DbRow>(sql: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * A connection-scoped transaction: every statement runs on the one connection that holds the transaction, so reads
+ * and writes see and lock the same state.
+ */
+export interface IDbTransaction {
+    query<T extends DbRow = DbRow>(sql: string, params?: unknown[]): Promise<T[]>;
+    execute(sql: string, params?: unknown[]): Promise<IDbExecuteResult>;
+}
+
 /** Result of an INSERT/UPDATE/DELETE operation. */
 export interface IDbExecuteResult {
     affectedRows: number;
@@ -91,6 +103,26 @@ export interface IDatabaseAdapter {
      * @returns The result rows.
      */
     query<T extends DbRow = DbRow>(sql: string, params?: unknown[]): Promise<T[]>;
+
+    /**
+     * Runs several reads on one connection whose transaction sees a single, consistent state of the database. A
+     * caller that needs related data to match — an export, for example — must use this instead of separate queries.
+     *
+     * @param work The reads to run, in the order the caller needs them.
+     *
+     * @returns What the work function returned.
+     */
+    withConsistentRead<T>(work: (read: DbRead) => Promise<T>): Promise<T>;
+
+    /**
+     * Runs work on one connection inside a transaction, so that reads and writes see and lock the same state and
+     * either all writes take effect or none does. Use it when a decision depends on what the same connection read.
+     *
+     * @param work The statements to run on the transaction connection.
+     *
+     * @returns What the work function returned, after the transaction committed.
+     */
+    withTransaction<T>(work: (transaction: IDbTransaction) => Promise<T>): Promise<T>;
 
     /**
      * Executes an INSERT/UPDATE/DELETE statement.

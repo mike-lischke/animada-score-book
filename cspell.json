@@ -43,6 +43,7 @@
         "initialise",
         "InnoDB",
         "inspectable",
+        "mapable",
         "MEDIUMTEXT",
         "Metas",
         "Nontuplet",

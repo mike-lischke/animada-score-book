@@ -4,15 +4,16 @@
  */
 
 import { EntityType, type Auth, type ITokenPayload } from "./Auth.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type { DbRow, IDatabaseAdapter } from "./database.js";
 import { TagAccess, type ITagRow } from "./TagAccess.js";
 
 /** A set list as it is stored; its name and tag scope are those of its tag. */
 export interface ISetListRow extends DbRow {
-    id: number;
+    id: PortableId;
 
     /** The tag that defines the list: membership is the tag assignment, the name and scope come from the tag. */
-    tagId: number;
+    tagId: PortableId;
 
     /** Bumped by every change, which is how a stale edit is detected instead of overwriting it. */
     revision: number;
@@ -54,7 +55,7 @@ export class SetListAccess {
      *
      * @returns The stored list, or undefined when there is none with that id.
      */
-    public static async find(adapter: IDatabaseAdapter, listId: number): Promise<ISetListRow | undefined> {
+    public static async find(adapter: IDatabaseAdapter, listId: PortableId): Promise<ISetListRow | undefined> {
         const rows = await adapter.query<ISetListRow>(
             "SELECT id, tag_id AS tagId, revision FROM set_lists WHERE id = ?", [listId],
         );
@@ -68,10 +69,10 @@ export class SetListAccess {
      *
      * @returns The tag row, or undefined when there is no tag with that id.
      */
-    public static async findTag(adapter: IDatabaseAdapter, tagId: number): Promise<ITagRow | undefined> {
+    public static async findTag(adapter: IDatabaseAdapter, tagId: PortableId): Promise<ITagRow | undefined> {
         const rows = await adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags WHERE id = ?", [tagId],
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId FROM tags WHERE id = ?", [tagId],
         );
 
         return rows.length > 0 ? rows[0] : undefined;
@@ -83,7 +84,7 @@ export class SetListAccess {
      *
      * @returns The list with its tag, or undefined when the list does not exist any more.
      */
-    public static async load(adapter: IDatabaseAdapter, listId: number): Promise<ISetListEntry | undefined> {
+    public static async load(adapter: IDatabaseAdapter, listId: PortableId): Promise<ISetListEntry | undefined> {
         const row = await SetListAccess.find(adapter, listId);
         if (row === undefined) {
             return undefined;
@@ -100,7 +101,7 @@ export class SetListAccess {
      *
      * @returns The list that this tag defines, or undefined for an ordinary tag.
      */
-    public static async forTag(adapter: IDatabaseAdapter, tagId: number): Promise<ISetListRow | undefined> {
+    public static async forTag(adapter: IDatabaseAdapter, tagId: PortableId): Promise<ISetListRow | undefined> {
         const rows = await adapter.query<ISetListRow>(
             "SELECT id, tag_id AS tagId, revision FROM set_lists WHERE tag_id = ?", [tagId],
         );
@@ -113,13 +114,13 @@ export class SetListAccess {
      *
      * @returns The list id of every set-list tag, keyed by tag id. The tag catalogue uses it to mark those tags.
      */
-    public static async listIdsByTag(adapter: IDatabaseAdapter): Promise<Map<number, number>> {
-        const rows = await adapter.query<{ id: number; tagId: number; }>(
+    public static async listIdsByTag(adapter: IDatabaseAdapter): Promise<Map<PortableId, PortableId>> {
+        const rows = await adapter.query<{ id: PortableId; tagId: PortableId; }>(
             "SELECT id, tag_id AS tagId FROM set_lists", [],
         );
 
         return new Map(rows.map((row) => {
-            return [row.tagId, row.id] as [number, number];
+            return [row.tagId, row.id] as [PortableId, PortableId];
         }));
     }
 
@@ -130,7 +131,7 @@ export class SetListAccess {
      * @returns The groups the list is shared with, as the permission rows hold them.
      */
     public static async sharedGroups(auth: Auth,
-        listId: number): Promise<Array<{ groupId: number; writable: boolean; }>> {
+        listId: PortableId): Promise<Array<{ groupId: PortableId; writable: boolean; }>> {
         return auth.getExplicitEntityGroups(EntityType.SetList, listId);
     }
 
@@ -143,7 +144,7 @@ export class SetListAccess {
      * administrator. There is no World and no anonymous access.
      */
     public static async canRead(auth: Auth, user: ITokenPayload | undefined,
-        listId: number): Promise<boolean> {
+        listId: PortableId): Promise<boolean> {
         if (!user) {
             return false;
         }
@@ -162,7 +163,7 @@ export class SetListAccess {
      * a list grants reading only, so only its owner and an administrator of the installation may change it.
      */
     public static async canEdit(auth: Auth, user: ITokenPayload | undefined,
-        listId: number): Promise<boolean> {
+        listId: PortableId): Promise<boolean> {
         if (!user) {
             return false;
         }
@@ -182,8 +183,8 @@ export class SetListAccess {
      * are free of it. A group's lists are what its members select, so two of one name would be indistinguishable
      * there.
      */
-    public static async sharedNameConflict(adapter: IDatabaseAdapter, name: string, groupIds: readonly number[],
-        exceptListId?: number): Promise<string | undefined> {
+    public static async sharedNameConflict(adapter: IDatabaseAdapter, name: string,
+        groupIds: readonly PortableId[], exceptListId?: PortableId): Promise<string | undefined> {
         if (groupIds.length === 0) {
             return undefined;
         }
@@ -212,8 +213,8 @@ export class SetListAccess {
      * has nothing to do with is missing from the map, which reads as no rights at all.
      */
     public static async rights(auth: Auth, user: ITokenPayload | undefined,
-        listIds: readonly number[]): Promise<Map<number, ISetListRights>> {
-        const rights = new Map<number, ISetListRights>();
+        listIds: readonly PortableId[]): Promise<Map<PortableId, ISetListRights>> {
+        const rights = new Map<PortableId, ISetListRights>();
 
         if (!user || listIds.length === 0) {
             return rights;
@@ -223,25 +224,25 @@ export class SetListAccess {
             return "?";
         }).join(", ");
         const [ownerRows, groupRows, context] = await Promise.all([
-            auth.adapter.query<{ entityId: number; ownerId: number | null; }>(
+            auth.adapter.query<{ entityId: PortableId; ownerId: PortableId | null; }>(
                 `SELECT entity_id AS entityId, owner_id AS ownerId FROM permissions WHERE entity_type = ? `
                 + `AND entity_id IN (${placeholders})`, [EntityType.SetList, ...listIds],
             ),
-            auth.adapter.query<{ entityId: number; groupId: number; }>(
+            auth.adapter.query<{ entityId: PortableId; groupId: PortableId; }>(
                 `SELECT entity_id AS entityId, group_id AS groupId FROM entity_groups WHERE entity_type = ? `
                 + `AND entity_id IN (${placeholders})`, [EntityType.SetList, ...listIds],
             ),
             TagAccess.contextFor(auth, user),
         ]);
 
-        const owners = new Map<number, number | null>();
+        const owners = new Map<PortableId, PortableId | null>();
         for (const row of ownerRows) {
             owners.set(row.entityId, row.ownerId);
         }
 
-        const grants = new Map<number, Set<number>>();
+        const grants = new Map<PortableId, Set<PortableId>>();
         for (const row of groupRows) {
-            const groups = grants.get(row.entityId) ?? new Set<number>();
+            const groups = grants.get(row.entityId) ?? new Set<PortableId>();
             groups.add(row.groupId);
             grants.set(row.entityId, groups);
         }
@@ -249,7 +250,7 @@ export class SetListAccess {
         const memberGroupIds = new Set(context.memberGroupIds);
         for (const listId of listIds) {
             const isOwner = owners.get(listId) === user.userId;
-            const shared = grants.get(listId) ?? new Set<number>();
+            const shared = grants.get(listId) ?? new Set<PortableId>();
             const inSharedGroup = Array.from(shared).some((groupId) => {
                 return memberGroupIds.has(groupId);
             });

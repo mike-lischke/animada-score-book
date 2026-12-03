@@ -5,13 +5,15 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { PortableId } from "../../src/supplement/PortableIds.js";
 import { checksum, deriveDbName, extractRows, mayCreateDatabase, sanitizeBranchName } from "../../build/migration.js";
+import { testPortableId } from "../portable-id.js";
 
 describe("extractRows", () => {
     it("extracts from mysql2 tuple format [rows, fields]", () => {
-        const rows = [{ id: 1 }, { id: 2 }];
+        const rows: Array<{ id: PortableId; }> = [{ id: testPortableId(1) }, { id: testPortableId(2) }];
         const fields = [{ name: "id" }];
-        const result = extractRows<{ id: number; }>([rows, fields]);
+        const result = extractRows<{ id: PortableId; }>([rows, fields]);
 
         expect(result).toEqual(rows);
     });

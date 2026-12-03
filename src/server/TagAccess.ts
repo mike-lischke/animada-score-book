@@ -4,30 +4,25 @@
  */
 
 import { type Auth, type ITokenPayload } from "./Auth.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type { DbRow } from "./database.js";
 
 /** A tag row, read with the column aliases the queries state. */
 export interface ITagRow extends DbRow {
-    id: number;
+    id: PortableId;
     name: string;
 
     /** The index of the tag's colour in the fixed palette. */
     colorIndex: number;
 
     /** The user who owns the tag, or null when a group or the installation owns it. */
-    ownerUserId: number | null;
+    ownerUserId: PortableId | null;
 
     /** The group that owns the tag, or null when a user or the installation owns it. */
-    ownerGroupId: number | null;
+    ownerGroupId: PortableId | null;
 
-    /** Set only for system tags, which code uses instead of a name or id. */
-    systemKey: string | null;
-}
-
-/** What distinguishes the system tags from the tags a user creates. */
-export enum SystemTagKind {
-    Instrument = "instrument",
-    Demo = "demo",
+    /** Set only for an instrument tag: the portable ID of the instrument it stands for. */
+    instrumentId: PortableId | null;
 }
 
 /**
@@ -37,68 +32,22 @@ export enum SystemTagKind {
 export interface ITagAccessContext {
     /** Visitors without a session get no tags at all. */
     isSignedIn: boolean;
-    userId?: number;
+    userId?: PortableId;
     isAdmin: boolean;
 
     /** The groups the caller belongs to, which makes their tags usable. */
-    memberGroupIds: number[];
+    memberGroupIds: PortableId[];
 
     /** The groups the caller administers, which makes their tags usable and editable. */
-    adminGroupIds: number[];
+    adminGroupIds: PortableId[];
 }
 
 export class TagAccess {
-    /** `system_key` of the tag that defines the demo catalog. */
-    public static readonly demoSystemKey = "demo";
-
-    /** Prefix of the `system_key` of an instrument tag; the instrument type id follows it. */
-    public static readonly instrumentSystemKeyPrefix = "instrument:";
-
     /** Name of the owner scope of the global tags, which the tag row itself does not carry. */
     public static readonly globalScopeName = "Global";
 
     /** The longest name a tag may carry. The `name` column holds 100 characters, so there is headroom left. */
     public static readonly maxNameLength = 64;
-
-    /**
-     * @param typeId The instrument type id ("0"–"9", "a").
-     *
-     * @returns The `system_key` of the instrument tag for that type.
-     */
-    public static instrumentSystemKey(typeId: string): string {
-        return `${TagAccess.instrumentSystemKeyPrefix}${typeId}`;
-    }
-
-    /**
-     * @param tag The tag to classify.
-     *
-     * @returns The kind of system tag, or undefined for a tag a user created.
-     */
-    public static systemKind(tag: ITagRow): SystemTagKind | undefined {
-        if (tag.systemKey === TagAccess.demoSystemKey) {
-            return SystemTagKind.Demo;
-        }
-
-        if (tag.systemKey?.startsWith(TagAccess.instrumentSystemKeyPrefix)) {
-            return SystemTagKind.Instrument;
-        }
-
-        return undefined;
-    }
-
-    /**
-     * @param tag The tag to inspect.
-     *
-     * @returns The instrument type id an instrument tag stands for, so the client can map an instrument to its tag
-     * without relying on the name.
-     */
-    public static instrumentTypeId(tag: ITagRow): string | undefined {
-        if (!tag.systemKey?.startsWith(TagAccess.instrumentSystemKeyPrefix)) {
-            return undefined;
-        }
-
-        return tag.systemKey.slice(TagAccess.instrumentSystemKeyPrefix.length);
-    }
 
     /**
      * @param auth The authentication helper, used for the admin and group queries.
@@ -113,11 +62,11 @@ export class TagAccess {
 
         const isAdmin = await auth.isUserInAdminGroup(user.userId);
 
-        let memberGroupIds: number[];
+        let memberGroupIds: PortableId[];
         if (user.authType === "group" && user.groupId !== undefined) {
             memberGroupIds = [user.groupId];
         } else {
-            const rows = await auth.adapter.query<{ groupId: number; }>(
+            const rows = await auth.adapter.query<{ groupId: PortableId; }>(
                 "SELECT group_id AS groupId FROM user_groups WHERE user_id = ?", [user.userId],
             );
             memberGroupIds = rows.map((row) => {
@@ -125,7 +74,7 @@ export class TagAccess {
             });
         }
 
-        const adminRows = await auth.adapter.query<{ id: number; }>(
+        const adminRows = await auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM `groups` WHERE admin_id = ?", [user.userId],
         );
         const adminGroupIds = adminRows.map((row) => {
@@ -140,17 +89,17 @@ export class TagAccess {
      * @param tag The tag in question.
      *
      * @returns Whether the caller may see and use the tag. Everything else about a tag is invisible to a caller
-     * who cannot use it: it stays out of the catalogue, the completions, a score's tag row and a filter. A system
-     * tag and a tag without an owner are the installation's vocabulary and belong to everybody who is signed in;
-     * an owned tag belongs to its owner's group or - for a personal one - to its user. Sharing with further groups
-     * is not part of this check: it needs the stored grants, which `TagRights` reads.
+     * who cannot use it: it stays out of the catalogue, the completions, a score's tag row and a filter. A tag without
+     * an owner is the installation's vocabulary and belongs to everybody who is signed in; an owned tag belongs to its
+     * owner's group or - for a personal one - to its user. Sharing with further groups, World among them, is not part
+     * of this check: it needs the stored grants, which `TagRights` reads.
      */
     public static canUse(context: ITagAccessContext, tag: ITagRow): boolean {
         if (!context.isSignedIn) {
             return false;
         }
 
-        if (tag.systemKey !== null || (tag.ownerUserId === null && tag.ownerGroupId === null)) {
+        if (tag.ownerUserId === null && tag.ownerGroupId === null) {
             return true;
         }
 

@@ -10,6 +10,7 @@ import {
     SbDmEntityType, type IInstrumentMeta, type InstrumentRole, type ISbDmInstrument, type ISbDmInstrumentImage,
 } from "./ScoreBookDataModel.js";
 import type { IAudioData } from "./types/general.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import { getNewId } from "./utils.js";
 
 /**
@@ -18,7 +19,7 @@ import { getNewId } from "./utils.js";
  */
 export class Instrument implements ISbDmInstrument {
     public readonly type = SbDmEntityType.Instrument;
-    public readonly id: number;
+    public readonly id: PortableId;
     public readonly typeId: string;
     public readonly displayOrder: number;
     public readonly displayName: string;

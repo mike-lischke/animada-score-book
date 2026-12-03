@@ -18,6 +18,7 @@ import type {
     IGroupRow, ISbDmPermissionInfo, ISbDmScore, ScoreBookDataModel,
 } from "../core/ScoreBookDataModel.js";
 import { TagPalette } from "../core/TagPalette.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { Mutable } from "../core/types/general.js";
 
 /** The well-known name of the World group, matching the backend constant. */
@@ -46,17 +47,17 @@ interface IPermissionEditorState {
     allGroups: IGroupRow[];
 
     /** Group IDs with read access. */
-    readGroupIds: Set<number>;
+    readGroupIds: Set<PortableId>;
 
     /** Group IDs with write access (subset of readGroupIds). */
-    writeGroupIds: Set<number>;
+    writeGroupIds: Set<PortableId>;
 }
 
 const dragType = "application/x-perm-group";
 
 export class PermissionEditor extends UIComponent<IPermissionEditorProperties, IPermissionEditorState> {
     private popupRef = createRef<Popup | null>();
-    private dragGroupId: number | undefined;
+    private dragGroupId: PortableId | undefined;
 
     public constructor(props: IPermissionEditorProperties) {
         super(props);
@@ -101,8 +102,8 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 ownerName = owner ? owner.displayName : `User #${perm.ownerId}`;
             }
 
-            const readGroupIds = new Set<number>();
-            const writeGroupIds = new Set<number>();
+            const readGroupIds = new Set<PortableId>();
+            const writeGroupIds = new Set<PortableId>();
 
             if (perm?.groups) {
                 // The World group must never have write access.
@@ -268,7 +269,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         );
     }
 
-    private handleDragStart = (e: DragEvent, groupId: number): void => {
+    private handleDragStart = (e: DragEvent, groupId: PortableId): void => {
         e.dataTransfer!.setData(dragType, String(groupId));
         (e.target as HTMLElement).classList.add("dragging");
         this.dragGroupId = groupId;
@@ -287,9 +288,9 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return;
         }
 
-        const groupId = Number(raw);
+        const groupId = PortableIds.parsePortableId(raw);
 
-        if (!groupId) {
+        if (groupId === undefined) {
             return;
         }
 
@@ -306,9 +307,9 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return;
         }
 
-        const groupId = Number(raw);
+        const groupId = PortableIds.parsePortableId(raw);
 
-        if (!groupId) {
+        if (groupId === undefined) {
             return;
         }
 
@@ -346,7 +347,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         e.preventDefault();
     };
 
-    private addGroup(groupId: number, writable: boolean): void {
+    private addGroup(groupId: PortableId, writable: boolean): void {
         const { readGroupIds, writeGroupIds } = this.state;
 
         const nextRead = new Set(readGroupIds);
@@ -364,7 +365,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         });
     }
 
-    private removeReadGroup(groupId: number): void {
+    private removeReadGroup(groupId: PortableId): void {
         const { readGroupIds, writeGroupIds } = this.state;
 
         const nextRead = new Set(readGroupIds);
@@ -380,7 +381,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         });
     }
 
-    private removeWriteGroup(groupId: number): void {
+    private removeWriteGroup(groupId: PortableId): void {
         const { writeGroupIds } = this.state;
 
         const nextWrite = new Set(writeGroupIds);
@@ -406,13 +407,13 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return g.name === worldGroupName;
         });
 
-        const addGroups: Array<{ groupId: number; writable: boolean; }> = [];
+        const addGroups: Array<{ groupId: PortableId; writable: boolean; }> = [];
 
         for (const id of readGroupIds) {
             addGroups.push({ groupId: id, writable: id !== worldGroup?.id && writeGroupIds.has(id) });
         }
 
-        const removeGroups: Array<{ groupId: number; }> = [];
+        const removeGroups: Array<{ groupId: PortableId; }> = [];
 
         for (const id of prevGroupIds) {
             if (!readGroupIds.has(id)) {

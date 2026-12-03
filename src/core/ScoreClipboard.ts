@@ -8,6 +8,7 @@ import {
     addressesNoteCells, SelectionGranularity, SelectionSerializer, type ISelectionEntry,
 } from "../ui/SelectionSerializer.js";
 import { MeasureProjection, modelEventAt, ProjectedItemKind } from "./MeasureProjection.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type {
     ITrackPieceInsert, ITrackPieceReplace, ISbDmArrangement, ISbDmTrack, ISbDmTrackPiece, ScoreBookDataModel,
 } from "./ScoreBookDataModel.js";
@@ -66,10 +67,10 @@ export interface IPasteResult {
     kind: PasteResultKind;
 
     /**
-     * Instrument type ids that need a track to be created (only set for
+     * IDs of the instruments that need a track to be created (only set for
      * {@link PasteResultKind.NeedsTrackCreation}).
      */
-    missingInstrumentTypeIds?: string[];
+    missingInstrumentIds?: PortableId[];
 
     /**
      * Set when the paste switched between plain and subdivided notes (it introduced subdivisions
@@ -309,7 +310,7 @@ export class ScoreClipboard {
             const track = SelectionSerializer.trackOf(entry);
 
             tracks.push({
-                instrumentTypeId: track.instrument.typeId,
+                instrumentId: track.instrument.id,
                 measures: track.measures.map((measure) => {
                     return this.captureMeasure(measure, true);
                 }),
@@ -329,7 +330,7 @@ export class ScoreClipboard {
 
         const tracks = arrangement.tracks.map((track) => {
             return {
-                instrumentTypeId: track.instrument.typeId,
+                instrumentId: track.instrument.id,
                 measures: this.captureMeasures(track, bars, true),
                 articulations: this.captureArticulations(track, bars),
             };
@@ -357,7 +358,7 @@ export class ScoreClipboard {
             const measures = this.captureMeasures(track, scaleBars);
             if (measures.length > 0) {
                 tracks.push({
-                    instrumentTypeId: track.instrument.typeId,
+                    instrumentId: track.instrument.id,
                     measures,
                     articulations: this.captureArticulations(track, scaleBars),
                 });
@@ -381,7 +382,7 @@ export class ScoreClipboard {
 
             const measures = this.captureRangeMeasures(track, trackEntries);
             if (measures.length > 0) {
-                tracks.push({ instrumentTypeId: track.instrument.typeId, measures });
+                tracks.push({ instrumentId: track.instrument.id, measures });
             }
         }
 
@@ -824,23 +825,23 @@ export class ScoreClipboard {
             targetTrack = arrangement.tracks.find((candidate) => {
                 return candidate.id === entryTrack.id;
             });
-            if (targetTrack && targetTrack.instrument.typeId !== source.instrumentTypeId) {
+            if (targetTrack && targetTrack.instrument.id !== source.instrumentId) {
                 return { kind: PasteResultKind.InstrumentMismatch };
             }
         } else {
-            targetTrack = this.findTrackByInstrument(arrangement, source.instrumentTypeId);
+            targetTrack = this.findTrackByInstrument(arrangement, source.instrumentId);
         }
 
         if (!targetTrack) {
             if (!createTrack) {
                 return {
                     kind: PasteResultKind.NeedsTrackCreation,
-                    missingInstrumentTypeIds: [source.instrumentTypeId],
+                    missingInstrumentIds: [source.instrumentId],
                 };
             }
 
             const instrument = this.dataModel.instruments.find((candidate) => {
-                return candidate.typeId === source.instrumentTypeId;
+                return candidate.id === source.instrumentId;
             });
             if (!instrument) {
                 return { kind: PasteResultKind.InstrumentMismatch };
@@ -864,7 +865,7 @@ export class ScoreClipboard {
         }
 
         for (let index = 0; index < arrangement.tracks.length; index++) {
-            if (arrangement.tracks[index].instrument.typeId !== content.tracks[index].instrumentTypeId) {
+            if (arrangement.tracks[index].instrument.id !== content.tracks[index].instrumentId) {
                 return { kind: PasteResultKind.InstrumentMismatch };
             }
         }
@@ -902,7 +903,7 @@ export class ScoreClipboard {
             return { kind: PasteResultKind.NoSelection };
         }
 
-        if (track.instrument.typeId !== source.instrumentTypeId) {
+        if (track.instrument.id !== source.instrumentId) {
             return { kind: PasteResultKind.InstrumentMismatch };
         }
 
@@ -947,7 +948,7 @@ export class ScoreClipboard {
                 continue;
             }
 
-            if (track.instrument.typeId !== sourceTrack.instrumentTypeId) {
+            if (track.instrument.id !== sourceTrack.instrumentId) {
                 return { kind: PasteResultKind.InstrumentMismatch };
             }
 
@@ -1858,7 +1859,7 @@ export class ScoreClipboard {
             const usedTrackIds = new Set<number>();
             for (const sourceTrack of sourceTracks) {
                 const targetTrack = targetTracks.find((track) => {
-                    return !usedTrackIds.has(track.id) && track.instrument.typeId === sourceTrack.instrumentTypeId;
+                    return !usedTrackIds.has(track.id) && track.instrument.id === sourceTrack.instrumentId;
                 });
                 if (targetTrack) {
                     usedTrackIds.add(targetTrack.id);
@@ -1871,7 +1872,7 @@ export class ScoreClipboard {
         }
 
         // The first source row anchors to the cursor's track and must match its instrument.
-        if (anchorTrack.instrument.typeId !== sourceTracks[0].instrumentTypeId) {
+        if (anchorTrack.instrument.id !== sourceTracks[0].instrumentId) {
             return { kind: PasteResultKind.InstrumentMismatch, matches: [] };
         }
 
@@ -1890,7 +1891,7 @@ export class ScoreClipboard {
             // Rows whose instrument no longer exists in the score are skipped without consuming a
             // target slot, so the remaining rows still line up positionally.
             const instrumentPresent = targetTracks.some((track) => {
-                return track.instrument.typeId === sourceTrack.instrumentTypeId;
+                return track.instrument.id === sourceTrack.instrumentId;
             });
             if (!instrumentPresent) {
                 matches.push({ sourceTrack, targetTrack: undefined });
@@ -1908,7 +1909,7 @@ export class ScoreClipboard {
 
             // The consecutive target slot holds a different instrument: the source block cannot be
             // pasted at this position.
-            if (targetTrack.instrument.typeId !== sourceTrack.instrumentTypeId) {
+            if (targetTrack.instrument.id !== sourceTrack.instrumentId) {
                 return { kind: PasteResultKind.InstrumentMismatch, matches: [] };
             }
 
@@ -1969,7 +1970,7 @@ export class ScoreClipboard {
                 continue;
             }
 
-            if (targetTrack.instrument.typeId !== sourceTrack.instrumentTypeId) {
+            if (targetTrack.instrument.id !== sourceTrack.instrumentId) {
                 return { kind: PasteResultKind.InstrumentMismatch, matches: [] };
             }
 
@@ -2424,9 +2425,9 @@ export class ScoreClipboard {
         });
     }
 
-    private findTrackByInstrument(arrangement: ISbDmArrangement, instrumentTypeId: string): ISbDmTrack | undefined {
+    private findTrackByInstrument(arrangement: ISbDmArrangement, instrumentId: PortableId): ISbDmTrack | undefined {
         return arrangement.tracks.find((track) => {
-            return track.instrument.typeId === instrumentTypeId;
+            return track.instrument.id === instrumentId;
         });
     }
 }

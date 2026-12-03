@@ -7,6 +7,7 @@ import cx from "classnames";
 import { createRef, type ComponentChild, type CSSProperties } from "preact";
 
 import { NameText } from "../../../core/NameText.js";
+import type { PortableId } from "../../../supplement/PortableIds.js";
 import { TagPalette } from "../../../core/TagPalette.js";
 import { Button } from "./Button.js";
 import { Container } from "./Container.js";
@@ -18,7 +19,7 @@ import { ChildAlignment, ChildWrap } from "./ui-types.js";
 
 /** A tag as the input displays it. */
 export interface ITag {
-    id: number;
+    id: PortableId;
     caption: string;
 
     /** The index of the tag's colour in {@link TagPalette}. Without a colour index the badge keeps its plain look. */
@@ -37,7 +38,7 @@ export interface ITagCompletion {
     caption: string;
 
     /** The tag the completion stands for, so committing it selects that tag instead of creating one. */
-    tagId?: number;
+    tagId?: PortableId;
 
     /** Who owns the tag, a group name or the caption of the global scope. Shown when the name is not unique. */
     owner?: string;
@@ -99,10 +100,10 @@ export interface ITagInputProperties extends ICommonUIProperties {
     onAdd?: (completion: ITagCompletion) => void;
 
     /** Called when a tag is removed. */
-    onRemove?: (id: number) => void;
+    onRemove?: (id: PortableId) => void;
 
     /** Called when the palette picker of a badge picks another colour index. */
-    onBadgeColourChange?: (id: number, colorIndex: number) => void;
+    onBadgeColourChange?: (id: PortableId, colorIndex: number) => void;
 }
 
 interface ITagInputState {

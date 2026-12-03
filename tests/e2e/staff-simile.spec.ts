@@ -9,6 +9,7 @@ import { stringifyPackedArrangement } from "../../src/core/serialisation/snapsho
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { EditEntryMode, TrackViewMode } from "../../src/core/types/general.js";
 import type { IArrangementSnapshot, ITrackPieceSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import {
     findStaffMeasure, readStoredCurrentScore, routeApi, selectTrackPiece, showEntryMode, showTrackView, toolbarButton,
 } from "./e2e-test-helpers.js";
@@ -44,7 +45,7 @@ const snapshotWith = (measures: ITrackPieceSnapshot[]): IArrangementSnapshot => 
         version: arrangementSnapshotVersion,
         title: "E2E One-bar repeat",
         timeParams: { timeSignature: "4/4", tempo: 120, length: measures.length, pulse: "1/4" },
-        tracks: [{ id: 200, instrumentId: "0", measures }],
+        tracks: [{ id: 200, instrumentId: instrumentIdOf("0"), measures }],
     };
 };
 

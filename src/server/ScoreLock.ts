@@ -4,6 +4,7 @@
  */
 
 import type { IDatabaseAdapter } from "./database.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 /** A score is locked to one user while that user edits it. */
 export class ScoreLock {
@@ -17,8 +18,9 @@ export class ScoreLock {
      *
      * @returns Whether another user currently holds the score lock.
      */
-    public static async heldByOther(adapter: IDatabaseAdapter, scoreId: number, userId: number): Promise<boolean> {
-        const rows = await adapter.query<{ userId: number; lockedAt: unknown; }>(
+    public static async heldByOther(adapter: IDatabaseAdapter, scoreId: PortableId,
+        userId: PortableId): Promise<boolean> {
+        const rows = await adapter.query<{ userId: PortableId; lockedAt: unknown; }>(
             "SELECT user_id AS userId, locked_at AS lockedAt FROM score_locks WHERE score_id = ?", [scoreId],
         );
 

@@ -9,18 +9,21 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { ITag, ITagCompletion } from "../../src/components/ui/framework/TagInput.js";
 import { TagPalette } from "../../src/core/TagPalette.js";
 import { TagFilterBar, type IFilterGroup } from "../../src/ui/TagFilterBar.js";
+import { testPortableId } from "../portable-id.js";
 
-const caixa: ITag = { id: 7, caption: "Caixa", colorIndex: 2 };
-const surdo: ITag = { id: 8, caption: "Surdo", colorIndex: 3 };
+const id = testPortableId;
+
+const caixa: ITag = { id: id(7), caption: "Caixa", colorIndex: 2 };
+const surdo: ITag = { id: id(8), caption: "Surdo", colorIndex: 3 };
 
 const completions: ITagCompletion[] = [
-    { caption: "Caixa", tagId: 7, owner: "Global", colorIndex: 2 },
-    { caption: "Surdo", tagId: 8, owner: "Bateria", colorIndex: 3 },
+    { caption: "Caixa", tagId: id(7), owner: "Global", colorIndex: 2 },
+    { caption: "Surdo", tagId: id(8), owner: "Bateria", colorIndex: 3 },
 ];
 
 interface IHandlers {
-    onAddTag: Mock<(groupIndex: number, tagId: number) => void>;
-    onRemoveTag: Mock<(groupIndex: number, tagId: number) => void>;
+    onAddTag: Mock<(groupIndex: number, tagId: ReturnType<typeof id>) => void>;
+    onRemoveTag: Mock<(groupIndex: number, tagId: ReturnType<typeof id>) => void>;
     onTextChange: Mock<(groupIndex: number, text: string) => void>;
     onAddGroup: Mock<(groupIndex: number) => void>;
     onRemoveGroup: Mock<(groupIndex: number) => void>;
@@ -119,8 +122,8 @@ describe("TagFilterBar", { concurrent: false }, () => {
         const countLoading = options.countLoading ?? false;
 
         const handlers: IHandlers = {
-            onAddTag: vi.fn<(groupIndex: number, tagId: number) => void>(),
-            onRemoveTag: vi.fn<(groupIndex: number, tagId: number) => void>(),
+            onAddTag: vi.fn<(groupIndex: number, tagId: ReturnType<typeof id>) => void>(),
+            onRemoveTag: vi.fn<(groupIndex: number, tagId: ReturnType<typeof id>) => void>(),
             onTextChange: vi.fn<(groupIndex: number, text: string) => void>(),
             onAddGroup: vi.fn<(groupIndex: number) => void>(),
             onRemoveGroup: vi.fn<(groupIndex: number) => void>(),

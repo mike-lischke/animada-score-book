@@ -14,11 +14,15 @@ import type { ISbDmPermissionInfo, ISbDmScore, ScoreBookDataModel } from "../../
 import { SbDmEntityType } from "../../src/core/ScoreBookDataModel.js";
 import { SetListEditor } from "../../src/ui/SetListEditor.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
+import { testPortableId } from "../portable-id.js";
+
+const portableId = testPortableId;
 
 const perm: ISbDmPermissionInfo = { isOwner: false, canRead: true, canWrite: false, isWorld: false, groupIds: [] };
 
 const auftritt: ISetListInfo = {
-    id: 4, name: "Auftritt", tagId: 40, revision: 1, memberCount: 2, groups: [], ownerId: 3, ownerName: "Owner",
+    id: portableId(4), name: "Auftritt", tagId: portableId(40), revision: 1, memberCount: 2, groups: [],
+    ownerId: portableId(3), ownerName: "Owner",
     editable: true, managesAccess: true,
 };
 
@@ -30,9 +34,9 @@ const auftritt: ISetListInfo = {
  */
 const entry = (id: number, name: string): IScoreListEntry => {
     return {
-        id,
+        id: portableId(id),
         name,
-        tagIds: [40],
+        tagIds: [portableId(40)],
         lineup: { status: ScoreLineupStatus.Unreadable, tracks: [] },
         meta: { bpm: 120 },
         perm,
@@ -45,7 +49,7 @@ const entry = (id: number, name: string): IScoreListEntry => {
  * @returns That score's place in a running order.
  */
 const scorePlace = (id: number): ISetListOrderEntry => {
-    return { kind: SetListEntryKind.Score, id };
+    return { kind: SetListEntryKind.Score, id: portableId(id) };
 };
 
 /**
@@ -54,7 +58,7 @@ const scorePlace = (id: number): ISetListOrderEntry => {
  * @returns That element's place in a running order.
  */
 const elementPlace = (id: number): ISetListOrderEntry => {
-    return { kind: SetListEntryKind.Element, id };
+    return { kind: SetListEntryKind.Element, id: portableId(id) };
 };
 
 /**
@@ -77,7 +81,7 @@ const listOrder = (order: ISetListOrderEntry[], elements: ISetListElement[] = []
  * @returns One element, as the membership loader reports it.
  */
 const element = (id: number, note: string, durationSeconds?: number): ISetListElement => {
-    return { id, note, durationSeconds };
+    return { id: portableId(id), note, durationSeconds };
 };
 
 interface IMockDataModel {
@@ -97,7 +101,7 @@ const createMockDataModel = (): IMockDataModel => {
         loadSetListScores: vi.fn().mockResolvedValue(listOrder([scorePlace(7), scorePlace(9)])),
         reloadSetLists: vi.fn().mockResolvedValue(undefined),
         reorderSetList: vi.fn().mockResolvedValue({ success: true, revision: 2 }),
-        addSetListElement: vi.fn().mockResolvedValue({ success: true, revision: 2, entryId: 21 }),
+        addSetListElement: vi.fn().mockResolvedValue({ success: true, revision: 2, entryId: portableId(21) }),
         deleteSetListElement: vi.fn().mockResolvedValue({ success: true, revision: 2 }),
         assignTag: vi.fn().mockResolvedValue(true),
         unassignTag: vi.fn().mockResolvedValue(true),
@@ -229,7 +233,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         );
 
         await waitFor(() => {
-            expect(onMembershipChanged).toHaveBeenCalledWith(new Set([7, 9]));
+            expect(onMembershipChanged).toHaveBeenCalledWith(new Set([portableId(7), portableId(9)]));
         });
     });
 
@@ -278,7 +282,9 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(save);
 
         await waitFor(() => {
-            expect(model.reorderSetList).toHaveBeenCalledWith(4, 1, [scorePlace(9), scorePlace(7)]);
+            expect(model.reorderSetList).toHaveBeenCalledWith(
+                portableId(4), 1, [scorePlace(9), scorePlace(7)],
+            );
         });
         await waitFor(() => {
             expect(onClose).toHaveBeenCalled();
@@ -349,7 +355,7 @@ describe("SetListEditor", { concurrent: false }, () => {
             expect(rows()).toHaveLength(2);
         });
 
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         const note = await waitFor(() => {
             const field = document.body.querySelector<HTMLTextAreaElement>("#setListEntryNote");
             expect(field).toBeTruthy();
@@ -361,7 +367,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(buttonByTitle("Metronome"));
 
         // Closing the mini editor keeps the draft; nothing reaches the backend yet.
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         await waitFor(() => {
             expect(document.body.querySelector("#setListEntryNote")).toBeNull();
         });
@@ -374,7 +380,9 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.saveSetListEntry).toHaveBeenCalledWith(4, 7, "Auftritt beginnt", "Metronome");
+            expect(model.saveSetListEntry).toHaveBeenCalledWith(
+                portableId(4), portableId(7), "Auftritt beginnt", "Metronome",
+            );
         });
         await waitFor(() => {
             expect(onClose).toHaveBeenCalled();
@@ -390,7 +398,7 @@ describe("SetListEditor", { concurrent: false }, () => {
             expect(rows()).toHaveLength(2);
         });
 
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         const note = await waitFor(() => {
             const field = document.body.querySelector<HTMLTextAreaElement>("#setListEntryNote");
             expect(field).toBeTruthy();
@@ -407,7 +415,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         expect(model.saveSetListEntry).not.toHaveBeenCalled();
 
         // Reopening shows the stored description, which is empty, not the dropped text.
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         const reopened = await waitFor(() => {
             const field = document.body.querySelector<HTMLTextAreaElement>("#setListEntryNote");
             expect(field).toBeTruthy();
@@ -427,7 +435,7 @@ describe("SetListEditor", { concurrent: false }, () => {
             expect(rows()).toHaveLength(2);
         });
 
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         const note = await waitFor(() => {
             const field = document.body.querySelector<HTMLTextAreaElement>("#setListEntryNote");
             expect(field).toBeTruthy();
@@ -441,7 +449,9 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.saveSetListEntry).toHaveBeenCalledWith(4, 7, "Zugabe", undefined);
+            expect(model.saveSetListEntry).toHaveBeenCalledWith(
+                portableId(4), portableId(7), "Zugabe", undefined,
+            );
         });
         await waitFor(() => {
             expect(onClose).toHaveBeenCalled();
@@ -458,7 +468,7 @@ describe("SetListEditor", { concurrent: false }, () => {
             expect(rows()).toHaveLength(2);
         });
 
-        fireEvent.click(document.body.querySelector<HTMLElement>("#setListEntryEdit-7")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#setListEntryEdit-${portableId(7)}`)!);
         const note = await waitFor(() => {
             const field = document.body.querySelector<HTMLTextAreaElement>("#setListEntryNote");
             expect(field).toBeTruthy();
@@ -519,7 +529,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.unassignTag).toHaveBeenCalledWith(7, 40);
+            expect(model.unassignTag).toHaveBeenCalledWith(portableId(7), portableId(40));
         });
         await waitFor(() => {
             expect(onClose).toHaveBeenCalled();
@@ -542,13 +552,13 @@ describe("SetListEditor", { concurrent: false }, () => {
         });
 
         void act(() => {
-            editorRef.current?.toggleMember(9);
+            editorRef.current?.toggleMember(portableId(9));
         });
 
         await waitFor(() => {
             expect(rows()).toEqual([{ name: "Samba", position: "1" }]);
         });
-        expect(onMembershipChanged).toHaveBeenLastCalledWith(new Set([7]));
+        expect(onMembershipChanged).toHaveBeenLastCalledWith(new Set([portableId(7)]));
         expect(model.unassignTag).not.toHaveBeenCalled();
     });
 
@@ -557,7 +567,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         const editorRef = createRef<SetListEditor>();
         const newcomer: ISbDmScore = {
             type: SbDmEntityType.Score,
-            id: 11,
+            id: portableId(11),
             name: "Neuer Score",
             content: "",
             tagIds: [],
@@ -575,7 +585,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         });
 
         void act(() => {
-            editorRef.current?.toggleMember(11);
+            editorRef.current?.toggleMember(portableId(11));
         });
 
         await waitFor(() => {
@@ -637,7 +647,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         });
 
         fireEvent.dragStart(document.body.querySelector<HTMLElement>(".set-list-editor-card-insert")!);
-        fireEvent.drop(document.body.querySelector<HTMLElement>('[data-entry-key="score:7"]')!);
+        fireEvent.drop(document.body.querySelector<HTMLElement>(`[data-entry-key="score:${portableId(7)}"]`)!);
 
         const note = await waitFor(() => {
             const field = document.body.querySelector<HTMLInputElement>("#setListElementNote");
@@ -665,12 +675,14 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.addSetListElement).toHaveBeenCalledWith(4, scorePlace(7), "Ansage", undefined, 120);
+            expect(model.addSetListElement).toHaveBeenCalledWith(
+                portableId(4), scorePlace(7), "Ansage", undefined, 120,
+            );
         });
 
         // The order names the row the list gave the element, not the placeholder the draft carried.
         await waitFor(() => {
-            expect(model.reorderSetList).toHaveBeenCalledWith(4, 1,
+            expect(model.reorderSetList).toHaveBeenCalledWith(portableId(4), 1,
                 [elementPlace(21), scorePlace(7), scorePlace(9)]);
         });
         await waitFor(() => {
@@ -689,7 +701,7 @@ describe("SetListEditor", { concurrent: false }, () => {
         });
 
         fireEvent.dragStart(document.body.querySelector<HTMLElement>(".set-list-editor-card-insert")!);
-        fireEvent.drop(document.body.querySelector<HTMLElement>('[data-entry-key="score:7"]')!);
+        fireEvent.drop(document.body.querySelector<HTMLElement>(`[data-entry-key="score:${portableId(7)}"]`)!);
 
         await waitFor(() => {
             expect(document.body.querySelector("#setListElementNote")).toBeTruthy();
@@ -703,7 +715,9 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.addSetListElement).toHaveBeenCalledWith(4, scorePlace(7), "", "Microphone", 60);
+            expect(model.addSetListElement).toHaveBeenCalledWith(
+                portableId(4), scorePlace(7), "", "Microphone", 60,
+            );
         });
     });
 
@@ -720,7 +734,9 @@ describe("SetListEditor", { concurrent: false }, () => {
         });
 
         fireEvent.dragStart(document.body.querySelector<HTMLElement>(".set-list-editor-card-insert")!);
-        fireEvent.drop(document.body.querySelector<HTMLElement>('[data-entry-key="element:21"]')!);
+        fireEvent.drop(document.body.querySelector<HTMLElement>(
+            `[data-entry-key="element:${portableId(21)}"]`,
+        )!);
 
         await waitFor(() => {
             expect(document.body.querySelector("#setListElementNote")).toBeNull();
@@ -756,10 +772,12 @@ describe("SetListEditor", { concurrent: false }, () => {
         fireEvent.click(await answerButton("accept"));
 
         await waitFor(() => {
-            expect(model.deleteSetListElement).toHaveBeenCalledWith(4, 21);
+            expect(model.deleteSetListElement).toHaveBeenCalledWith(portableId(4), portableId(21));
         });
         await waitFor(() => {
-            expect(model.reorderSetList).toHaveBeenCalledWith(4, 1, [scorePlace(7), scorePlace(9)]);
+            expect(model.reorderSetList).toHaveBeenCalledWith(
+                portableId(4), 1, [scorePlace(7), scorePlace(9)],
+            );
         });
     });
 });

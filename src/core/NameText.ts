@@ -88,7 +88,7 @@ export class NameText {
      * @returns The name in lower case and without diacritics, so two names the collation counts as equal end up
      * identical. A collator compares whole names, which a search inside a name cannot use.
      */
-    private static fold(value: string): string {
+    public static fold(value: string): string {
         return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     }
 }

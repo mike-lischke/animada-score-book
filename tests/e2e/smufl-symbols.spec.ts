@@ -8,12 +8,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi, showTrackView } from "./e2e-test-helpers.js";
 
 /**
  * Builds one measure per track: a quarter, two eighths and a half note, all in the first style.
  *
- * @param instrumentIds The instrument of every track, in track order.
+ * @param instrumentIds The BananaDrum key of the instrument of every track, in track order.
  *
  * @returns The packed arrangement snapshot.
  */
@@ -25,7 +26,7 @@ const buildPackedArrangement = (instrumentIds: string[]): string => {
         tracks: instrumentIds.map((instrumentId, trackIndex) => {
             return {
                 id: trackIndex + 1,
-                instrumentId,
+                instrumentId: instrumentIdOf(instrumentId),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },

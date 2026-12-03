@@ -4,6 +4,7 @@
  */
 
 import { EntityType, type Auth, type ITokenPayload } from "./Auth.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import { SetListAccess } from "./SetListAccess.js";
 import { TagAccess, type ITagRow } from "./TagAccess.js";
 
@@ -18,7 +19,7 @@ export interface ITagRights {
 
 /**
  * The complete rights of a caller on a tag, one answer per tag for a whole request. `TagAccess` holds the rules that
- * a tag states about itself - system tags, owners, groups. What it cannot state is who else was granted the tag, and
+ * a tag states about itself - owners and groups. What it cannot state is who else was granted the tag, and
  * a set-list tag is governed by its list instead: both need stored rows, which is what this authority reads.
  */
 export class TagRights {
@@ -31,15 +32,22 @@ export class TagRights {
      * rights on at all.
      */
     public static async of(auth: Auth, user: ITokenPayload | undefined,
-        tags: readonly ITagRow[]): Promise<Map<number, ITagRights>> {
-        const rights = new Map<number, ITagRights>();
+        tags: readonly ITagRow[]): Promise<Map<PortableId, ITagRights>> {
+        const rights = new Map<PortableId, ITagRights>();
 
         if (!user || tags.length === 0) {
             return rights;
         }
 
         const context = await TagAccess.contextFor(auth, user);
+
+        // Everybody is a member of World, so a tag shared with World is readable for every caller with a session.
+        const worldGroupId = await auth.getWorldGroupId();
         const memberGroupIds = new Set([...context.memberGroupIds, ...context.adminGroupIds]);
+        if (worldGroupId !== undefined) {
+            memberGroupIds.add(worldGroupId);
+        }
+
         const shares = await TagRights.shares(auth, tags.map((tag) => {
             return tag.id;
         }));
@@ -101,8 +109,8 @@ export class TagRights {
      *
      * @returns The groups each tag is shared with, keyed by tag id.
      */
-    private static async shares(auth: Auth, tagIds: readonly number[]): Promise<Map<number, number[]>> {
-        const shares = new Map<number, number[]>();
+    private static async shares(auth: Auth, tagIds: readonly PortableId[]): Promise<Map<PortableId, PortableId[]>> {
+        const shares = new Map<PortableId, PortableId[]>();
 
         if (tagIds.length === 0) {
             return shares;
@@ -111,7 +119,7 @@ export class TagRights {
         const placeholders = tagIds.map(() => {
             return "?";
         }).join(", ");
-        const rows = await auth.adapter.query<{ entityId: number; groupId: number; }>(
+        const rows = await auth.adapter.query<{ entityId: PortableId; groupId: PortableId; }>(
             "SELECT entity_id AS entityId, group_id AS groupId FROM entity_groups "
             + `WHERE entity_type = ? AND entity_id IN (${placeholders})`, [EntityType.Tag, ...tagIds],
         );

@@ -10,6 +10,9 @@ import {
     type ITag, type ITagCompletion, TagInput
 } from "../../src/components/ui/framework/TagInput.js";
 import { TagPalette } from "../../src/core/TagPalette.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 describe("TagInput", () => {
     let renderResult: RenderResult | null;
@@ -26,8 +29,8 @@ describe("TagInput", () => {
 
     it("renders existing tags as badges", () => {
         const tags: ITag[] = [
-            { id: 1, caption: "Alpha" },
-            { id: 2, caption: "Beta" },
+            { id: id(1), caption: "Alpha" },
+            { id: id(2), caption: "Beta" },
         ];
 
         renderResult = render(<TagInput tags={tags} />);
@@ -39,7 +42,7 @@ describe("TagInput", () => {
     });
 
     it("renders remove buttons when removable is true", () => {
-        const tags: ITag[] = [{ id: 1, caption: "Alpha" }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha" }];
 
         renderResult = render(<TagInput tags={tags} removable />);
         const removeButtons = renderResult.container.querySelectorAll("button");
@@ -48,7 +51,7 @@ describe("TagInput", () => {
     });
 
     it("does not render remove buttons when removable is not set", () => {
-        const tags: ITag[] = [{ id: 1, caption: "Alpha" }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha" }];
 
         renderResult = render(<TagInput tags={tags} />);
         const removeButtons = renderResult.container.querySelectorAll("button");
@@ -58,20 +61,20 @@ describe("TagInput", () => {
 
     it("calls onRemove with the tag id when remove button is clicked", () => {
         const onRemove = vi.fn();
-        const tags: ITag[] = [{ id: 42, caption: "Alpha" }];
+        const tags: ITag[] = [{ id: id(42), caption: "Alpha" }];
 
         renderResult = render(<TagInput tags={tags} removable onRemove={onRemove} />);
         const button = renderResult.container.querySelector("button")!;
 
         button.click();
-        expect(onRemove).toHaveBeenCalledWith(42);
+        expect(onRemove).toHaveBeenCalledWith(id(42));
     });
 
     it("keeps the close button away from a locked tag", () => {
         const onRemove = vi.fn();
         const tags: ITag[] = [
-            { id: 1, caption: "Caixa", locked: true },
-            { id: 2, caption: "Source" },
+            { id: id(1), caption: "Caixa", locked: true },
+            { id: id(2), caption: "Source" },
         ];
 
         renderResult = render(<TagInput tags={tags} removable onRemove={onRemove} />);
@@ -80,7 +83,7 @@ describe("TagInput", () => {
         expect(removeButtons.length).toBe(1);
 
         removeButtons[0].click();
-        expect(onRemove).toHaveBeenCalledWith(2);
+        expect(onRemove).toHaveBeenCalledWith(id(2));
     });
 
     it("renders a text input for adding new tags", () => {
@@ -95,8 +98,8 @@ describe("TagInput", () => {
 
     it("renders a plain tag list without input, close buttons and colour pickers when read only", () => {
         const tags: ITag[] = [
-            { id: 1, caption: "Alpha", colorIndex: 1 },
-            { id: 2, caption: "Beta", locked: true },
+            { id: id(1), caption: "Alpha", colorIndex: 1 },
+            { id: id(2), caption: "Beta", locked: true },
         ];
         const onBadgeColourChange = vi.fn();
 
@@ -110,7 +113,7 @@ describe("TagInput", () => {
     });
 
     it("passes the palette colour of the tag to the stylesheet", () => {
-        const tags: ITag[] = [{ id: 1, caption: "Alpha", colorIndex: 1 }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha", colorIndex: 1 }];
 
         renderResult = render(<TagInput tags={tags} readOnly />);
         const badge = renderResult.container.querySelector<HTMLElement>(".tag-input-tag")!;
@@ -121,7 +124,7 @@ describe("TagInput", () => {
 
     it("offers the palette per tag when colour changes are handled", () => {
         const onBadgeColourChange = vi.fn();
-        const tags: ITag[] = [{ id: 1, caption: "Alpha", colorIndex: 1 }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha", colorIndex: 1 }];
 
         renderResult = render(<TagInput tags={tags} onBadgeColourChange={onBadgeColourChange} />);
         const picker = renderResult.container.querySelector<HTMLSelectElement>(".tag-input-colour-picker")!;
@@ -129,7 +132,7 @@ describe("TagInput", () => {
         expect(picker.querySelectorAll("option").length).toBe(TagPalette.count);
 
         fireEvent.change(picker, { target: { value: "3" } });
-        expect(onBadgeColourChange).toHaveBeenCalledWith(1, 3);
+        expect(onBadgeColourChange).toHaveBeenCalledWith(id(1), 3);
     });
 
     it("calls onAdd with a caption when allowNew lets the input create a tag", () => {
@@ -201,8 +204,8 @@ describe("TagInput", () => {
     });
 
     it("leaves the tags on the entity out of the completions", () => {
-        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 1 }];
-        const tags: ITag[] = [{ id: 1, caption: "Apple" }];
+        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(1) }];
+        const tags: ITag[] = [{ id: id(1), caption: "Apple" }];
 
         renderResult = render(<TagInput tags={tags} completions={completions} />);
         const input = renderResult.container.querySelector("input")!;
@@ -214,10 +217,10 @@ describe("TagInput", () => {
 
     it("still offers a same-named tag of another owner that is not on the entity", () => {
         const completions: ITagCompletion[] = [
-            { caption: "Apple", tagId: 1 },
-            { caption: "Apple", tagId: 2, owner: "Group" },
+            { caption: "Apple", tagId: id(1) },
+            { caption: "Apple", tagId: id(2), owner: "Group" },
         ];
-        const tags: ITag[] = [{ id: 1, caption: "Apple" }];
+        const tags: ITag[] = [{ id: id(1), caption: "Apple" }];
 
         renderResult = render(<TagInput tags={tags} completions={completions} />);
         const input = renderResult.container.querySelector("input")!;
@@ -232,9 +235,9 @@ describe("TagInput", () => {
 
     it("shows the owner only next to a name that occurs more than once", () => {
         const completions: ITagCompletion[] = [
-            { caption: "Caixa", tagId: 1, owner: "Global" },
-            { caption: "Caixa", tagId: 2, owner: "Group" },
-            { caption: "Surdo", tagId: 3, owner: "Global" },
+            { caption: "Caixa", tagId: id(1), owner: "Global" },
+            { caption: "Caixa", tagId: id(2), owner: "Group" },
+            { caption: "Surdo", tagId: id(3), owner: "Global" },
         ];
         const tags: ITag[] = [];
 
@@ -256,7 +259,9 @@ describe("TagInput", () => {
 
     it("selects a completion on click", () => {
         const onAdd = vi.fn();
-        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 7 }, { caption: "Apricot", tagId: 8 }];
+        const completions: ITagCompletion[] = [
+            { caption: "Apple", tagId: id(7) }, { caption: "Apricot", tagId: id(8) },
+        ];
         const tags: ITag[] = [];
 
         renderResult = render(<TagInput tags={tags} completions={completions} onAdd={onAdd} />);
@@ -267,7 +272,7 @@ describe("TagInput", () => {
         const firstCompletion = renderResult.container.querySelector("li a")!;
 
         fireEvent.mouseDown(firstCompletion);
-        expect(onAdd).toHaveBeenCalledWith({ caption: "Apple", tagId: 7 });
+        expect(onAdd).toHaveBeenCalledWith({ caption: "Apple", tagId: id(7) });
     });
 
     it("navigates completions with arrow keys", () => {
@@ -312,7 +317,7 @@ describe("TagInput", () => {
 
     it("ignores whitespace-only input", () => {
         const onAdd = vi.fn();
-        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 7 }];
+        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(7) }];
         const tags: ITag[] = [];
 
         renderResult = render(<TagInput tags={tags} completions={completions} allowNew onAdd={onAdd} />);
@@ -328,7 +333,9 @@ describe("TagInput", () => {
 
     it("commits the highlighted completion on Enter", () => {
         const onAdd = vi.fn();
-        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 7 }, { caption: "Apricot", tagId: 8 }];
+        const completions: ITagCompletion[] = [
+            { caption: "Apple", tagId: id(7) }, { caption: "Apricot", tagId: id(8) },
+        ];
         const tags: ITag[] = [];
 
         renderResult = render(<TagInput tags={tags} completions={completions} onAdd={onAdd} />);
@@ -339,12 +346,12 @@ describe("TagInput", () => {
         fireEvent.keyDown(input, { key: "ArrowDown" });
         fireEvent.keyDown(input, { key: "Enter" });
 
-        expect(onAdd).toHaveBeenCalledWith({ caption: "Apricot", tagId: 8 });
+        expect(onAdd).toHaveBeenCalledWith({ caption: "Apricot", tagId: id(8) });
     });
 
     it("takes the existing tag when its name is typed, whatever the case and accents", () => {
         const onAdd = vi.fn();
-        const completions: ITagCompletion[] = [{ caption: "Café", tagId: 5 }];
+        const completions: ITagCompletion[] = [{ caption: "Café", tagId: id(5) }];
         const tags: ITag[] = [];
 
         renderResult = render(<TagInput tags={tags} completions={completions} allowNew onAdd={onAdd} />);
@@ -353,14 +360,14 @@ describe("TagInput", () => {
         fireEvent.input(input, { target: { value: "cafe" } });
         fireEvent.keyDown(input, { key: "Enter" });
 
-        expect(onAdd).toHaveBeenCalledWith({ caption: "Café", tagId: 5 });
+        expect(onAdd).toHaveBeenCalledWith({ caption: "Café", tagId: id(5) });
     });
 
     it("does not commit a typed name that several tags share", () => {
         const onAdd = vi.fn();
         const completions: ITagCompletion[] = [
-            { caption: "Caixa", tagId: 1, owner: "Global" },
-            { caption: "Caixa", tagId: 2, owner: "Group" },
+            { caption: "Caixa", tagId: id(1), owner: "Global" },
+            { caption: "Caixa", tagId: id(2), owner: "Group" },
         ];
         const tags: ITag[] = [];
 
@@ -374,7 +381,7 @@ describe("TagInput", () => {
     });
 
     it("holds its tags and the free text in one field in the inline shape", () => {
-        const tags: ITag[] = [{ id: 1, caption: "Alpha" }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha" }];
 
         renderResult = render(<TagInput tags={tags} inline searchText="samba" onSearchTextChange={vi.fn()} />);
         const field = renderResult.container.querySelector(".tag-input-inline")!;
@@ -387,7 +394,7 @@ describe("TagInput", () => {
     it("reports the search text instead of turning it into a tag", () => {
         const onAdd = vi.fn();
         const onSearchTextChange = vi.fn();
-        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: 7 }];
+        const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(7) }];
 
         renderResult = render(
             <TagInput tags={[]} completions={completions} allowNew inline onAdd={onAdd}
@@ -406,7 +413,7 @@ describe("TagInput", () => {
 
     it("takes the last tag off when a delete key meets an empty search text", () => {
         const onRemove = vi.fn();
-        const tags: ITag[] = [{ id: 1, caption: "Alpha" }, { id: 2, caption: "Beta" }];
+        const tags: ITag[] = [{ id: id(1), caption: "Alpha" }, { id: id(2), caption: "Beta" }];
 
         renderResult = render(
             <TagInput tags={tags} removable inline searchText="" onRemove={onRemove}
@@ -415,7 +422,7 @@ describe("TagInput", () => {
         const input = renderResult.container.querySelector("input")!;
 
         fireEvent.keyDown(input, { key: "Backspace" });
-        expect(onRemove).toHaveBeenCalledWith(2);
+        expect(onRemove).toHaveBeenCalledWith(id(2));
 
         fireEvent.keyDown(input, { key: "Delete" });
         expect(onRemove).toHaveBeenCalledTimes(2);

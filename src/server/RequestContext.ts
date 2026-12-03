@@ -66,7 +66,7 @@ export class RequestContext {
      * @param status The HTTP status code (default 400).
      * @param code A machine-readable reason the client can branch on, if the message alone is not enough.
      */
-    public sendError(res: ServerResponse, message: string, status = 400, code?: string): void {
+    public sendError(res: ServerResponse, message: string, status = 400, code?: string | number): void {
         this.sendJson(res, code === undefined ? { error: message } : { error: message, code }, status);
     };
 

@@ -4,6 +4,7 @@
  */
 
 import { MeasureLayout } from "./MeasureLayout.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import { RangeArticulations } from "./RangeArticulations.js";
 import { requisitions } from "../supplement/Requisitions.js";
 import {
@@ -32,6 +33,9 @@ export interface IArrangementCreationOptions {
 export class Arrangement implements ISbDmArrangement {
     public readonly type = SbDmEntityType.Arrangement;
     public id = getNewId();
+
+    /** The optional database identity of a saved arrangement; its local id remains session-scoped. */
+    public scoreId: PortableId | undefined;
 
     /** All tracks in display order for the arrangement. */
     public readonly tracks: ISbDmTrack[] = [];
@@ -135,7 +139,7 @@ export class Arrangement implements ISbDmArrangement {
             tracks: this.tracks.map((track) => {
                 return {
                     id: track.id,
-                    instrumentId: track.instrument.typeId,
+                    instrumentId: track.instrument.id,
                     measures: track.measures.map((measure) => {
                         return {
                             number: measure.number,
@@ -156,7 +160,7 @@ export class Arrangement implements ISbDmArrangement {
                     }),
                 };
             }),
-            scoreId: this.id >= 10000 ? this.id : undefined,
+            scoreId: this.scoreId,
         };
 
         const extensions = collectArrangementExtensions(this);
@@ -401,10 +405,7 @@ export class Arrangement implements ISbDmArrangement {
         this.applyTimeParams(arrangementSnapshot);
 
         this.title = arrangementSnapshot.title ?? "Untitled Arrangement";
-
-        if (arrangementSnapshot.scoreId !== undefined) {
-            this.id = arrangementSnapshot.scoreId;
-        }
+        this.scoreId = arrangementSnapshot.scoreId;
 
         // Rebuild the track list in snapshot order. Reusing addTrack here would re-sort by instrument
         // displayOrder, which is unstable when several tracks share the same instrument — a restored
@@ -414,7 +415,7 @@ export class Arrangement implements ISbDmArrangement {
 
         for (const trackSnapshot of arrangementSnapshot.tracks) {
             const instrument = instruments.find((inst) => {
-                return inst.typeId === trackSnapshot.instrumentId;
+                return inst.id === trackSnapshot.instrumentId;
             })!;
 
             // Ids are minted per session, so a stored score can name the same id twice: a track added while

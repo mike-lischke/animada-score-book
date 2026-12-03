@@ -9,6 +9,7 @@ import {
     stringifyPackedArrangement, tryParsePackedArrangement,
 } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { bateriaInstrumentKeys, instrumentIdOf } from "../instrument-ids.js";
 import {
     clickScoreElement, readStoredCurrentScore, routeApi,
 } from "./e2e-test-helpers.js";
@@ -20,7 +21,7 @@ const twoStepSnapshot = {
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 200,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },
@@ -113,7 +114,7 @@ test("does not dirty or lose Repinique styles in repeated grid overwrite", async
         timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 300,
-            instrumentId: "3",
+            instrumentId: instrumentIdOf("3"),
             measures: [{
                 number: 1,
                 meter: { beats: 4, beatUnits: 4 },
@@ -150,7 +151,7 @@ test("does not dirty or lose Repinique styles in repeated grid overwrite", async
     await page.keyboard.press("2");
 
     await expect.poll(async () => {
-        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page));
+        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys);
 
         return stored?.tracks[0].measures[0].events
             .filter((event) => {
@@ -165,7 +166,7 @@ test("does not dirty or lose Repinique styles in repeated grid overwrite", async
     await page.keyboard.press("2");
 
     await expect.poll(async () => {
-        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page));
+        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys);
 
         return stored?.tracks[0].measures[0].events
             .filter((event) => {

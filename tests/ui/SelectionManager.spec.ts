@@ -18,6 +18,7 @@ import {
     SelectionGranularity, SelectionMode, type ISelectionDelta, type ISelectionEntry, type ISelectionHitEntry
 } from "../../src/ui/SelectionSerializer.js";
 import { measureEntry, trackEntry, trackPieceEntry } from "../unit-test-helpers.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 
 const makeArrangement = (tracks: ISbDmTrack[]): ISbDmArrangement => {
     const arrangement: ISbDmArrangement = {
@@ -54,7 +55,7 @@ const makeTrack = (notes: Array<Mutable<ISbDmNoteEvent>>, arrangement: ISbDmArra
         arrangement,
         instrument: {
             type: SbDmEntityType.Instrument,
-            id: 1,
+            id: instrumentIdOf("inst"),
             typeId: "inst",
             displayOrder: 0,
             displayName: "inst",

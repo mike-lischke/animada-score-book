@@ -17,14 +17,14 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, MessageType, Orientation } from "../components/ui/framework/ui-types.js";
 import { AppStorage, type IUISettings } from "../core/AppStorage.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type { ISetListElement, ISetListInfo, ISetListRunningOrder } from "../core/DatabaseTypes.js";
 import { SetListEntryKind } from "../core/DatabaseTypes.js";
 import {
     ScoreBookChangeReason, ScoreQueryResult, type ISbDmScore, type ScoreBookDataModel
 } from "../core/ScoreBookDataModel.js";
 import { TagCombination } from "../core/TagCombination.js";
-import { globalTagOwnerCaption, SystemTagKind, type ITagCombination,
-    type ITagFilterGroup } from "../core/types/tags.js";
+import { globalTagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
 import { ScoreCard } from "./ScoreCard.js";
 import { SetListBar } from "./SetListBar.js";
 import { SetListElementCard } from "./SetListElementCard.js";
@@ -51,7 +51,7 @@ export interface IScoreLibraryProperties extends ICommonUIProperties {
      * @param score The score the action applies to, or undefined when it needs none.
      * @param tagIds For a new score, the tags of the active AND group that the score starts with.
      */
-    onAction?: (action: string, score?: ISbDmScore, tagIds?: number[]) => Promise<boolean>;
+    onAction?: (action: string, score?: ISbDmScore, tagIds?: PortableId[]) => Promise<boolean>;
 }
 
 /** What the collection is currently showing. */
@@ -96,7 +96,7 @@ interface IScoreLibraryState {
     listState: ScoreListState;
 
     /** The filter tag ids the backend could not use, reported with the invalid filter. */
-    ignoredTagIds: number[];
+    ignoredTagIds: PortableId[];
 
     /** The scores of the current filter, in the order the overview shows them. */
     scores: ISbDmScore[];
@@ -114,16 +114,16 @@ interface IScoreLibraryState {
     leavingCards: ILeavingCard[];
 
     /** The scores whose lineup is open. The ids survive list updates as long as the score stays in it. */
-    expandedScoreIds: Set<number>;
+    expandedScoreIds: Set<PortableId>;
 
     /** The card whose tags are being edited, if any. Tags stay read-only until a card's edit mode is switched on. */
-    editingScoreId?: number;
+    editingScoreId?: PortableId;
 
     /** The set lists the caller may select, as the data model last read them. */
     setLists: readonly ISetListInfo[];
 
     /** The selected set list, or undefined for All Scores. */
-    activeSetListId?: number;
+    activeSetListId?: PortableId;
 
     /**
      * Whether the running-order editor is open. Only an editable set list offers it, and while it is open the cards
@@ -132,7 +132,7 @@ interface IScoreLibraryState {
     setListEditing: boolean;
 
     /** The members the editor is composing, which is what the cards' checkboxes show until the drafts are saved. */
-    setListMemberIds: ReadonlySet<number>;
+    setListMemberIds: ReadonlySet<PortableId>;
 
     /**
      * Counts the requests to leave the set-list edit mode. The editor sees the raised number and asks about a composed
@@ -194,7 +194,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private placesBeforeListChange?: Map<string, DOMRect>;
 
     /** The set list the running query fetches the cards for, or undefined while the overall view is being loaded. */
-    private pendingSetListId?: number;
+    private pendingSetListId?: PortableId;
 
     /** Drops the cards of a finished fade out from the state. */
     private leavingTimer?: ReturnType<typeof setTimeout>;
@@ -656,14 +656,14 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private renderRunningOrder(scores: readonly ISbDmScore[],
         runningOrder: ISetListRunningOrder): ComponentChild[] {
         const shown = new Map(scores.map((score) => {
-            return [score.id, score] as [number, ISbDmScore];
+            return [score.id, score] as [PortableId, ISbDmScore];
         }));
         const elements = new Map(runningOrder.elements.map((element) => {
-            return [element.id, element] as [number, ISetListElement];
+            return [element.id, element] as [PortableId, ISetListElement];
         }));
 
         const cards: ComponentChild[] = [];
-        const placed = new Set<number>();
+        const placed = new Set<PortableId>();
 
         runningOrder.order.forEach((place) => {
             if (place.kind === SetListEntryKind.Element) {
@@ -751,7 +751,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      * @returns The ids of the tags that define a set list, while one list is shown; empty in the overall view. Inside a
      * list those tags stay hidden: the list is the context, and a score may well carry the tags of other lists.
      */
-    private setListTagIds(): Set<number> {
+    private setListTagIds(): Set<PortableId> {
         const { activeSetListId, setLists } = this.state;
 
         if (activeSetListId === undefined) {
@@ -774,7 +774,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const { dataModel } = this.props;
         const hidden = this.setListTagIds();
         const editable = new Map(dataModel.tags.map((tag) => {
-            return [tag.id, tag.editable] as [number, boolean];
+            return [tag.id, tag.editable] as [PortableId, boolean];
         }));
 
         return TagBadges.userTags(score.tagIds, dataModel.tags).filter((chip) => {
@@ -797,7 +797,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const hidden = this.setListTagIds();
 
         return dataModel.tags.filter((tag) => {
-            return tag.assignable && tag.systemKind !== SystemTagKind.Instrument && !assigned.has(tag.id)
+            return tag.assignable && tag.instrumentId === undefined && !assigned.has(tag.id)
                 && !hidden.has(tag.id);
         }).map((tag) => {
             return {
@@ -815,7 +815,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const { dataModel } = this.props;
 
         return dataModel.tags.some((tag) => {
-            return tag.assignable && tag.systemKind !== SystemTagKind.Instrument;
+            return tag.assignable && tag.instrumentId === undefined;
         });
     }
 
@@ -872,13 +872,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         void this.runAction(id, score);
     };
 
-    private handleCardTagAdd = (score: ISbDmScore, tagId: number): void => {
+    private handleCardTagAdd = (score: ISbDmScore, tagId: PortableId): void => {
         const { dataModel } = this.props;
 
         void dataModel.assignTag(score.id, tagId);
     };
 
-    private handleCardTagRemove = (score: ISbDmScore, tagId: number): void => {
+    private handleCardTagRemove = (score: ISbDmScore, tagId: PortableId): void => {
         const { dataModel } = this.props;
 
         void dataModel.unassignTag(score.id, tagId);
@@ -961,7 +961,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         return Promise.resolve(true);
     };
 
-    private handleSetListSelect = (id?: number): void => {
+    private handleSetListSelect = (id?: PortableId): void => {
         const { activeSetListId, setListEditing, setListDraftPending } = this.state;
 
         if (id === activeSetListId) {
@@ -1013,7 +1013,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         void this.queryList(this.state.manualFilter, this.state.activeSetListId);
     };
 
-    private handleSetListMembershipChanged = (memberIds: ReadonlySet<number>): void => {
+    private handleSetListMembershipChanged = (memberIds: ReadonlySet<PortableId>): void => {
         this.setState({ setListMemberIds: memberIds });
     };
 
@@ -1057,7 +1057,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      * @param id The id of the list that was created or renamed. The form closed itself; a new list is selected, while a
      * renamed one simply keeps its place.
      */
-    private handleSetListNamed = (id: number): void => {
+    private handleSetListNamed = (id: PortableId): void => {
         const created = this.state.setListNaming === null;
         this.setState({ setListNaming: undefined });
 
@@ -1069,7 +1069,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     /**
      * @param id The list the delete button of the active pill belongs to.
      */
-    private handleSetListDelete = (id: number): void => {
+    private handleSetListDelete = (id: PortableId): void => {
         void this.deleteSetList(id);
     };
 
@@ -1079,7 +1079,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      *
      * @param id The list to delete.
      */
-    private async deleteSetList(id: number): Promise<void> {
+    private async deleteSetList(id: PortableId): Promise<void> {
         const { dataModel } = this.props;
         const name = this.state.setLists.find((list) => {
             return list.id === id;
@@ -1142,7 +1142,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         }
     };
 
-    private handleFilterTagAdd = (groupIndex: number, tagId: number): void => {
+    private handleFilterTagAdd = (groupIndex: number, tagId: PortableId): void => {
         const groups = this.withFilterRow(this.state.manualFilter, groupIndex).map((group, index) => {
             if (index !== groupIndex || group.tags.includes(tagId)) {
                 return group;
@@ -1154,7 +1154,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         void this.setManualFilter(groups);
     };
 
-    private handleFilterTagRemove = (groupIndex: number, tagId: number): void => {
+    private handleFilterTagRemove = (groupIndex: number, tagId: PortableId): void => {
         const groups = this.state.manualFilter.map((group, index) => {
             if (index !== groupIndex) {
                 return group;
@@ -1249,13 +1249,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     /**
      * @returns The tag ids of the first row that the user may put on a score.
      */
-    private assignableTagIds(): number[] {
+    private assignableTagIds(): PortableId[] {
         const { dataModel } = this.props;
         const active = new Set(this.state.manualFilter[0]?.tags ?? []);
 
         return dataModel.tags.filter((tag) => {
             // An instrument tag follows the tracks the new score starts with, so it is never assigned by hand.
-            return active.has(tag.id) && tag.assignable && tag.systemKind !== SystemTagKind.Instrument;
+            return active.has(tag.id) && tag.assignable && tag.instrumentId === undefined;
         }).map((tag) => {
             return tag.id;
         });
@@ -1328,7 +1328,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      * score. The set-list edit mode needs the whole repertoire, so a score that is not a member yet can be ticked
      * into the edited list.
      */
-    private activeSetList(): number | undefined {
+    private activeSetList(): PortableId | undefined {
         return this.state.setListEditing ? undefined : this.state.activeSetListId;
     }
 
@@ -1467,7 +1467,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      * @param groups The AND groups of the manual filter.
      * @param setListId The set list to restrict the list to, or undefined for all readable scores.
      */
-    private async queryList(groups: ITagFilterGroup[], setListId: number | undefined): Promise<void> {
+    private async queryList(groups: ITagFilterGroup[], setListId: PortableId | undefined): Promise<void> {
         const { dataModel } = this.props;
         const request = ++this.filterRequest;
         const combination = this.effectiveCombination(groups);
@@ -1589,7 +1589,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      *
      * @returns The ids it names that the usable catalogue does not hold.
      */
-    private unavailableTagIds(combination: ITagCombination): number[] {
+    private unavailableTagIds(combination: ITagCombination): PortableId[] {
         const { dataModel } = this.props;
         const usable = new Set(dataModel.tags.map((tag) => {
             return tag.id;
@@ -1609,7 +1609,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      *
      * @returns Whether the app handled the action.
      */
-    private async runAction(action: string, score?: ISbDmScore, tagIds?: number[]): Promise<boolean> {
+    private async runAction(action: string, score?: ISbDmScore, tagIds?: PortableId[]): Promise<boolean> {
         const { onAction } = this.props;
 
         return await onAction?.(action, score, tagIds) ?? false;

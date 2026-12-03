@@ -4,15 +4,18 @@
  */
 
 import { expect, test, type Page } from "@playwright/test";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { testPortableId as id } from "../portable-id.js";
+import type { PortableId } from "../../src/supplement/PortableIds.js";
 
 interface ITagFilterGroup {
-    tags?: number[];
+    tags?: PortableId[];
     text?: string;
 }
 
 interface IFilterTarget {
     name: string;
-    tagIds: number[];
+    tagIds: PortableId[];
 }
 
 interface IScoreLibraryMockOptions {
@@ -35,7 +38,7 @@ interface IScoreLibraryMock {
     setScoreContent: (content: string) => void;
 
     /** The manual filters the collection sent with a set-list query, oldest first. */
-    setListQueries: Array<{ id: number; groups: ITagFilterGroup[]; }>;
+    setListQueries: Array<{ id: PortableId; groups: ITagFilterGroup[]; }>;
 
     /** The manual filters the collection sent with an overall query, oldest first. */
     scoreQueries: ITagFilterGroup[][];
@@ -78,9 +81,9 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
     const lineup = {
         status: "ok",
         tracks: [
-            { trackId: 1, instrumentTypeId: "5" },
-            { trackId: 2, instrumentTypeId: "5" },
-            { trackId: 3, instrumentTypeId: "7" },
+            { trackId: 1, instrumentId: instrumentIdOf("5") },
+            { trackId: 2, instrumentId: instrumentIdOf("5") },
+            { trackId: 3, instrumentId: instrumentIdOf("7") },
         ],
     };
 
@@ -105,7 +108,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
                 status: 200, contentType: "application/json",
                 body: JSON.stringify({
                     authenticated: true,
-                    user: { id: 1, email: "admin@example.com", displayName: "Administrator", isAdmin: true },
+                    user: { id: id(1), email: "admin@example.com", displayName: "Administrator", isAdmin: true },
                     capabilities: {
                         canEditScores: true, canManageUsers: true,
                         canManageInstruments: true, canExportMP3: true,
@@ -136,11 +139,11 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
                 body: JSON.stringify({
                     tags: [
                         {
-                            id: 7, name: "Caixa", colorIndex: 2, editable: false, assignable: true, usageCount: 1,
-                            systemKind: "instrument", instrumentTypeId: "5",
+                            id: id(7), name: "Caixa", colorIndex: 2, editable: false, assignable: true, usageCount: 1,
+                            instrumentId: instrumentIdOf("5"),
                         },
                         {
-                            id: 11, name: "Wettkampf", colorIndex: 4, editable: false, assignable: true,
+                            id: id(11), name: "Wettkampf", colorIndex: 4, editable: false, assignable: true,
                             usageCount: 1,
                         },
                     ],
@@ -158,7 +161,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
             scoreQueries.push(groups);
 
             const listed = [{
-                id: 42, name: "Test Score", tagIds: [7, 11], lineup,
+                id: id(42), name: "Test Score", tagIds: [id(7), id(11)], lineup,
                 perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [] },
             }];
             const scores = listed.filter((score) => {
@@ -176,7 +179,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
         if (action === "listSetLists") {
             const setLists = options.hideSetLists ? [] : [
                 {
-                    id: 4, name: "Auftritt", tagId: 40, revision: 1, memberCount: 2, groups: [],
+                    id: id(4), name: "Auftritt", tagId: id(40), revision: 1, memberCount: 2, groups: [],
                     editable: options.setListReadOnly !== true, managesAccess: options.setListReadOnly !== true,
                 },
             ];
@@ -196,21 +199,21 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
         if (action === "getSetList") {
             const request = route.request();
             const body = request.postDataJSON() as {
-                id?: number; groups?: ITagFilterGroup[];
+                id?: PortableId; groups?: ITagFilterGroup[];
             } | null;
-            const listId = body?.id ?? 4;
+            const listId = body?.id ?? id(4);
             const groups = body?.groups ?? [];
             setListQueries.push({ id: listId, groups });
 
             // Membership is the list's tag. A second member without the manual tag shows the intersection.
             const members = [
                 {
-                    id: 43, name: "Set Score", tagIds: [40, 7], lineup,
+                    id: id(43), name: "Set Score", tagIds: [id(40), id(7)], lineup,
                     perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
                 },
                 {
-                    id: 44, name: "Set Score Two", tagIds: [40],
-                    lineup: { status: "ok", tracks: [{ trackId: 4, instrumentTypeId: "7" }] },
+                    id: id(44), name: "Set Score Two", tagIds: [id(40)],
+                    lineup: { status: "ok", tracks: [{ trackId: 4, instrumentId: instrumentIdOf("7") }] },
                     perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
                 },
             ];
@@ -221,7 +224,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
             await route.fulfill({
                 status: 200, contentType: "application/json",
                 body: JSON.stringify({
-                    id: listId, name: "Auftritt", tagId: 40, revision: 1, memberCount: members.length, groups: [],
+                    id: listId, name: "Auftritt", tagId: id(40), revision: 1, memberCount: members.length, groups: [],
                     editable: options.setListReadOnly !== true,
                     managesAccess: options.setListReadOnly !== true,
                     scores,
@@ -249,7 +252,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
             await route.fulfill({
                 status: 200, contentType: "application/json",
                 body: JSON.stringify({
-                    id: 42, name: "Test Score", content: scoreContent, tagIds: [7],
+                    id: id(42), name: "Test Score", content: scoreContent, tagIds: [id(7)],
                     perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [] },
                 }),
             });
@@ -258,7 +261,7 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
         }
 
         await route.fulfill({
-            status: 200, contentType: "application/json", body: JSON.stringify({ success: true, id: 42 }),
+            status: 200, contentType: "application/json", body: JSON.stringify({ success: true, id: id(42) }),
         });
     });
 
@@ -332,13 +335,13 @@ test.describe("Score library modal", () => {
         await expect(page.locator("#set-list-tab-all")).toHaveAttribute("aria-selected", "true");
         await expect(pills.nth(1)).toContainText("Auftritt");
 
-        await page.locator("#set-list-tab-4").click();
+        await page.locator(`#set-list-tab-${id(4)}`).click();
 
         // A card that the switch drops keeps the place it had until its fade out is over, so only the cards of the
         // active list count here.
         const cards = page.locator("#scoreCardsHost .score-card:not(.score-card-leaving)");
 
-        await expect(page.locator("#set-list-tab-4")).toHaveAttribute("aria-selected", "true");
+        await expect(page.locator(`#set-list-tab-${id(4)}`)).toHaveAttribute("aria-selected", "true");
         await expect(cards).toHaveCount(2);
         await expect(cards.nth(0)).toContainText("Set Score");
         await expect(cards.nth(1)).toContainText("Set Score Two");
@@ -547,11 +550,11 @@ test.describe("Score library modal", () => {
 
         await expect(page.locator("#scoreListNewScore")).toBeVisible();
 
-        await page.locator("#set-list-tab-4").click();
+        await page.locator(`#set-list-tab-${id(4)}`).click();
         await expect(page.locator("#scoreCardsHost .score-card:not(.score-card-leaving)")).toHaveCount(2);
 
-        await page.locator("#score-card-lineup-toggle-43").click();
-        await expect(page.locator("#score-card-lineup-43 .score-card-track")).toHaveCount(3);
+        await page.locator(`#score-card-lineup-toggle-${id(43)}`).click();
+        await expect(page.locator(`#score-card-lineup-${id(43)} .score-card-track`)).toHaveCount(3);
 
         await page.keyboard.press("Escape");
         await expect(page.locator("#scoreLibraryDialog")).toHaveCount(0);
@@ -569,12 +572,12 @@ test.describe("Score library modal", () => {
         await expect(cards).toHaveCount(1);
         await expect(cards).toContainText("Test Score");
 
-        await page.locator("#set-list-tab-4").click();
+        await page.locator(`#set-list-tab-${id(4)}`).click();
 
         // The list's tag and the manual tag are two restrictions: only the member that carries both stays.
         await expect(cards).toHaveCount(1);
         await expect(cards).toContainText("Set Score");
-        expect(api.setListQueries.at(-1)).toEqual({ id: 4, groups: [{ tags: [7] }] });
+        expect(api.setListQueries.at(-1)).toEqual({ id: id(4), groups: [{ tags: [id(7)] }] });
 
         await page.locator("#set-list-tab-all").click();
 
@@ -582,7 +585,7 @@ test.describe("Score library modal", () => {
         await expect(cards).toHaveCount(1);
         await expect(cards).toContainText("Test Score");
         await expect(page.locator("#scoreFilterGroup .tag-input-tag")).toHaveText("Caixa");
-        expect(api.scoreQueries.at(-1)).toEqual([{ tags: [7] }]);
+        expect(api.scoreQueries.at(-1)).toEqual([{ tags: [id(7)] }]);
     });
 
     test("opens the lineup and keeps two tracks of one instrument apart", async ({ page }) => {
@@ -591,12 +594,12 @@ test.describe("Score library modal", () => {
 
         await page.locator("#scoreLibraryButton").click();
 
-        const toggle = page.locator("#score-card-lineup-toggle-42");
+        const toggle = page.locator(`#score-card-lineup-toggle-${id(42)}`);
         await expect(toggle).toContainText("Lineup (3 voices)");
 
         await toggle.click();
 
-        const lineup = page.locator("#score-card-lineup-42");
+        const lineup = page.locator(`#score-card-lineup-${id(42)}`);
         await expect(lineup).toBeVisible();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await expect(lineup.locator(".score-card-track")).toHaveCount(3);
@@ -609,7 +612,7 @@ test.describe("Score library modal", () => {
         await page.goto("/");
 
         await page.locator("#scoreLibraryButton").click();
-        await page.locator("#set-list-tab-4").click();
+        await page.locator(`#set-list-tab-${id(4)}`).click();
 
         const cards = page.locator("#scoreCardsHost .score-card:not(.score-card-leaving)");
         await expect(cards).toHaveCount(2);
@@ -638,11 +641,11 @@ test.describe("Score library modal", () => {
         await page.goto("/");
 
         await page.locator("#scoreLibraryButton").click();
-        await page.locator("#set-list-tab-4").click();
+        await page.locator(`#set-list-tab-${id(4)}`).click();
         await page.locator("#setListsEdit").click();
         await expect(page.locator("#setListEditor")).toBeVisible();
 
-        const membership = page.locator("#score-card-member-42");
+        const membership = page.locator(`#score-card-member-${id(42)}`);
         await expect(membership).toBeVisible();
         await membership.check();
 

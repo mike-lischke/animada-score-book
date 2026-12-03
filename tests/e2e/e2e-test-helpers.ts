@@ -7,6 +7,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 
 const normalizeWhitespace = (value: string): string => {
     return value.trim().replace(/\s+/g, " ");
@@ -308,6 +309,16 @@ export const routeApi = async (page: Page): Promise<void> => {
             return;
         }
 
+        if (action === "listArchiveTargets") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ groups: [], tags: [] }),
+            });
+
+            return;
+        }
+
         await route.fulfill({
             status: 200,
             contentType: "application/json",
@@ -536,11 +547,11 @@ const seededMeasure = (number: number) => {
  *
  * @returns The snapshot of a score with that many tracks and measures.
  */
-const seededScoreSnapshot = (trackCount: number, measureCount: number) => {
+export const seededScoreSnapshot = (trackCount: number, measureCount: number) => {
     const tracks = Array.from({ length: trackCount }, (_, track) => {
         return {
             id: 300 + track,
-            instrumentId: "0",
+            instrumentId: instrumentIdOf("0"),
             measures: Array.from({ length: measureCount }, (_, measure) => {
                 return seededMeasure(measure + 1);
             }),

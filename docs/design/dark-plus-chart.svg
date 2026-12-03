@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="1280" viewBox="0 0 1320 1280" role="img" aria-labelledby="title description" xml:lang="en" font-family="system-ui, 'Open Sans', 'Helvetica Neue', 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif" fill="#d4d4d4">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="1280" viewBox="0 0 1320 1280" role="img" aria-labelledby="title description" xml:lang="en" font-family="'Open Sans', 'Helvetica Neue', 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif" fill="#d4d4d4">
 <title id="title">Animada Score Book — Dark+ and Typography</title>
 <desc id="description">Dark+ color palette and design tokens, plus the app's text and music fonts.</desc>
 <rect x="0" y="0" width="1320" height="1280" fill="#252526"/>
@@ -207,10 +207,10 @@
 <text x="48" y="809" font-size="26" font-weight="700">02  Typography</text>
 <g transform="translate(48 827)">
 <rect x="0" y="0" width="603" height="164" fill="#1e1e1e" rx="10" stroke="#3E3E42"/>
-<text x="20" y="29" font-size="13" font-weight="700" letter-spacing="2" fill="#A0A0A0">UI TYPEFACE</text>
-<text x="20" y="68" font-size="30" font-weight="650">system-ui  ·  Aa Bb 0123</text>
-<text x="20" y="95" font-size="14" fill="#A0A0A0">Body text: 14 px · Regular 400 · 1.5 line height</text>
-<text x="20" y="124" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">system-ui, "Open Sans", "Helvetica Neue", "Segoe UI",</text>
+<text x="20" y="29" font-size="13" font-weight="700" letter-spacing="2" fill="#A0A0A0">UI FONT STACK</text>
+<text x="20" y="68" font-size="30" font-weight="650">Open Sans  ·  Aa Bb 0123</text>
+<text x="20" y="95" font-size="14" fill="#A0A0A0">Body: 14 px · Regular 400 · 1.5 line height · Open Sans if available</text>
+<text x="20" y="124" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">"Open Sans", "Helvetica Neue", "Segoe UI",</text>
 <text x="20" y="144" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">Roboto, Oxygen, Ubuntu, Cantarell, sans-serif</text>
 </g>
 <g transform="translate(669 827)">

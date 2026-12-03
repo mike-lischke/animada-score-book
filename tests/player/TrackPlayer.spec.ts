@@ -10,6 +10,7 @@ import {
     Damping, SbDmEntityType, type ISbDmArrangement, type ISbDmInstrument, type ISbDmNoteEvent, type ISbDmTrack,
     type ISbDmTrackPiece, type RealTime
 } from "../../src/core/ScoreBookDataModel.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import type { IAudioData, IFraction, ITimeParamsBase, Mutable } from "../../src/core/types/general.js";
 import { RangeArticulationKind } from "../../src/core/types/general.js";
 import type { TimeCoordinator } from "../../src/player/TimeCoordinator.js";
@@ -110,7 +111,7 @@ const makeTrack = (opts?: {
         arrangement,
         instrument: {
             type: SbDmEntityType.Instrument,
-            id: 99,
+            id: instrumentIdOf("inst"),
             typeId: "inst",
             state: {
                 initialized: instrumentLoaded,

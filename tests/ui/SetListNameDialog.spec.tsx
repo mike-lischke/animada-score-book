@@ -9,9 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ISetListInfo } from "../../src/core/DatabaseTypes.js";
 import type { ScoreBookDataModel } from "../../src/core/ScoreBookDataModel.js";
 import { SetListNameDialog } from "../../src/ui/SetListNameDialog.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 const auftritt: ISetListInfo = {
-    id: 4, name: "Auftritt", tagId: 40, revision: 3, memberCount: 2, groups: [], editable: true, managesAccess: true,
+    id: id(4), name: "Auftritt", tagId: id(40), revision: 3, memberCount: 2, groups: [],
+    editable: true, managesAccess: true,
 };
 
 interface IMockDataModel {
@@ -21,7 +25,7 @@ interface IMockDataModel {
 
 const createMockDataModel = (): IMockDataModel => {
     return {
-        createSetList: vi.fn().mockResolvedValue({ success: true, id: 77 }),
+        createSetList: vi.fn().mockResolvedValue({ success: true, id: id(77) }),
         renameSetList: vi.fn().mockResolvedValue({ success: true, revision: 4 }),
     };
 };
@@ -93,7 +97,7 @@ describe("SetListNameDialog", { concurrent: false }, () => {
 
         await waitFor(() => {
             expect(model.createSetList).toHaveBeenCalledWith("Auftritt");
-            expect(onDone).toHaveBeenCalledWith(77);
+            expect(onDone).toHaveBeenCalledWith(id(77));
         });
     });
 
@@ -116,8 +120,8 @@ describe("SetListNameDialog", { concurrent: false }, () => {
         fireEvent.click(byId("setListCreateConfirm"));
 
         await waitFor(() => {
-            expect(model.renameSetList).toHaveBeenCalledWith(4, 3, "Zugabe");
-            expect(onDone).toHaveBeenCalledWith(4);
+            expect(model.renameSetList).toHaveBeenCalledWith(id(4), 3, "Zugabe");
+            expect(onDone).toHaveBeenCalledWith(id(4));
         });
         expect(model.createSetList).not.toHaveBeenCalled();
     });
@@ -138,7 +142,7 @@ describe("SetListNameDialog", { concurrent: false }, () => {
         fireEvent.keyDown(byId("setListCreateName"), { key: "Enter" });
 
         await waitFor(() => {
-            expect(onDone).toHaveBeenCalledWith(77);
+            expect(onDone).toHaveBeenCalledWith(id(77));
         });
     });
 

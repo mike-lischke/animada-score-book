@@ -11,6 +11,7 @@ import {
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { EditEntryMode } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi, scrollClearOfToolsBar, showTrackView } from "./e2e-test-helpers.js";
 
 const barCount = 2;
@@ -46,7 +47,7 @@ const snapshot = {
     version: arrangementSnapshotVersion,
     title: "E2E Staff Measure Resize",
     timeParams: { timeSignature: "4/4", tempo: 120, length: barCount, pulse: "1/4" },
-    tracks: [{ id: 220, instrumentId: "0", measures }],
+    tracks: [{ id: 220, instrumentId: instrumentIdOf("0"), measures }],
 };
 
 /**
@@ -333,7 +334,7 @@ test("shrinks a measure down to the room its symbols take", async ({ page }) => 
         timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 221,
-            instrumentId: "0",
+            instrumentId: instrumentIdOf("0"),
             measures: [{
                 number: 1,
                 meter: { beats: 4, beatUnits: 4 },

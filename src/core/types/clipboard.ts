@@ -3,6 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import type { PortableId } from "../../supplement/PortableIds.js";
 import type { IFraction, IMeasureEvent, IMeterSnapshot, ISubdivision } from "./general.js";
 import { RangeArticulationKind } from "./general.js";
 
@@ -69,8 +70,8 @@ export type IClipboardArticulation =
 
 /** The clipboard content of one track, ordered along the measure dimension. */
 export interface IClipboardTrack {
-    /** The source instrument type, used to reject pastes into a different instrument. */
-    instrumentTypeId: string;
+    /** The source instrument, used to reject pastes into a different instrument. */
+    instrumentId: PortableId;
 
     /** The copied measures, forming the repeat unit along the measure dimension. */
     measures: IClipboardTrackPiece[];

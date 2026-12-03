@@ -12,6 +12,7 @@ import { resolve } from "node:path";
 
 import { runMigrations } from "../../build/migration.js";
 import { convertErrorToString } from "../core/utils.js";
+import { PortableIds } from "../supplement/PortableIds.js";
 import { Auth } from "./Auth.js";
 import { EmailConfirmation } from "./EmailConfirmation.js";
 import {
@@ -26,6 +27,7 @@ import { SetListRoutes } from "./SetListRoutes.js";
 import { TagActions } from "./TagActions.js";
 import { AuthRoutes } from "./AuthRoutes.js";
 import { AdminRoutes } from "./AdminRoutes.js";
+import { ArchiveRoutes } from "./archive/ArchiveRoutes.js";
 import { StaticRoutes } from "./StaticRoutes.js";
 
 export { type IServerConfig } from "./config.js";
@@ -38,6 +40,7 @@ export class Router {
     private tagActions!: TagActions;
     private authRoutes!: AuthRoutes;
     private adminRoutes!: AdminRoutes;
+    private archiveRoutes!: ArchiveRoutes;
     private staticRoutes!: StaticRoutes;
 
     public constructor(private readonly config: IServerConfig) {
@@ -55,6 +58,7 @@ export class Router {
         this.tagActions = new TagActions(this.ctx);
         this.authRoutes = new AuthRoutes(this.ctx);
         this.adminRoutes = new AdminRoutes(this.ctx);
+        this.archiveRoutes = new ArchiveRoutes(this.ctx);
         this.staticRoutes = new StaticRoutes(this.ctx);
     }
 
@@ -360,6 +364,26 @@ export class Router {
 
                         break;
 
+                    case "exportArchive":
+                        await this.archiveRoutes.handleExportArchive(req, res);
+
+                        break;
+
+                    case "previewArchive":
+                        await this.archiveRoutes.handlePreviewArchive(req, res);
+
+                        break;
+
+                    case "applyArchive":
+                        await this.archiveRoutes.handleApplyArchive(req, res);
+
+                        break;
+
+                    case "listArchiveTargets":
+                        await this.archiveRoutes.handleListArchiveTargets(req, res);
+
+                        break;
+
                     default:
                         this.ctx.sendError(res, "Unknown action");
                 }
@@ -471,11 +495,13 @@ export class Router {
         const randomPassword = randomBytes(64).toString("hex");
         const passwordHash = await Auth.hashPassword(randomPassword);
 
-        await targetAdapter.insertReturningId(
-            `INSERT INTO users (email, password_hash, display_name, email_verified, email_verified_at)
-         VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)`,
-            [Auth.anonymousEmail, passwordHash, "Anonymous"],
-        );
+        await PortableIds.withGeneratedIdRetry(async (id) => {
+            await targetAdapter.execute(
+                `INSERT INTO users (id, email, password_hash, display_name, email_verified, email_verified_at)
+             VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)`,
+                [id, Auth.anonymousEmail, passwordHash, "Anonymous"],
+            );
+        });
 
         console.log("Seeded anonymous system user.");
     };

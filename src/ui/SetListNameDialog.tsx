@@ -13,6 +13,7 @@ import { UIComponent, type ICommonUIProperties } from "../components/ui/framewor
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { ISetListInfo } from "../core/DatabaseTypes.js";
 import type { ISetListChangeResult, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 export interface ISetListNameDialogProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
@@ -26,7 +27,7 @@ export interface ISetListNameDialogProperties extends ICommonUIProperties {
     onClose: () => void;
 
     /** Called with the id of the list that was created or renamed. */
-    onDone: (id: number) => void;
+    onDone: (id: PortableId) => void;
 }
 
 interface ISetListNameDialogState {
@@ -158,7 +159,7 @@ export class SetListNameDialog extends UIComponent<ISetListNameDialogProperties,
         this.setState({ busy: true });
 
         let result: ISetListChangeResult;
-        let id: number | undefined;
+        let id: PortableId | undefined;
 
         if (list === undefined) {
             const creation = await dataModel.createSetList(trimmed);

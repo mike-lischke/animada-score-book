@@ -7,12 +7,14 @@ import { randomBytes } from "node:crypto";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
+import { builtInTagIds } from "../core/BuiltInIds.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { AccessLevel, EntityType, isValidEntityType } from "./Auth.js";
 import { InstrumentTags } from "./InstrumentTags.js";
 import { type RequestContext } from "./RequestContext.js";
 import { ScoreLock } from "./ScoreLock.js";
 import { TagRights } from "./TagRights.js";
-import { TagAccess, type ITagRow } from "./TagAccess.js";
+import type { ITagRow } from "./TagAccess.js";
 
 const tokenBytes = 32;
 
@@ -26,15 +28,15 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
         const url = this.ctx.getRequestUrl(req);
         const idStr = url.searchParams.get("id");
-        const id = idStr !== null ? Number(idStr) : null;
+        const id = idStr === null ? undefined : PortableIds.parsePortableId(idStr);
 
-        if (id === null || isNaN(id)) {
+        if (id === undefined) {
             this.ctx.sendError(res, "Score id required");
 
             return;
         }
 
-        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; content: string; }>(
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; content: string; }>(
             "SELECT id, name, content FROM scores WHERE id = ?",
             [id],
         );
@@ -46,11 +48,9 @@ export class ScoreRoutes {
         }
 
         const score = rows[0];
-        const isDemoScore = await this.isDemoScore(score.id);
         const summary = await this.ctx.auth.getPermissionSummary(user, EntityType.Score, score.id);
 
-        // A score in the demo catalog is readable without a session, whatever the permission rows say.
-        if (!summary.canRead && !isDemoScore) {
+        if (!summary.canRead) {
             this.ctx.sendError(res, "Forbidden", 403);
 
             return;
@@ -71,17 +71,19 @@ export class ScoreRoutes {
     };
 
     /**
-     * Lists the scores of the demo catalog, which are the ones carrying the `Demo Score` tag. The answer is the same
-     * for every caller, so no session can widen or narrow the catalog.
+     * Lists the scores of the demo catalog: the ones carrying the `Demo Score` tag that the World group may read. The
+     * answer is the same for every caller, so no session can widen or narrow the catalog.
      *
      * @param req The incoming HTTP request.
      * @param res The response to write to.
      */
     public async handleListDemoScores(req: IncomingMessage, res: ServerResponse) {
-        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
-            `SELECT s.id, s.name FROM scores s WHERE s.id IN (
-                SELECT st.score_id FROM score_tags st JOIN tags t ON t.id = st.tag_id WHERE t.system_key = ?
-            )`, [TagAccess.demoSystemKey],
+        // Only a score every visitor can open belongs in the catalog; the World grant is what makes it public.
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
+            `SELECT s.id, s.name FROM scores s
+             JOIN score_tags st ON st.score_id = s.id AND st.tag_id = ?
+             JOIN entity_groups eg ON eg.entity_type = ? AND eg.entity_id = s.id AND eg.group_id = ?`,
+            [builtInTagIds.demo, EntityType.Score, await this.ctx.auth.getWorldGroupId() ?? null],
         );
 
         // The first entry is the score a demo opens, so the order has to be the one every score list uses.
@@ -112,11 +114,12 @@ export class ScoreRoutes {
             return;
         }
 
-        const result = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO scores (name, content) VALUES (?, ?)",
-            [name, content],
-        );
-        const scoreId = result.insertId;
+        const { id: scoreId } = await PortableIds.withGeneratedIdRetry(async (id) => {
+            await this.ctx.auth.adapter.execute(
+                "INSERT INTO scores (id, name, content) VALUES (?, ?, ?)",
+                [id, name, content],
+            );
+        });
 
         // A new score is private: sharing it is a deliberate act, so nothing is granted to World here.
         await this.ctx.auth.setOwner(EntityType.Score, scoreId, user.userId);
@@ -128,7 +131,7 @@ export class ScoreRoutes {
     public async handleRenameEntry(req: IncomingMessage, res: ServerResponse) {
         const user = this.ctx.getAuthUser(req);
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
             this.ctx.sendError(res, "id required");
@@ -157,7 +160,7 @@ export class ScoreRoutes {
     public async handleUpdateScore(req: IncomingMessage, res: ServerResponse) {
         const user = this.ctx.getAuthUser(req);
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
         const content = body.content as string | undefined;
         const token = body.token as string | undefined;
 
@@ -170,7 +173,11 @@ export class ScoreRoutes {
         const allowed = await this.ctx.auth.checkPermission(user, EntityType.Score, id, AccessLevel.Write);
 
         if (!allowed) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            if (await this.scoreExists(id)) {
+                this.ctx.sendError(res, "Forbidden", 403);
+            } else {
+                this.ctx.sendError(res, "Score not found", 404);
+            }
 
             return;
         }
@@ -182,7 +189,11 @@ export class ScoreRoutes {
             );
 
             if (locks.length === 0 || locks[0].lockToken !== token) {
-                this.ctx.sendError(res, "Score is locked by another user. Refresh and try again.", 409);
+                if (await this.scoreExists(id)) {
+                    this.ctx.sendError(res, "Score is locked by another user. Refresh and try again.", 409);
+                } else {
+                    this.ctx.sendError(res, "Score not found", 404);
+                }
 
                 return;
             }
@@ -205,7 +216,7 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
         const body = await this.ctx.readJsonBody(req);
         const type = body.type as string | undefined;
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (!type || id === undefined) {
             this.ctx.sendError(res, "type and id required");
@@ -268,7 +279,7 @@ export class ScoreRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const scoreId = body.scoreId !== undefined ? Number(body.scoreId) : undefined;
+        const scoreId = PortableIds.parsePortableId(body.scoreId);
         const prevToken = body.prevToken as string | undefined;
 
         if (scoreId === undefined) {
@@ -285,19 +296,14 @@ export class ScoreRoutes {
             return;
         }
 
-        const scoreExists = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM scores WHERE id = ?",
-            [scoreId],
-        );
-
-        if (scoreExists.length === 0) {
+        if (!(await this.scoreExists(scoreId))) {
             this.ctx.sendError(res, "Score not found", 404);
 
             return;
         }
 
         const locks = await this.ctx.auth.adapter.query<{
-            userId: number; email: string; lockToken: string; lockedAt: string;
+            userId: PortableId; email: string; lockToken: string; lockedAt: string;
         }>(
             "SELECT user_id AS userId, email, lock_token AS lockToken, locked_at AS lockedAt "
             + "FROM score_locks WHERE score_id = ?",
@@ -369,7 +375,7 @@ export class ScoreRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const scoreId = body.scoreId !== undefined ? Number(body.scoreId) : undefined;
+        const scoreId = PortableIds.parsePortableId(body.scoreId);
         const token = body.token as string | undefined;
 
         if (scoreId === undefined || !token) {
@@ -410,7 +416,7 @@ export class ScoreRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const scoreId = body.scoreId !== undefined ? Number(body.scoreId) : undefined;
+        const scoreId = PortableIds.parsePortableId(body.scoreId);
 
         if (scoreId === undefined) {
             this.ctx.sendError(res, "scoreId required");
@@ -426,15 +432,14 @@ export class ScoreRoutes {
     /**
      * @param scoreId The score in question.
      *
-     * @returns Whether the score carries the `Demo Score` tag, which publishes it to visitors without a session.
+     * @returns Whether the score still exists.
      */
-    private async isDemoScore(scoreId: number): Promise<boolean> {
-        const rows = await this.ctx.auth.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM score_tags st JOIN tags t ON t.id = st.tag_id " +
-            "WHERE st.score_id = ? AND t.system_key = ?", [scoreId, TagAccess.demoSystemKey],
+    private async scoreExists(scoreId: PortableId): Promise<boolean> {
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            "SELECT id FROM scores WHERE id = ?", [scoreId],
         );
 
-        return (rows[0]?.cnt ?? 0) > 0;
+        return rows.length > 0;
     }
 
     /**
@@ -442,10 +447,10 @@ export class ScoreRoutes {
      *
      * @returns All tags of the score, whoever may see them.
      */
-    private async tagsOfScore(scoreId: number): Promise<ITagRow[]> {
+    private async tagsOfScore(scoreId: PortableId): Promise<ITagRow[]> {
         return this.ctx.auth.adapter.query<ITagRow>(
             "SELECT t.id, t.name, t.color_index AS colorIndex, t.owner_user_id AS ownerUserId, "
-            + "t.owner_group_id AS ownerGroupId, t.system_key AS systemKey FROM score_tags st " +
+            + "t.owner_group_id AS ownerGroupId, t.instrument_id AS instrumentId FROM score_tags st " +
             "JOIN tags t ON t.id = st.tag_id WHERE st.score_id = ?", [scoreId],
         );
     }

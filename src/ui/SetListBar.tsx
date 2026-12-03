@@ -13,10 +13,11 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { ISetListInfo } from "../core/DatabaseTypes.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 /** One pill of the selector: all readable scores, or one set list. */
 interface ISetListTab {
-    id?: number;
+    id?: PortableId;
     name: string;
     count: number;
 }
@@ -26,7 +27,7 @@ export interface ISetListBarProperties extends ICommonUIProperties {
     lists: readonly ISetListInfo[];
 
     /** The selected list, or undefined for All Scores. */
-    activeId?: number;
+    activeId?: PortableId;
 
     /** How many scores All Scores shows, which is what its pill counts. */
     allScoresCount: number;
@@ -40,7 +41,7 @@ export interface ISetListBarProperties extends ICommonUIProperties {
     /** Whether the caller may create a set list, which is what the add button offers. */
     canCreate: boolean;
 
-    onSelect: (id?: number) => void;
+    onSelect: (id?: PortableId) => void;
 
     /** Switches the editor on, or off again. */
     onToggleEdit: () => void;
@@ -49,7 +50,7 @@ export interface ISetListBarProperties extends ICommonUIProperties {
     onAdd: () => void;
 
     /** Asks to delete a set list; the collection confirms it before anything is removed. */
-    onDelete: (id: number) => void;
+    onDelete: (id: PortableId) => void;
 }
 
 interface ISetListBarState {
@@ -186,7 +187,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
      *
      * @returns The button that asks to delete that list.
      */
-    private renderDeleteButton(listId: number): ComponentChild {
+    private renderDeleteButton(listId: PortableId): ComponentChild {
         return (
             <Button className="set-list-pill-delete" imageOnly={true} plain={true} title="Delete set list"
                 onClick={() => {
@@ -215,7 +216,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
         );
     }
 
-    private handlePillClick = (id?: number): void => {
+    private handlePillClick = (id?: PortableId): void => {
         const { activeId, onSelect } = this.props;
 
         if (id !== activeId) {

@@ -8,6 +8,7 @@ import { expect as baseExpect, test, type Locator, type Page } from "@playwright
 import { barActionStripWidth } from "../../src/core/MeasureLayout.js";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 const expect = baseExpect.configure({ timeout: 5000 });
@@ -427,7 +428,7 @@ test("printed engraving keeps vector beams and connects stems to the actual note
         tracks: ["0", "2", "1", "6"].map((instrumentId, index) => {
             return {
                 id: 300 + index,
-                instrumentId,
+                instrumentId: instrumentIdOf(instrumentId),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -550,7 +551,7 @@ test("preview lays the measures out at their stored widths", async ({ page }) =>
         version: arrangementSnapshotVersion,
         title: "E2E Print Widths",
         timeParams: { timeSignature: "4/4", tempo: 120, length: barCount, pulse: "1/4" },
-        tracks: [{ id: 230, instrumentId: "0", measures }],
+        tracks: [{ id: 230, instrumentId: instrumentIdOf("0"), measures }],
         extensions: { measureWidths: { 2: narrowWidth, 3: narrowWidth } },
     });
 
@@ -630,7 +631,7 @@ for (const [viewMode, watermark] of [["staff", ".staff-measure-number"], ["grid"
  * @param barCount The number of measures to print.
  * @param measureWidth The stored width of every measure, in layout px.
  * @param sixteenthsPerBar The number of sixteenths a measure holds; 0 states quarter notes instead.
- * @param instrumentIds The instruments to seed, one track each.
+ * @param instrumentIds The BananaDrum keys of the instruments to seed, one track each.
  */
 const seedNarrowScore = async (page: Page, displayMode: string, sessionId: string, barCount = 4,
     measureWidth = 500, sixteenthsPerBar = 0, instrumentIds = ["0"]): Promise<void> => {
@@ -671,7 +672,7 @@ const seedNarrowScore = async (page: Page, displayMode: string, sessionId: strin
         title: "E2E Print Resize",
         timeParams: { timeSignature: "4/4", tempo: 120, length: barCount, pulse: "1/4" },
         tracks: instrumentIds.map((instrumentId, index) => {
-            return { id: 231 + index, instrumentId, measures: measuresOf() };
+            return { id: 231 + index, instrumentId: instrumentIdOf(instrumentId), measures: measuresOf() };
         }),
         extensions: { measureWidths },
     });

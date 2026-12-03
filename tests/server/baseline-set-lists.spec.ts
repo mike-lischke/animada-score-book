@@ -17,7 +17,7 @@ describe("baseline — set lists", () => {
     });
 
     it("defines the list by exactly one tag, which owns its name and scope", () => {
-        expect(baseline).toMatch(/tag_id\s+INT UNSIGNED NOT NULL/);
+        expect(baseline).toMatch(/tag_id\s+BINARY\(12\) NOT NULL/);
         expect(baseline).toContain("UNIQUE KEY uk_set_lists_tag (tag_id)");
         expect(baseline).toContain("FOREIGN KEY (tag_id) REFERENCES tags(id)");
         expect(baseline).toMatch(/ON DELETE CASCADE/);

@@ -21,6 +21,7 @@ import type {
     IScoreListEntry, IScoreMeta, ISetListElement, ISetListInfo, ISetListOrder, ISetListOrderEntry,
 } from "../core/DatabaseTypes.js";
 import { setListEntryNoteLimit, SetListEntryKind } from "../core/DatabaseTypes.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { ISbDmScore, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
 import {
     defaultSetListIconKey, isSetListIconKey, setListIconGroups, type SetListIconKey,
@@ -29,6 +30,22 @@ import { requisitions } from "../supplement/Requisitions.js";
 import { ScoreMetaBadges } from "./ScoreMetaBadges.js";
 import { elementLengthCaption } from "./SetListElementCard.js";
 import { setListGlyphOf, setListIconGlyphs } from "./SetListIconGlyphs.js";
+
+const createDraftId = (): PortableId => {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    let binary = "";
+    for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+    }
+
+    const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
+    const id = PortableIds.parsePortableId(encoded);
+    if (id === undefined) {
+        throw new Error("Could not create a set-list draft id.");
+    }
+
+    return id;
+};
 
 export interface ISetListEditorProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
@@ -49,7 +66,7 @@ export interface ISetListEditorProperties extends ICommonUIProperties {
     closeRequest: number;
 
     /** Called with the ids of the members the editor is composing, which the cards' checkboxes follow. */
-    onMembershipChanged: (memberIds: ReadonlySet<number>) => void;
+    onMembershipChanged: (memberIds: ReadonlySet<PortableId>) => void;
 
     /**
      * Called when the collection starts or stops holding something that is not stored yet: a composed order, a changed
@@ -98,19 +115,19 @@ interface ISetListEditorState {
     orderDraft: ISetListOrderEntry[];
 
     /** The descriptions the user wrote, by score id; an entry without one keeps what the list has stored. */
-    entryDrafts: Map<number, IEntryDraft>;
+    entryDrafts: Map<PortableId, IEntryDraft>;
 
     /**
      * The elements the user added, by the placeholder id the composed order carries them with. Nothing of them reaches
      * the backend before the changes are saved.
      */
-    pendingElements: Map<number, IElementDraft>;
+    pendingElements: Map<PortableId, IElementDraft>;
 
     /** The stored elements the user took out; they are removed when the changes are saved. */
-    removedElements: Set<number>;
+    removedElements: Set<PortableId>;
 
     /** The entry whose mini editor is open, if any. */
-    editingEntryId?: number;
+    editingEntryId?: PortableId;
 
     /** The element whose values are entered while the form the drop opened is on screen. */
     insertDraft?: IInsertDraft;
@@ -170,9 +187,6 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
     /** The membership the collection last heard, in a comparable form. */
     private reportedMembers = "";
 
-    /** Hands out the placeholder ids the composed order carries elements without a stored row under. */
-    private nextDraftElementId = -1;
-
     /**
      * The edit switch, while a draft is open. A press there leaves the edit mode, which asks about the draft, so it
      * must not count as the press beside the mini editor that stores it.
@@ -226,7 +240,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @param scoreId The score whose card checkbox was ticked.
      */
-    public toggleMember(scoreId: number): void {
+    public toggleMember(scoreId: PortableId): void {
         const { busy, orderDraft } = this.state;
 
         if (busy) {
@@ -475,7 +489,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @returns The element, taken from the drafts while the user added it and from the stored order otherwise.
      */
-    private elementOf(elementId: number): ISetListElement | undefined {
+    private elementOf(elementId: PortableId): ISetListElement | undefined {
         const pending = this.state.pendingElements.get(elementId);
         if (pending !== undefined) {
             return { id: elementId, ...pending };
@@ -491,7 +505,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @returns The stored score row, or undefined when the list does not hold it yet.
      */
-    private scoreEntryOf(scoreId: number): IScoreListEntry | undefined {
+    private scoreEntryOf(scoreId: PortableId): IScoreListEntry | undefined {
         return this.state.stored.scores.find((entry) => {
             return entry.id === scoreId;
         });
@@ -552,7 +566,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      * @returns Its name and facts: from the stored entry while the list holds it, otherwise from the repertoire, since
      * a score that was only just ticked is not part of the stored list yet.
      */
-    private rowSourceOf(scoreId: number): IRowSource {
+    private rowSourceOf(scoreId: PortableId): IRowSource {
         const entry = this.scoreEntryOf(scoreId);
 
         if (entry !== undefined) {
@@ -637,7 +651,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @returns The two lines of a score row and its description line.
      */
-    private renderScoreRow(scoreId: number, name: string, index: number, count: number,
+    private renderScoreRow(scoreId: PortableId, name: string, index: number, count: number,
         busy: boolean): ComponentChild {
         const head = this.renderRowHead(scoreId, this.rowSourceOf(scoreId), name, index, count, busy);
         const foot = this.renderRowFoot(scoreId, name, busy);
@@ -659,7 +673,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @returns The one line of an element: its text, the length it takes and the button that removes it again.
      */
-    private renderElementRow(elementId: number, name: string, index: number, count: number,
+    private renderElementRow(elementId: PortableId, name: string, index: number, count: number,
         busy: boolean): ComponentChild {
         const entry: ISetListOrderEntry = { kind: SetListEntryKind.Element, id: elementId };
         const length = elementLengthCaption(this.durationOf(entry));
@@ -710,7 +724,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @returns The two lines of the entry: its position and name, then the facts the score states about itself.
      */
-    private renderRowHead(scoreId: number, source: IRowSource, name: string, index: number, count: number,
+    private renderRowHead(scoreId: PortableId, source: IRowSource, name: string, index: number, count: number,
         busy: boolean): ComponentChild {
         const { meta } = source;
 
@@ -756,7 +770,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      * @returns The line under the entry: its icon, its description or a hint that there is none, and the button that
      * opens the mini editor. What that editor holds stays local until the changes are saved.
      */
-    private renderRowFoot(scoreId: number, name: string, busy: boolean): ComponentChild {
+    private renderRowFoot(scoreId: PortableId, name: string, busy: boolean): ComponentChild {
         const draft = this.draftOf(scoreId);
         const note = draft.note;
         const icon = setListGlyphOf(draft.icon === defaultSetListIconKey ? undefined : draft.icon);
@@ -952,7 +966,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      * @returns The description the entry is to carry: the one the user wrote, or what the list has stored for it. A
      * score that is only ticked but not stored yet carries no description.
      */
-    private draftOf(scoreId: number): IEntryDraft {
+    private draftOf(scoreId: PortableId): IEntryDraft {
         const { entryDrafts } = this.state;
         const draft = entryDrafts.get(scoreId);
         if (draft !== undefined) {
@@ -1017,7 +1031,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @param scoreId The score to take out.
      */
-    private removeFromDraft(scoreId: number): void {
+    private removeFromDraft(scoreId: PortableId): void {
         this.toggleMember(scoreId);
     }
 
@@ -1027,7 +1041,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      *
      * @param elementId The element to remove.
      */
-    private deleteElement(elementId: number): void {
+    private deleteElement(elementId: PortableId): void {
         this.setState((previous) => {
             const orderDraft = previous.orderDraft.filter((entry) => {
                 return entry.kind !== SetListEntryKind.Element || entry.id !== elementId;
@@ -1110,7 +1124,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
             return entry.id;
         });
         const key = [...memberIds].sort((left, right) => {
-            return left - right;
+            return left < right ? -1 : left > right ? 1 : 0;
         }).join(",");
 
         if (key === this.reportedMembers) {
@@ -1245,7 +1259,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
             return stop(elements.error);
         }
 
-        const elementIds = elements.elementIds ?? new Map<number, number>();
+        const elementIds = elements.elementIds ?? new Map<PortableId, PortableId>();
 
         if (this.hasOrderChanges()) {
             // The membership and the element writes bumped the revision, so the order is stored against the one the
@@ -1290,13 +1304,13 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      * @returns The stored id of every element the user added, by its placeholder, or the reason a write failed.
      */
     private async saveElements(orderDraft: readonly ISetListOrderEntry[]): Promise<{
-        elementIds?: Map<number, number>;
+        elementIds?: Map<PortableId, PortableId>;
         error?: string;
     }> {
         const { dataModel, list } = this.props;
         const { pendingElements, removedElements } = this.state;
 
-        const elementIds = new Map<number, number>();
+        const elementIds = new Map<PortableId, PortableId>();
         for (const elementId of removedElements) {
             const removed = await dataModel.deleteSetListElement(list.id, elementId);
             if (!removed.success) {
@@ -1412,7 +1426,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
         const minutes = Number(insertDraft.minutes);
         const duration = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60) : undefined;
-        const id = this.nextDraftElementId--;
+        const id = createDraftId();
         const element: ISetListOrderEntry = { kind: SetListEntryKind.Element, id };
         const beforeKey = SetListEditor.keyOf(insertDraft.before);
 
@@ -1454,7 +1468,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
      * @param scoreId The score whose description is edited.
      * @param event The click on the button, which names the element the popup anchors to.
      */
-    private handleEntryEdit(scoreId: number, event: MouseEvent | KeyboardEvent): void {
+    private handleEntryEdit(scoreId: PortableId, event: MouseEvent | KeyboardEvent): void {
         const { editingEntryId } = this.state;
 
         if (editingEntryId === scoreId) {

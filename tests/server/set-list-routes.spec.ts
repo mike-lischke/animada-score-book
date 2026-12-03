@@ -8,15 +8,20 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { describe, expect, it } from "vitest";
 
+import { builtInTagIds } from "../../src/core/BuiltInIds.js";
+import { PortableIds, type PortableId } from "../../src/supplement/PortableIds.js";
 import { setListEntryNoteLimit } from "../../src/core/DatabaseTypes.js";
 import { Auth, EntityType } from "../../src/server/Auth.js";
 import { AdminRoutes } from "../../src/server/AdminRoutes.js";
 import { RequestContext } from "../../src/server/RequestContext.js";
+import { ScoreRoutes } from "../../src/server/ScoreRoutes.js";
 import type { IServerConfig } from "../../src/server/config.js";
 import { DatabaseEngine } from "../../src/server/database.js";
 import { SetListEntryKind } from "../../src/server/SetListEntries.js";
 import { SetListRoutes } from "../../src/server/SetListRoutes.js";
 import { TagActions } from "../../src/server/TagActions.js";
+import { TagFilterProblem } from "../../src/server/TagFilter.js";
+import { testPortableId } from "../portable-id.js";
 import {
     FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, foreignTagId, globalTagId, memberGroupId,
     memberTagId, memberUserId, otherGroupId, otherScoreId, ownerUserId, scoreId, unknownTagId, worldGroupId,
@@ -41,6 +46,7 @@ interface IRoutes {
     routes: SetListRoutes;
     tags: TagActions;
     admin: AdminRoutes;
+    scores: ScoreRoutes;
 }
 
 /**
@@ -49,7 +55,7 @@ interface IRoutes {
  *
  * @returns A request that carries the caller's token.
  */
-const createRequest = (body: unknown, userId?: number): IncomingMessage => {
+const createRequest = (body: unknown, userId?: PortableId): IncomingMessage => {
     const headers: Record<string, string> = { host: "localhost" };
     if (userId !== undefined) {
         const token = Auth.createAccessToken({
@@ -71,7 +77,7 @@ const createRequest = (body: unknown, userId?: number): IncomingMessage => {
  *
  * @returns A request without a body that carries the caller's token.
  */
-const createGetRequest = (url: string, userId?: number): IncomingMessage => {
+const createGetRequest = (url: string, userId?: PortableId): IncomingMessage => {
     const headers: Record<string, string> = { host: "localhost" };
     if (userId !== undefined) {
         const token = Auth.createAccessToken({
@@ -116,16 +122,51 @@ const setup = (): IRoutes => {
         routes: new SetListRoutes(context),
         tags: new TagActions(context),
         admin: new AdminRoutes(context),
+        scores: new ScoreRoutes(context),
     };
 };
 
+describe("score routes — saving", () => {
+    it.each([memberUserId, adminUserId])("reports a deleted score as missing for %s", async (userId) => {
+        const { scores } = setup();
+        const { res, captured } = createResponse();
+
+        await scores.handleUpdateScore(createRequest({
+            id: testPortableId(999), content: "{}", token: "former-lock",
+        }, userId), res);
+
+        expect(captured.status).toBe(404);
+        expect(captured.body).toEqual({ error: "Score not found" });
+    });
+
+    it("still refuses a caller without write permission on an existing score", async () => {
+        const { scores } = setup();
+        const { res, captured } = createResponse();
+
+        await scores.handleUpdateScore(createRequest({ id: scoreId, content: "{}" }, foreignUserId), res);
+
+        expect(captured.status).toBe(403);
+    });
+
+    it("still rejects a missing lock on an existing score", async () => {
+        const { scores } = setup();
+        const { res, captured } = createResponse();
+
+        await scores.handleUpdateScore(createRequest({
+            id: scoreId, content: "{}", token: "former-lock",
+        }, adminUserId), res);
+
+        expect(captured.status).toBe(409);
+    });
+});
+
 /** The permissions a seeded list carries: its owner, the group grants and the tag's private owner. */
 interface IListAccessFixture {
-    ownerId?: number | null;
-    groups?: Array<number | { groupId: number; writable: boolean; }>;
+    ownerId?: PortableId | null;
+    groups?: Array<PortableId | { groupId: PortableId; writable: boolean; }>;
 
     /** The user whose private tag the fixture creates; undefined leaves it a tag of the catalogue. */
-    tagOwnerId?: number;
+    tagOwnerId?: PortableId;
 }
 
 /**
@@ -137,8 +178,8 @@ interface IListAccessFixture {
  *
  * @returns The ids of the list and its tag.
  */
-const seedList = (database: FakeSetListDatabase, name: string, groupId: number | undefined,
-    memberScoreIds: number[] = [], access: IListAccessFixture = {}): { id: number; tagId: number; } => {
+const seedList = (database: FakeSetListDatabase, name: string, groupId: PortableId | undefined,
+    memberScoreIds: PortableId[] = [], access: IListAccessFixture = {}): { id: PortableId; tagId: PortableId; } => {
     const seeded = database.seedSetList(name, groupId, 1, access.tagOwnerId ?? null);
 
     memberScoreIds.forEach((score, index) => {
@@ -159,7 +200,7 @@ const seedList = (database: FakeSetListDatabase, name: string, groupId: number |
  *
  * @returns The stored score ids of the list, in their stored order.
  */
-const storedOrder = (database: FakeSetListDatabase, listId: number): number[] => {
+const storedOrder = (database: FakeSetListDatabase, listId: PortableId): PortableId[] => {
     return database.entries.filter((entry) => {
         return entry.setListId === listId && entry.scoreId !== undefined;
     }).sort((left, right) => {
@@ -175,7 +216,7 @@ const storedOrder = (database: FakeSetListDatabase, listId: number): number[] =>
  *
  * @returns The keys of the stored entries, exactly as the routes report them.
  */
-const storedKeys = (database: FakeSetListDatabase, listId: number): string[] => {
+const storedKeys = (database: FakeSetListDatabase, listId: PortableId): string[] => {
     return database.entries.filter((entry) => {
         return entry.setListId === listId;
     }).sort((left, right) => {
@@ -323,7 +364,7 @@ describe("set list routes — listing", () => {
 
         await routes.handleListSetLists(createRequest({}, foreignUserId), res);
 
-        const body = captured.body as { setLists: Array<{ id: number; editable: boolean; }>; };
+        const body = captured.body as { setLists: Array<{ id: PortableId; editable: boolean; }>; };
         expect(body.setLists.map((list) => {
             return list.id;
         })).toEqual([seeded.id]);
@@ -380,7 +421,7 @@ describe("set list routes — reading", () => {
 
         expect(captured.status).toBe(200);
         const body = captured.body as {
-            name: string; memberCount: number; scores: Array<{ id: number; tagIds: number[]; }>;
+            name: string; memberCount: number; scores: Array<{ id: PortableId; tagIds: PortableId[]; }>;
         };
         expect(body.name).toBe("Auftritt");
         expect(body.memberCount).toBe(2);
@@ -400,7 +441,7 @@ describe("set list routes — reading", () => {
         await routes.handleGetSetList(createRequest({ id: seeded.id, groups: [{ tags: [memberTagId] }] },
             memberUserId), res);
 
-        const body = captured.body as { memberCount: number; scores: Array<{ id: number; }>; };
+        const body = captured.body as { memberCount: number; scores: Array<{ id: PortableId; }>; };
         expect(body.scores.map((entry) => {
             return entry.id;
         })).toEqual([scoreId]);
@@ -416,7 +457,7 @@ describe("set list routes — reading", () => {
 
         await routes.handleGetSetList(createRequest({ id: seeded.id }, memberUserId), res);
 
-        const body = captured.body as { scores: Array<{ id: number; }>; };
+        const body = captured.body as { scores: Array<{ id: PortableId; }>; };
         expect(body.scores.map((entry) => {
             return entry.id;
         })).toEqual([scoreId]);
@@ -432,9 +473,9 @@ describe("set list routes — reading", () => {
 
         expect(captured.status).toBe(200);
         const body = captured.body as {
-            scores: Array<{ id: number; }>;
-            elements: Array<{ id: number; note?: string; durationSeconds?: number; }>;
-            order: Array<{ kind: string; id: number; }>;
+            scores: Array<{ id: PortableId; }>;
+            elements: Array<{ id: PortableId; note?: string; durationSeconds?: number; }>;
+            order: Array<{ kind: string; id: PortableId; }>;
         };
         expect(body.scores.map((entry) => {
             return entry.id;
@@ -464,7 +505,7 @@ describe("set list routes — reading", () => {
             memberUserId), res);
 
         expect(captured.status).toBe(409);
-        expect((captured.body as { filterProblem: string; }).filterProblem).toBe("unavailable-tag");
+        expect((captured.body as { filterProblem: number; }).filterProblem).toBe(TagFilterProblem.UnavailableTag);
     });
 
     it("rejects a manual filter that names a tag the caller cannot use", async () => {
@@ -476,7 +517,7 @@ describe("set list routes — reading", () => {
             memberUserId), res);
 
         expect(captured.status).toBe(409);
-        expect((captured.body as { filterProblem: string; }).filterProblem).toBe("not-usable");
+        expect((captured.body as { filterProblem: number; }).filterProblem).toBe(TagFilterProblem.NotUsable);
     });
 });
 
@@ -691,7 +732,7 @@ describe("set list routes — membership through the tag", () => {
         // The owner is the caller who reaches the list's tag; a member of no granted group does not.
         await tags.handleListTags(createRequest({}, ownerUserId), res);
 
-        const body = captured.body as { tags: Array<{ id: number; setListId?: number; }>; };
+        const body = captured.body as { tags: Array<{ id: PortableId; setListId?: PortableId; }>; };
         expect(body.tags.find((tag) => {
             return tag.id === seeded.tagId;
         })?.setListId).toBe(seeded.id);
@@ -704,7 +745,7 @@ describe("set list routes — membership through the tag", () => {
  *
  * @returns That place, as the routes report and expect it.
  */
-const scoreKey = (scoreIdValue: number): { kind: SetListEntryKind; id: number; } => {
+const scoreKey = (scoreIdValue: PortableId): { kind: SetListEntryKind; id: PortableId; } => {
     return { kind: SetListEntryKind.Score, id: scoreIdValue };
 };
 
@@ -718,9 +759,10 @@ describe("set list routes — elements", () => {
             id: seeded.id, before: scoreKey(otherScoreId), note: "Ansage", durationSeconds: 90,
         }, ownerUserId), res);
 
-        const body = captured.body as { success?: boolean; id?: number; revision?: number; };
+        const body = captured.body as { success?: boolean; id?: PortableId; revision?: number; };
         expect(captured.status).toBe(200);
-        expect(body.id).toBeGreaterThan(0);
+        expect(body.id).toMatch(/^[A-Za-z0-9_-]{16}$/);
+        expect(PortableIds.parsePortableId(body.id ?? "")).toBe(body.id);
         expect(body.revision).toBe(2);
         expect(storedKeys(database, seeded.id)).toEqual([
             `score:${scoreId}`, `element:${body.id}`, `score:${otherScoreId}`,
@@ -739,7 +781,7 @@ describe("set list routes — elements", () => {
             id: seeded.id, note: "Zugabe", durationSeconds: 120,
         }, ownerUserId), res);
 
-        const body = captured.body as { id?: number; };
+        const body = captured.body as { id?: PortableId; };
         expect(captured.status).toBe(200);
         expect(storedKeys(database, seeded.id)).toEqual([
             `score:${scoreId}`, `score:${otherScoreId}`, `element:${body.id}`,
@@ -935,8 +977,8 @@ describe("set list routes — cross-session", () => {
         await routes.handleGetSetList(createRequest({ id: seeded.id }, memberUserId), res);
 
         const body = captured.body as {
-            scores: Array<{ id: number; }>;
-            order: Array<{ kind: string; id: number; }>;
+            scores: Array<{ id: PortableId; }>;
+            order: Array<{ kind: string; id: PortableId; }>;
         };
         expect(body.scores.map((entry) => {
             return entry.id;
@@ -948,20 +990,21 @@ describe("set list routes — cross-session", () => {
         const { database, routes, tags } = setup();
         const seeded = seedList(database, "Auftritt", memberGroupId, [scoreId, otherScoreId],
             { groups: [memberGroupId] });
-        database.scores.push({ id: 3, name: "Coco" });
-        database.seedGrants(EntityType.Score, 3, null, [memberGroupId]);
+        const newScoreId = testPortableId(3);
+        database.scores.push({ id: newScoreId, name: "Coco" });
+        database.seedGrants(EntityType.Score, newScoreId, null, [memberGroupId]);
 
-        await tags.handleAssignTag(createRequest({ scoreId: 3, tagId: seeded.tagId }, ownerUserId),
+        await tags.handleAssignTag(createRequest({ scoreId: newScoreId, tagId: seeded.tagId }, ownerUserId),
             createResponse().res);
 
         for (const userId of [ownerUserId, memberUserId]) {
             const { res, captured } = createResponse();
             await routes.handleGetSetList(createRequest({ id: seeded.id }, userId), res);
 
-            const body = captured.body as { scores: Array<{ id: number; }>; };
+            const body = captured.body as { scores: Array<{ id: PortableId; }>; };
             expect(body.scores.map((entry) => {
                 return entry.id;
-            })).toEqual([scoreId, otherScoreId, 3]);
+            })).toEqual([scoreId, otherScoreId, newScoreId]);
         }
     });
 
@@ -970,9 +1013,10 @@ describe("set list routes — cross-session", () => {
         const seeded = seedList(database, "Auftritt", memberGroupId, [scoreId, otherScoreId],
             { groups: [memberGroupId] });
         database.scoreTags.push({ scoreId, tagId: memberTagId });
-        database.scores.push({ id: 3, name: "Coco" });
-        database.seedGrants(EntityType.Score, 3, null, [memberGroupId]);
-        database.scoreTags.push({ scoreId: 3, tagId: memberTagId });
+        const newScoreId = testPortableId(3);
+        database.scores.push({ id: newScoreId, name: "Coco" });
+        database.seedGrants(EntityType.Score, newScoreId, null, [memberGroupId]);
+        database.scoreTags.push({ scoreId: newScoreId, tagId: memberTagId });
 
         const { res, captured } = createResponse();
         await routes.handleGetSetList(createRequest({
@@ -982,8 +1026,8 @@ describe("set list routes — cross-session", () => {
         // The tag matches one member, the title another, and the score outside the list fulfils the tag as well.
         const body = captured.body as {
             memberCount: number;
-            scores: Array<{ id: number; }>;
-            order: Array<{ kind: string; id: number; }>;
+            scores: Array<{ id: PortableId; }>;
+            order: Array<{ kind: string; id: PortableId; }>;
         };
         expect(body.scores.map((entry) => {
             return entry.id;
@@ -1004,8 +1048,8 @@ describe("set list routes — cross-session", () => {
 
         const hiddenBody = hidden.captured.body as {
             memberCount: number;
-            scores: Array<{ id: number; name: string; }>;
-            order: Array<{ kind: string; id: number; }>;
+            scores: Array<{ id: PortableId; name: string; }>;
+            order: Array<{ kind: string; id: PortableId; }>;
         };
         expect(hiddenBody.scores.map((entry) => {
             return entry.id;
@@ -1019,7 +1063,7 @@ describe("set list routes — cross-session", () => {
         const restored = createResponse();
         await routes.handleGetSetList(createRequest({ id: seeded.id }, memberUserId), restored.res);
 
-        const restoredBody = restored.captured.body as { scores: Array<{ id: number; }>; };
+        const restoredBody = restored.captured.body as { scores: Array<{ id: PortableId; }>; };
         expect(restoredBody.scores.map((entry) => {
             return entry.id;
         })).toEqual([scoreId, otherScoreId]);
@@ -1038,16 +1082,17 @@ describe("set list routes — cross-session", () => {
 
     it("shows a World-readable score to a visitor without its tags", async () => {
         const { database, tags } = setup();
-        database.scores.push({ id: 3, name: "Öffentlich" });
-        database.seedGrants(EntityType.Score, 3, null, [worldGroupId]);
-        database.scoreTags.push({ scoreId: 3, tagId: globalTagId });
+        const publicScoreId = testPortableId(3);
+        database.scores.push({ id: publicScoreId, name: "Öffentlich" });
+        database.seedGrants(EntityType.Score, publicScoreId, null, [worldGroupId]);
+        database.scoreTags.push({ scoreId: publicScoreId, tagId: globalTagId });
         const { res, captured } = createResponse();
 
         await tags.handleListScores(createRequest({ groups: [] }), res);
 
-        const body = captured.body as { scores: Array<{ id: number; tagIds: number[]; }> };
+        const body = captured.body as { scores: Array<{ id: PortableId; tagIds: PortableId[]; }> };
         const listed = body.scores.find((entry) => {
-            return entry.id === 3;
+            return entry.id === publicScoreId;
         });
         expect(listed).toBeDefined();
         expect(listed?.tagIds).toEqual([]);
@@ -1163,7 +1208,9 @@ describe("set list sharing", () => {
         await admin.handleGetPermissions(createGetRequest(
             `/api?action=getPermissions&entityType=setlist&entityId=${seeded.id}`, ownerUserId), res);
 
-        const body = captured.body as { permission: { groups: Array<{ groupId: number; writable: boolean; }>; }; };
+        const body = captured.body as {
+            permission: { groups: Array<{ groupId: PortableId; writable: boolean; }>; };
+        };
         expect(body.permission.groups).toEqual([{ groupId: foreignGroupId, writable: false }]);
     });
 
@@ -1176,5 +1223,60 @@ describe("set list sharing", () => {
 
         expect(captured.status).toBe(200);
         expect((captured.body as { editable: boolean; }).editable).toBe(false);
+    });
+});
+
+describe("score sharing and the demo catalog", () => {
+    const demoSetup = (): IRoutes => {
+        const routes = setup();
+        routes.database.seedGrants(EntityType.Score, scoreId, ownerUserId, [worldGroupId, memberGroupId]);
+        routes.database.scoreTags.push({ scoreId, tagId: builtInTagIds.demo });
+
+        return routes;
+    };
+
+    it("keeps World read access while the score carries the demo tag", async () => {
+        const { database, admin } = demoSetup();
+        const { res, captured } = createResponse();
+
+        await admin.handleSetPermissions(createRequest({
+            entityType: "score",
+            entityId: scoreId,
+            removeGroups: [{ groupId: worldGroupId }],
+        }, ownerUserId), res);
+
+        expect(captured.status).toBe(409);
+        expect((captured.body as { error: string; }).error).toContain("Remove its Demo tag");
+        expect(database.grants.get(`score:${scoreId}`)?.has(worldGroupId)).toBe(true);
+    });
+
+    it("still removes other groups from a demo score", async () => {
+        const { database, admin } = demoSetup();
+        const { res, captured } = createResponse();
+
+        await admin.handleSetPermissions(createRequest({
+            entityType: "score",
+            entityId: scoreId,
+            removeGroups: [{ groupId: memberGroupId }],
+        }, ownerUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(database.grants.get(`score:${scoreId}`)?.has(memberGroupId)).toBe(false);
+        expect(database.grants.get(`score:${scoreId}`)?.has(worldGroupId)).toBe(true);
+    });
+
+    it("removes World read access from a score outside the demo catalog", async () => {
+        const { database, admin } = setup();
+        database.seedGrants(EntityType.Score, scoreId, ownerUserId, [worldGroupId]);
+        const { res, captured } = createResponse();
+
+        await admin.handleSetPermissions(createRequest({
+            entityType: "score",
+            entityId: scoreId,
+            removeGroups: [{ groupId: worldGroupId }],
+        }, ownerUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(database.grants.get(`score:${scoreId}`)?.has(worldGroupId)).toBe(false);
     });
 });

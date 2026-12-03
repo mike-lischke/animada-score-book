@@ -37,6 +37,56 @@ Kopiere auch das Upload-Verzeichnis, wenn je Dateien hochgeladen wurden:
 tar -czf animada-uploads-$(date +%F).tar.gz public/uploads
 ```
 
+## Inhaltsarchive
+
+Ein Administrator kann den Inhalt einer Installation als eine einzelne JSON-Datei in eine andere laufende
+Installation übernehmen, ohne Datenbank-Dump. Der Eintrag `Backup & Restore` im Benutzermenü öffnet den Ablauf; das
+Backend prüft die Administratorrolle bei jedem Aufruf.
+
+Ein Archiv enthält Partituren mit ihrem gepackten Inhalt, Set-Listen mit ihrer Laufreihenfolge, Gruppen, Instrumente,
+Tags, Tag-Zuordnungen und Berechtigungen. Es enthält **keine Konten**, keine Mitgliedschaften, keine Passwörter, keine
+Sitzungen, keine Score-Sperren und keine Dateien aus `public/uploads`; es kann also keinen Login wiederherstellen und
+niemanden zum Administrator machen.
+
+### Exportieren
+
+Wähle `Download Archive`. Das Backend liest alle Bereiche auf einem konsistenten Datenbank-Snapshot, die Datei
+beschreibt also einen einzigen Zeitpunkt. Ein Archiv ist auf 256 MiB und 500 000 Datensätze pro Bereich begrenzt.
+
+### Wiederherstellen
+
+1. Wähle die Archivdatei und die Bereiche, die wiederhergestellt werden sollen; voreingestellt sind alle.
+2. Wähle `Preview Restore`. Sobald das Ergebnis bereitsteht, scrollt der Dialog dorthin.
+   Eine Tabelle zeigt je Bereich, wie viele Objekte angelegt, wiederverwendet oder gebunden
+   würden. Zähler zeigen die gesamte Objektzahl und die Zahl der anzulegenden Objekte sowie die ungelösten
+   blockierenden Konflikte; Hinweise erscheinen unterhalb der Tabelle. Objekte, die eine Auswahl mit sich zieht,
+   stehen mit dem Objekt zusammen, das sie angefordert hat, damit eine Set-Liste die mitgebrachten Partituren und
+   Tags erklärt. Beim Vorschauen wird nichts geschrieben.
+3. Ein blockierender Konflikt nennt Name und ID des Objekts und erklärt den nächsten Schritt. Wo eine Bindung möglich
+   ist, wähle `Use destination object`; die Vorschau aktualisiert sich automatisch. Gleiche Namen begründen keine
+   Identität. Ein Tag, dessen
+   Instrument im Ziel bereits einen Tag hat, wird automatisch daran gebunden, weil die Datenbank nur einen Tag pro
+   Instrument führt.
+4. `Apply Confirmed Plan` fragt nach einer Bestätigung und schreibt dann alles in einer Transaktion. Hat sich das Ziel
+   seit der Vorschau geändert, wird das Anwenden als veraltet abgelehnt und eine neue Vorschau verlangt. Ein Fehler
+   rollt die gesamte Wiederherstellung zurück.
+
+Admins und World stammen aus der Zielinstallation und lassen sich weder importieren noch binden. Enthält ein älteres
+Archiv die passenden Systemgruppen als Datensätze, weist die Vorschau darauf hin, dass stattdessen die Gruppen der
+Zielinstallation verwendet werden. Stimmen reservierter Name und ID einer Gruppe nicht überein, bleibt das ein
+Konflikt; korrigiere ihn an der Quelle, bevor du ein neues Archiv erstellst.
+
+Importierte Partituren und Set-Listen gehören dem Administrator, der das Archiv anwendet; ein zuvor privater Tag wird
+für dieses Konto privat. Vorhandener Inhalt wird nie überschrieben, und derselbe Plan lässt sich nicht zweimal
+anwenden.
+
+### Was ein Inhaltsarchiv nicht ist
+
+Es ergänzt einen Datenbank-Dump, es ersetzt ihn nicht. Es enthält kein Schema, keine Migrationshistorie, kein
+Login-Audit, keine Sitzungen, keine Score-Sperren und keine hochgeladenen Bilder, und es kann eine beschädigte
+Installation nicht reparieren. Das Ziel muss eine laufende Installation mit einem Administrator, den eingebauten
+Gruppen Admins und World sowie den Deployment-Dateien sein.
+
 ## Wiederherstellen
 
 1. Stoppe das Backend.

@@ -4,6 +4,7 @@
  */
 
 import { AppStorage } from "../core/AppStorage.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import {
     Articulation, articulationOf, resolveNoteStyleForArticulation, resolveRequestedNoteStyle,
 } from "../core/articulation.js";
@@ -405,7 +406,7 @@ export abstract class MeasureEditor {
         const trackIds = new Set(ranges.map((range) => {
             return range.trackId;
         }));
-        const instrumentIds = new Set<number>();
+        const instrumentIds = new Set<PortableId>();
         for (const trackId of trackIds) {
             const track = arrangement.tracks.find((candidate) => {
                 return candidate.id === trackId;

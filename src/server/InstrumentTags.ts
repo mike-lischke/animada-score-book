@@ -4,7 +4,7 @@
  */
 
 import type { IDatabaseAdapter } from "./database.js";
-import { TagAccess } from "./TagAccess.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 
 /**
  * The instrument tags of a score are derived from the instruments its tracks use, so the owner of a score never
@@ -12,13 +12,13 @@ import { TagAccess } from "./TagAccess.js";
  */
 export class InstrumentTags {
     /**
-     * Reads the instrument type ids of a packed arrangement.
+     * Reads the instrument IDs of a packed arrangement.
      *
      * @param content The stored score content.
      *
-     * @returns The distinct instrument type ids, or an empty list when the content is not a packed arrangement.
+     * @returns The distinct instrument IDs, or an empty list when the content is not a packed arrangement.
      */
-    public static readTypeIds(content: string): string[] {
+    public static readInstrumentIds(content: string): PortableId[] {
         let parsed: unknown;
 
         try {
@@ -36,19 +36,19 @@ export class InstrumentTags {
             return [];
         }
 
-        const typeIds = new Set<string>();
+        const instrumentIds = new Set<PortableId>();
         for (const track of tracks) {
             if (!Array.isArray(track)) {
                 continue;
             }
 
-            const typeId: unknown = track[1];
-            if (typeof typeId === "string" && typeId.length > 0) {
-                typeIds.add(typeId);
+            const instrumentId: unknown = track[1];
+            if (PortableIds.isPortableId(instrumentId)) {
+                instrumentIds.add(instrumentId);
             }
         }
 
-        return Array.from(typeIds);
+        return Array.from(instrumentIds);
     }
 
     /**
@@ -59,34 +59,32 @@ export class InstrumentTags {
      * @param scoreId The score to sync.
      * @param content The content the score was just saved with.
      */
-    public static async sync(adapter: IDatabaseAdapter, scoreId: number, content: string): Promise<void> {
-        const systemTags = await adapter.query<{ id: number; systemKey: string; }>(
-            "SELECT id, system_key AS systemKey FROM tags WHERE system_key LIKE ?",
-            [`${TagAccess.instrumentSystemKeyPrefix}%`],
+    public static async sync(adapter: IDatabaseAdapter, scoreId: PortableId, content: string): Promise<void> {
+        const instrumentTags = await adapter.query<{ id: PortableId; instrumentId: PortableId; }>(
+            "SELECT id, instrument_id AS instrumentId FROM tags WHERE instrument_id IS NOT NULL",
         );
 
-        const tagIdPerType = new Map<string, number>();
-        for (const tag of systemTags) {
-            const typeId = tag.systemKey.slice(TagAccess.instrumentSystemKeyPrefix.length);
-            tagIdPerType.set(typeId, tag.id);
+        const tagIdPerInstrument = new Map<PortableId, PortableId>();
+        for (const tag of instrumentTags) {
+            tagIdPerInstrument.set(tag.instrumentId, tag.id);
         }
 
-        const assigned = await adapter.query<{ tagId: number; }>(
+        const assigned = await adapter.query<{ tagId: PortableId; }>(
             "SELECT st.tag_id AS tagId FROM score_tags st JOIN tags t ON t.id = st.tag_id " +
-            "WHERE st.score_id = ? AND t.system_key LIKE ?",
-            [scoreId, `${TagAccess.instrumentSystemKeyPrefix}%`],
+            "WHERE st.score_id = ? AND t.instrument_id IS NOT NULL",
+            [scoreId],
         );
 
-        const instrumentTagIds = new Set(tagIdPerType.values());
+        const instrumentTagIds = new Set(tagIdPerInstrument.values());
         const current = new Set(assigned.map((row) => {
             return row.tagId;
         }).filter((tagId) => {
             return instrumentTagIds.has(tagId);
         }));
 
-        const desired = new Set<number>();
-        for (const typeId of InstrumentTags.readTypeIds(content)) {
-            const tagId = tagIdPerType.get(typeId);
+        const desired = new Set<PortableId>();
+        for (const instrumentId of InstrumentTags.readInstrumentIds(content)) {
+            const tagId = tagIdPerInstrument.get(instrumentId);
 
             if (tagId !== undefined) {
                 desired.add(tagId);
@@ -114,7 +112,8 @@ export class InstrumentTags {
      *
      * @returns Whether the score still uses the instrument the tag stands for.
      */
-    public static async isInUse(adapter: IDatabaseAdapter, scoreId: number, tagId: number): Promise<boolean> {
+    public static async isInUse(adapter: IDatabaseAdapter, scoreId: PortableId,
+        tagId: PortableId): Promise<boolean> {
         const rows = await adapter.query<{ content: string; }>(
             "SELECT content FROM scores WHERE id = ?", [scoreId],
         );
@@ -123,21 +122,15 @@ export class InstrumentTags {
             return false;
         }
 
-        const tags = await adapter.query<{ systemKey: string | null; }>(
-            "SELECT system_key AS systemKey FROM tags WHERE id = ?", [tagId],
+        const tags = await adapter.query<{ instrumentId: PortableId | null; }>(
+            "SELECT instrument_id AS instrumentId FROM tags WHERE id = ?", [tagId],
         );
 
-        if (tags.length === 0 || tags[0].systemKey === null) {
+        const instrumentId = tags[0]?.instrumentId ?? null;
+        if (instrumentId === null) {
             return false;
         }
 
-        const systemKey = tags[0].systemKey;
-        if (!systemKey.startsWith(TagAccess.instrumentSystemKeyPrefix)) {
-            return false;
-        }
-
-        const typeId = systemKey.slice(TagAccess.instrumentSystemKeyPrefix.length);
-
-        return InstrumentTags.readTypeIds(rows[0].content).includes(typeId);
+        return InstrumentTags.readInstrumentIds(rows[0].content).includes(instrumentId);
     }
 }

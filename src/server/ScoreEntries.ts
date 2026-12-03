@@ -9,12 +9,13 @@ import { ScoreLineupStatus, type IScoreLineup, type IScoreMeta } from "../core/D
 import { EntityType, type Auth, type IPermissionSummary, type ITokenPayload } from "./Auth.js";
 import { TagRights } from "./TagRights.js";
 import { type ITagRow } from "./TagAccess.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 /** A score as the collection receives it: the card's identity, tags, lineup, metadata and the caller's access. */
 export interface IScoreEntryJson {
-    id: number;
+    id: PortableId;
     name: string;
-    tagIds: number[];
+    tagIds: PortableId[];
     lineup: IScoreLineup;
     meta: IScoreMeta;
     perm: IPermissionSummary;
@@ -22,8 +23,8 @@ export interface IScoreEntryJson {
 
 /** What one query of the stored contents yields for the cards. */
 interface IContentReading {
-    lineups: Map<number, IScoreLineup>;
-    metas: Map<number, IScoreMeta>;
+    lineups: Map<PortableId, IScoreLineup>;
+    metas: Map<PortableId, IScoreMeta>;
 }
 
 /**
@@ -40,7 +41,7 @@ export class ScoreEntries {
      * @returns One entry per readable score, in the given order; unreadable or vanished scores are left out.
      */
     public static async list(auth: Auth, user: ITokenPayload | undefined,
-        scoreIds: readonly number[]): Promise<IScoreEntryJson[]> {
+        scoreIds: readonly PortableId[]): Promise<IScoreEntryJson[]> {
         if (scoreIds.length === 0) {
             return [];
         }
@@ -48,11 +49,11 @@ export class ScoreEntries {
         const placeholders = scoreIds.map(() => {
             return "?";
         }).join(", ");
-        const rows = await auth.adapter.query<{ id: number; name: string; }>(
+        const rows = await auth.adapter.query<{ id: PortableId; name: string; }>(
             `SELECT id, name FROM scores WHERE id IN (${placeholders})`, [...scoreIds],
         );
         const names = new Map(rows.map((row) => {
-            return [row.id, row.name] as [number, string];
+            return [row.id, row.name] as [PortableId, string];
         }));
 
         const summaries = await auth.getPermissionSummaries(user, EntityType.Score, [...scoreIds]);
@@ -91,7 +92,7 @@ export class ScoreEntries {
     private static async tags(auth: Auth): Promise<ITagRow[]> {
         return auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags", [],
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId FROM tags", [],
         );
     }
 
@@ -102,14 +103,14 @@ export class ScoreEntries {
      *
      * @returns The usable tag ids of every score.
      */
-    private static async usableTagIdsOf(auth: Auth, scoreIds: readonly number[],
-        usableIds: Set<number>): Promise<Map<number, number[]>> {
-        const result = new Map<number, number[]>();
+    private static async usableTagIdsOf(auth: Auth, scoreIds: readonly PortableId[],
+        usableIds: Set<PortableId>): Promise<Map<PortableId, PortableId[]>> {
+        const result = new Map<PortableId, PortableId[]>();
 
         const placeholders = scoreIds.map(() => {
             return "?";
         }).join(", ");
-        const rows = await auth.adapter.query<{ scoreId: number; tagId: number; }>(
+        const rows = await auth.adapter.query<{ scoreId: PortableId; tagId: PortableId; }>(
             `SELECT score_id AS scoreId, tag_id AS tagId FROM score_tags WHERE score_id IN (${placeholders})`,
             [...scoreIds],
         );
@@ -136,9 +137,9 @@ export class ScoreEntries {
      * @returns The lineup and the metadata of every score, keyed by id. A score whose content cannot be read keeps
      * an unreadable lineup and no metadata instead of dropping out of the list.
      */
-    private static async readContents(auth: Auth, scoreIds: readonly number[]): Promise<IContentReading> {
-        const lineups = new Map<number, IScoreLineup>();
-        const metas = new Map<number, IScoreMeta>();
+    private static async readContents(auth: Auth, scoreIds: readonly PortableId[]): Promise<IContentReading> {
+        const lineups = new Map<PortableId, IScoreLineup>();
+        const metas = new Map<PortableId, IScoreMeta>();
 
         for (const scoreId of scoreIds) {
             lineups.set(scoreId, { status: ScoreLineupStatus.Unreadable, tracks: [] });
@@ -148,7 +149,7 @@ export class ScoreEntries {
         const placeholders = scoreIds.map(() => {
             return "?";
         }).join(", ");
-        const rows = await auth.adapter.query<{ id: number; content: string; }>(
+        const rows = await auth.adapter.query<{ id: PortableId; content: string; }>(
             `SELECT id, content FROM scores WHERE id IN (${placeholders})`, [...scoreIds],
         );
 

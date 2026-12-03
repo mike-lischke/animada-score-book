@@ -12,9 +12,13 @@ import {
     ScoreBookChangeReason, ScoreBookDataModel, ScoreQueryResult, SbDmEntityType, type ISbDmInstrument, type ISbDmScore,
     type IScoreQueryOutcome,
 } from "../../src/core/ScoreBookDataModel.js";
-import { SystemTagKind, type ITagCombination, type ITagInfo, type ITagOwnerScope } from "../../src/core/types/tags.js";
+import type { ITagCombination, ITagInfo, ITagOwnerScope } from "../../src/core/types/tags.js";
 import { ScoreLibrary } from "../../src/ui/ScoreLibrary.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { testPortableId } from "../portable-id.js";
+
+const portableId = testPortableId;
 
 /** What a successful score-list query answers, so a test can override it per case. */
 const appliedOutcome: IScoreQueryOutcome = { result: ScoreQueryResult.Applied, ignoredTagIds: [] };
@@ -27,7 +31,8 @@ interface IMockDataModel {
     readableScoreCount: number;
     tagOwnerScopes: ITagOwnerScope[];
     canCreateSetLists: boolean;
-    queryScores: Mock<(combination: ITagCombination, setListId?: number) => Promise<IScoreQueryOutcome>>;
+    queryScores: Mock<(combination: ITagCombination,
+        setListId?: ReturnType<typeof portableId>) => Promise<IScoreQueryOutcome>>;
     assignTag: ReturnType<typeof vi.fn>;
     unassignTag: ReturnType<typeof vi.fn>;
     loadSetListScores: ReturnType<typeof vi.fn>;
@@ -39,21 +44,21 @@ interface IMockDataModel {
 }
 
 const caixaTag: ITagInfo = {
-    id: 7, name: "Caixa", colorIndex: 2, editable: true, assignable: true, usageCount: 0,
+    id: portableId(7), name: "Caixa", colorIndex: 2, editable: true, assignable: true, usageCount: 0,
 };
 
 const instrumentTag: ITagInfo = {
-    id: 9, name: "Surdo", colorIndex: 2, systemKind: SystemTagKind.Instrument, editable: true,
+    id: portableId(9), name: "Surdo", colorIndex: 2, instrumentId: instrumentIdOf("7"), editable: true,
     assignable: true, usageCount: 0,
 };
 
 const competitionTag: ITagInfo = {
-    id: 10, name: "Wettkampf", colorIndex: 4, groupId: 10, groupName: "Bateria", editable: true,
+    id: portableId(10), name: "Wettkampf", colorIndex: 4, groupId: portableId(10), groupName: "Bateria", editable: true,
     assignable: true, usageCount: 0,
 };
 
 const demoTag: ITagInfo = {
-    id: 8, name: "Demo Score", colorIndex: 1, systemKind: SystemTagKind.Demo, editable: false,
+    id: portableId(8), name: "Demo Score", colorIndex: 1, editable: false,
     assignable: false, usageCount: 0,
 };
 
@@ -64,9 +69,10 @@ const createMockDataModel = (tags: ITagInfo[] = [], scores: ISbDmScore[] = []): 
         instruments: [],
         setLists: [],
         readableScoreCount: scores.length,
-        tagOwnerScopes: [{ name: "Bateria", groupId: 10 }],
+        tagOwnerScopes: [{ name: "Bateria", groupId: portableId(10) }],
         canCreateSetLists: true,
-        queryScores: vi.fn<(combination: ITagCombination, setListId?: number) => Promise<IScoreQueryOutcome>>()
+        queryScores: vi.fn<(combination: ITagCombination,
+            setListId?: ReturnType<typeof portableId>) => Promise<IScoreQueryOutcome>>()
             .mockResolvedValue(appliedOutcome),
         assignTag: vi.fn().mockResolvedValue(true),
         unassignTag: vi.fn().mockResolvedValue(true),
@@ -74,8 +80,8 @@ const createMockDataModel = (tags: ITagInfo[] = [], scores: ISbDmScore[] = []): 
         reloadSetLists: vi.fn().mockResolvedValue(undefined),
         reorderSetList: vi.fn().mockResolvedValue({ success: true, revision: 2 }),
         saveSetListEntry: vi.fn().mockResolvedValue(true),
-        createSetList: vi.fn().mockResolvedValue({ success: true, id: 4, revision: 1 }),
-        listShareGroups: vi.fn().mockResolvedValue([{ id: 10, name: "Bateria" }]),
+        createSetList: vi.fn().mockResolvedValue({ success: true, id: portableId(4), revision: 1 }),
+        listShareGroups: vi.fn().mockResolvedValue([{ id: portableId(10), name: "Bateria" }]),
     };
 };
 
@@ -86,10 +92,11 @@ const createMockDataModel = (tags: ITagInfo[] = [], scores: ISbDmScore[] = []): 
  *
  * @returns A score entry as the model hands it to the overview.
  */
-const createScore = (id: number, name: string, tagIds: number[] = []): ISbDmScore => {
+const createScore = (id: number, name: string,
+    tagIds: Array<ReturnType<typeof portableId>> = []): ISbDmScore => {
     return {
         type: SbDmEntityType.Score,
-        id,
+        id: portableId(id),
         name,
         content: "",
         tagIds,
@@ -106,8 +113,11 @@ const createScore = (id: number, name: string, tagIds: number[] = []): ISbDmScor
  * @returns A set list as the selector receives it.
  */
 const createSetList = (id: number, name: string, memberCount: number, editable = true): ISetListInfo => {
+    const listId = portableId(id);
+
     return {
-        id, name, tagId: 40 + id, revision: 1, memberCount, groups: [], editable, managesAccess: editable,
+        id: listId, name, tagId: portableId(40 + id), revision: 1, memberCount, groups: [], editable,
+        managesAccess: editable,
     };
 };
 
@@ -119,9 +129,9 @@ const createSetList = (id: number, name: string, memberCount: number, editable =
  */
 const createMember = (id: number, name: string): IScoreListEntry => {
     return {
-        id,
+        id: portableId(id),
         name,
-        tagIds: [44],
+        tagIds: [portableId(44)],
         lineup: { status: ScoreLineupStatus.Unreadable, tracks: [] },
         meta: {},
         perm: { isOwner: false, canRead: true, canWrite: false, isWorld: false, groupIds: [] },
@@ -269,7 +279,11 @@ describe("ScoreLibrary", { concurrent: false }, () => {
      * @returns The rendered library, whose dialog is open by default.
      */
     const renderLibrary = (model: IMockDataModel, open = true,
-        onAction?: (action: string, score?: ISbDmScore, tagIds?: number[]) => Promise<boolean>,
+        onAction?: (
+            action: string,
+            score?: ISbDmScore,
+            tagIds?: Array<ReturnType<typeof portableId>>,
+        ) => Promise<boolean>,
     ): RenderResult => {
         renderResult = render(
             <ScoreLibrary dataModel={asDataModel(model)} open={open} onAction={onAction} />,
@@ -298,7 +312,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
         await commitTag("Caixa");
 
-        expect(model.queryScores).toHaveBeenCalledWith({ groups: [{ tags: [7] }] });
+        expect(model.queryScores).toHaveBeenCalledWith({ groups: [{ tags: [portableId(7)] }] });
         await waitFor(() => {
             expect(libraryDialog().textContent).toContain("No score matches the selected tags.");
         });
@@ -344,7 +358,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         await waitFor(() => {
             // The instrument tag follows the tracks the new score starts with, so it is never passed by hand.
-            expect(onAction).toHaveBeenCalledWith("new", undefined, [7]);
+            expect(onAction).toHaveBeenCalledWith("new", undefined, [portableId(7)]);
         });
     });
 
@@ -505,7 +519,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         fireEvent.input(input, { target: { value: "Wettkampf" } });
         fireEvent.keyDown(input, { key: "Enter" });
 
-        expect(model.assignTag).toHaveBeenCalledWith(1, competitionTag.id);
+        expect(model.assignTag).toHaveBeenCalledWith(portableId(1), competitionTag.id);
     });
 
     it("takes a tag off a card through the model", async () => {
@@ -521,7 +535,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         document.body.querySelector<HTMLButtonElement>(".score-card-tags .tag-input-close-button")!.click();
 
-        expect(model.unassignTag).toHaveBeenCalledWith(1, competitionTag.id);
+        expect(model.unassignTag).toHaveBeenCalledWith(portableId(1), competitionTag.id);
     });
 
     it("offers no instrument tag for assignment", async () => {
@@ -580,7 +594,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await commitTag("Caixa");
         expect(model.queryScores).toHaveBeenCalledTimes(1);
 
-        await requisitions.execute("scoreTagsChanged", 1);
+        await requisitions.execute("scoreTagsChanged", portableId(1));
 
         await waitFor(() => {
             expect(model.queryScores).toHaveBeenCalledTimes(2);
@@ -870,7 +884,8 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             expect(document.body.querySelector("#scoreListInvalidFilter")).toBeTruthy();
         });
-        expect(document.body.querySelector("#scoreListInvalidFilter")?.textContent).toContain("#7");
+        expect(document.body.querySelector("#scoreListInvalidFilter")?.textContent)
+            .toContain(`#${portableId(7)}`);
         expect(model.queryScores).toHaveBeenCalledTimes(1);
         expect(document.body.querySelectorAll(".score-card")).toHaveLength(0);
     });
@@ -1036,12 +1051,14 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             expect(model.queryScores).toHaveBeenCalledTimes(1);
         });
 
-        const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+        const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
         expect(pill).toBeTruthy();
         fireEvent.click(pill!);
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] }, 4);
+            expect(model.queryScores).toHaveBeenLastCalledWith(
+                { groups: [{ tags: [caixaTag.id] }] }, portableId(4),
+            );
         });
 
         fireEvent.click(document.body.querySelector<HTMLElement>("#set-list-tab-all")!);
@@ -1069,14 +1086,15 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         fireEvent.keyDown(row, { key: "End" });
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, 5);
+            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(5));
         });
-        expect(document.body.querySelector("#set-list-tab-5")?.getAttribute("aria-selected")).toBe("true");
+        expect(document.body.querySelector(`#set-list-tab-${portableId(5)}`)?.getAttribute("aria-selected"))
+            .toBe("true");
 
         fireEvent.keyDown(row, { key: "ArrowLeft" });
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, 4);
+            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(4));
         });
     });
 
@@ -1093,7 +1111,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         renderLibrary(model);
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1117,7 +1135,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         renderLibrary(model);
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1127,10 +1145,10 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             expect(document.body.querySelector("#setListsEdit")).toBeTruthy();
         });
 
-        fireEvent.click(document.body.querySelector<HTMLElement>("#set-list-tab-5")!);
+        fireEvent.click(document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(5)}`)!);
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, 5);
+            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(5));
         });
         expect(document.body.querySelector("#setListsEdit")).toBeNull();
     });
@@ -1145,13 +1163,13 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         renderLibrary(model);
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
         }));
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, 4);
+            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(4));
         });
 
         fireEvent.click(document.body.querySelector<HTMLElement>("#setListsEdit")!);
@@ -1160,9 +1178,11 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] });
         });
         await waitFor(() => {
-            expect(document.body.querySelector<HTMLInputElement>("#score-card-member-1")?.checked).toBe(true);
+            expect(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(1)}`)?.checked)
+                .toBe(true);
         });
-        expect(document.body.querySelector<HTMLInputElement>("#score-card-member-2")?.checked).toBe(false);
+        expect(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(2)}`)?.checked)
+            .toBe(false);
     });
 
     it("takes a ticked score into the edited set list and writes it only on the save", async () => {
@@ -1175,7 +1195,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         renderLibrary(model);
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1188,18 +1208,20 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         }));
 
         fireEvent.click(await waitFor(() => {
-            const box = document.body.querySelector<HTMLInputElement>("#score-card-member-2");
+            const box = document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(2)}`);
             expect(box).toBeTruthy();
 
             return box!;
         }));
         await waitFor(() => {
-            expect(document.body.querySelector<HTMLInputElement>("#score-card-member-2")?.checked).toBe(true);
+            expect(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(2)}`)?.checked)
+                .toBe(true);
         });
 
-        fireEvent.click(document.body.querySelector<HTMLInputElement>("#score-card-member-1")!);
+        fireEvent.click(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(1)}`)!);
         await waitFor(() => {
-            expect(document.body.querySelector<HTMLInputElement>("#score-card-member-1")?.checked).toBe(false);
+            expect(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(1)}`)?.checked)
+                .toBe(false);
         });
 
         // The ticks are drafts: nothing has been written while the editor is open.
@@ -1215,11 +1237,13 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         }));
 
         await waitFor(() => {
-            expect(model.unassignTag).toHaveBeenCalledWith(1, 44);
-            expect(model.assignTag).toHaveBeenCalledWith(2, 44);
+            expect(model.unassignTag).toHaveBeenCalledWith(portableId(1), portableId(44));
+            expect(model.assignTag).toHaveBeenCalledWith(portableId(2), portableId(44));
         });
         await waitFor(() => {
-            expect(model.reorderSetList).toHaveBeenCalledWith(4, 1, [{ kind: SetListEntryKind.Score, id: 2 }]);
+            expect(model.reorderSetList).toHaveBeenCalledWith(
+                portableId(4), 1, [{ kind: SetListEntryKind.Score, id: portableId(2) }],
+            );
         });
     });
 
@@ -1233,22 +1257,23 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         const listOnly: IScoreQueryOutcome = {
             ...appliedOutcome,
             setListRunningOrder: {
-                elements: [{ id: 21, note: "Ansage", durationSeconds: 90 }],
+                elements: [{ id: portableId(21), note: "Ansage", durationSeconds: 90 }],
                 order: [
-                    { kind: SetListEntryKind.Score, id: 1 },
-                    { kind: SetListEntryKind.Element, id: 21 },
-                    { kind: SetListEntryKind.Score, id: 2 },
+                    { kind: SetListEntryKind.Score, id: portableId(1) },
+                    { kind: SetListEntryKind.Element, id: portableId(21) },
+                    { kind: SetListEntryKind.Score, id: portableId(2) },
                 ],
             },
         };
-        model.queryScores.mockImplementation((combination: ITagCombination, setListId?: number) => {
-            return Promise.resolve(setListId === 4 ? listOnly : appliedOutcome);
+        model.queryScores.mockImplementation((combination: ITagCombination,
+            setListId?: ReturnType<typeof portableId>) => {
+            return Promise.resolve(setListId === portableId(4) ? listOnly : appliedOutcome);
         });
 
         renderLibrary(model);
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1288,19 +1313,20 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             ...appliedOutcome,
             setListRunningOrder: {
                 elements: [
-                    { id: 21, note: "Pause", durationSeconds: 90 },
-                    { id: 22, note: "Pause", durationSeconds: 60 },
+                    { id: portableId(21), note: "Pause", durationSeconds: 90 },
+                    { id: portableId(22), note: "Pause", durationSeconds: 60 },
                 ],
                 order: [
-                    { kind: SetListEntryKind.Score, id: 3 },
-                    { kind: SetListEntryKind.Element, id: 21 },
-                    { kind: SetListEntryKind.Score, id: 1 },
-                    { kind: SetListEntryKind.Element, id: 22 },
+                    { kind: SetListEntryKind.Score, id: portableId(3) },
+                    { kind: SetListEntryKind.Element, id: portableId(21) },
+                    { kind: SetListEntryKind.Score, id: portableId(1) },
+                    { kind: SetListEntryKind.Element, id: portableId(22) },
                 ],
             },
         };
-        model.queryScores.mockImplementation(async (combination: ITagCombination, setListId?: number) => {
-            if (setListId !== 4) {
+        model.queryScores.mockImplementation(async (combination: ITagCombination,
+            setListId?: ReturnType<typeof portableId>) => {
+            if (setListId !== portableId(4)) {
                 return appliedOutcome;
             }
 
@@ -1333,7 +1359,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             renderLibrary(model);
 
             fireEvent.click(await waitFor(() => {
-                const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+                const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
                 expect(pill).toBeTruthy();
 
                 return pill!;
@@ -1380,9 +1406,10 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
     it("hides the tags of the set lists while one is shown and offers them in the overall view", async () => {
         const listTag: ITagInfo = {
-            id: 44, name: "Auftritt", colorIndex: 3, editable: true, assignable: true, usageCount: 0,
+            id: portableId(44), name: "Auftritt", colorIndex: 3, editable: true, assignable: true, usageCount: 0,
         };
-        const model = createMockDataModel([listTag, caixaTag], [createScore(1, "Samba", [44, caixaTag.id])]);
+        const model = createMockDataModel([listTag, caixaTag],
+            [createScore(1, "Samba", [portableId(44), caixaTag.id])]);
         model.setLists = [
             createSetList(4, "Auftritt", 1),
         ];
@@ -1394,7 +1421,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1427,7 +1454,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         renderLibrary(model);
 
         fireEvent.click(await waitFor(() => {
-            const pill = document.body.querySelector<HTMLElement>("#set-list-tab-4");
+            const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
             expect(pill).toBeTruthy();
 
             return pill!;
@@ -1441,7 +1468,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         // A tick is enough to have something the switch would throw away.
         fireEvent.click(await waitFor(() => {
-            const box = document.body.querySelector<HTMLInputElement>("#score-card-member-2");
+            const box = document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(2)}`);
             expect(box).toBeTruthy();
 
             return box!;
@@ -1452,6 +1479,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             expect(document.body.querySelector("#setListCloseBlocked")).toBeTruthy();
         });
-        expect(document.body.querySelector("#set-list-tab-4")?.getAttribute("aria-selected")).toBe("true");
+        expect(document.body.querySelector(`#set-list-tab-${portableId(4)}`)?.getAttribute("aria-selected"))
+            .toBe("true");
     });
 });

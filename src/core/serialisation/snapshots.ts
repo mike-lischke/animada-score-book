@@ -11,13 +11,13 @@ import type {
 
 /** Current internal arrangement snapshot schema version. */
 
-export const arrangementSnapshotVersion = 7;
+export const arrangementSnapshotVersion = 8;
 
 /**
  * Every snapshot version this build reads, the current one included. An older version is upgraded on load, so a
  * score a previous build wrote keeps its content. A schema change adds the version it supersedes here.
  */
-const readableSnapshotVersions: ReadonlySet<number> = new Set([5, 6, arrangementSnapshotVersion]);
+const readableSnapshotVersions: ReadonlySet<number> = new Set([5, 6, 7, arrangementSnapshotVersion]);
 
 /**
  * @param version The schema version of a snapshot.
@@ -37,6 +37,14 @@ const repeatBarsChunk = "repeatBars";
 /** Chunk name under which an arrangement stores its hairpins and `f` markings. */
 const rangeArticulationsChunk = "rangeArticulations";
 
+/**
+ * The extension chunks this build understands. Every other chunk is kept verbatim and travels with the arrangement, so
+ * an archive can report it as something the current version cannot interpret.
+ */
+export const knownArrangementExtensionChunks: ReadonlySet<string> = new Set([
+    measureWidthsChunk, repeatBarsChunk, rangeArticulationsChunk,
+]);
+
 export const isNaturalNumber = (value: unknown): value is number => {
     return typeof value === "number" && Number.isInteger(value) && value >= 1;
 };
@@ -51,8 +59,8 @@ export const getArrangementSnapshot = (arrangementView: Readonly<ISbDmArrangemen
         tracks: arrangementView.tracks.map(getTrackSnapshot),
     };
 
-    if (arrangementView.id >= 10000) {
-        snapshot.scoreId = arrangementView.id;
+    if (arrangementView.scoreId !== undefined) {
+        snapshot.scoreId = arrangementView.scoreId;
     }
 
     const extensions = collectArrangementExtensions(arrangementView);
@@ -205,7 +213,7 @@ const applyRangeArticulations = (arrangementView: ISbDmArrangement, chunk: unkno
 const getTrackSnapshot = (track: ISbDmTrack): ITrackSnapshot => {
     return {
         id: track.id,
-        instrumentId: track.instrument.typeId,
+        instrumentId: track.instrument.id,
         measures: getMeasureSnapshots(track),
     };
 };

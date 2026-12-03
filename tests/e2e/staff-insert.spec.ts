@@ -10,6 +10,7 @@ import {
 } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot, IMeasureEvent, ITrackSnapshot } from "../../src/core/types/general.js";
+import { bateriaInstrumentKeys, instrumentIdOf } from "../instrument-ids.js";
 import { entryModeSegment, readStoredCurrentScore, routeApi, showEntryMode } from "./e2e-test-helpers.js";
 
 /** Four beamed sixteenths, a quarter rest, then eight sixteenths. */
@@ -19,7 +20,7 @@ const mixedBarSnapshot: IArrangementSnapshot = {
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 200,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },
@@ -94,7 +95,7 @@ const eventList = (events: IMeasureEvent[]): string[] => {
  * @returns The stored track snapshot.
  */
 const storedTrack = async (page: Page): Promise<ITrackSnapshot> => {
-    const stored = tryParsePackedArrangement(await readStoredCurrentScore(page));
+    const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys);
 
     return stored!.tracks[0];
 };

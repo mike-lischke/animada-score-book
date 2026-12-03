@@ -4,6 +4,7 @@
  */
 
 import type { ISbDmPermissionInfo } from "./ScoreBookDataModel.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 /**
  * Types used for database entries.
@@ -19,11 +20,11 @@ export interface ISoundLibFsNode {
 
 /** Structure of a score entry as the score list endpoint returns it. */
 export interface IScoreListEntry {
-    id: number;
+    id: PortableId;
     name: string;
 
     /** The tag ids of the score, restricted to the tags the caller can use. */
-    tagIds: number[];
+    tagIds: PortableId[];
 
     /** The tracks with their instruments, as the score card shows them. */
     lineup: IScoreLineup;
@@ -58,13 +59,13 @@ export enum SetListEntryKind {
 /** One place of a running order, as the backend reports and expects it. */
 export interface ISetListOrderEntry {
     kind: SetListEntryKind;
-    id: number;
+    id: PortableId;
 }
 
 /** A pause or an announcement between two scores of a set list. */
 export interface ISetListElement {
     /** The row of the running order. */
-    id: number;
+    id: PortableId;
 
     /** The text of the element. */
     note?: string;
@@ -114,11 +115,11 @@ export interface IScoreMeta {
 
 /** A set list as the backend describes it: one private tag and the caller's rights on the list it defines. */
 export interface ISetListInfo {
-    readonly id: number;
+    readonly id: PortableId;
     readonly name: string;
 
     /** The tag whose assignment decides membership; it carries the name and belongs to no catalogue. */
-    readonly tagId: number;
+    readonly tagId: PortableId;
 
     /** Bumped by every change, so a stale edit is rejected instead of overwriting a newer one. */
     readonly revision: number;
@@ -127,10 +128,10 @@ export interface ISetListInfo {
     readonly memberCount: number;
 
     /** The groups the list is granted to, with the write flag the permission rows hold. */
-    readonly groups: Array<{ groupId: number; writable: boolean; }>;
+    readonly groups: Array<{ groupId: PortableId; writable: boolean; }>;
 
     /** The owner of the list, exactly as a score has one. */
-    readonly ownerId?: number;
+    readonly ownerId?: PortableId;
     readonly ownerName?: string;
 
     /** Whether the caller may rename, delete or share the list and change its order. */
@@ -156,8 +157,8 @@ export enum ScoreLineupStatus {
 export interface IScoreLineupTrack {
     trackId: number;
 
-    /** The type id of the instrument the track plays. */
-    instrumentTypeId: string;
+    /** The portable ID of the instrument the track plays. */
+    instrumentId: PortableId;
 }
 
 /** The lineup of a score: its tracks in score order, or the reason it holds none. */

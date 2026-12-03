@@ -20,7 +20,24 @@ import { ConfirmDialog } from "../components/ui/composites/ConfirmDialog.js";
 import { Popup } from "../components/ui/framework/Popup.js";
 import { NotificationCenter } from "../components/ui/NotificationCenter/NotificationCenter.js";
 import type { IGroupMember, IGroupRow, IUserRow, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
+
+const createPendingGroupId = (): PortableId => {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    let binary = "";
+    for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+    }
+
+    const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
+    const id = PortableIds.parsePortableId(encoded);
+    if (id === undefined) {
+        throw new Error("Could not create a pending group id.");
+    }
+
+    return id;
+};
 
 enum EditorMode {
     None,
@@ -49,16 +66,16 @@ interface IUserGroupEditorState {
     editorMode: EditorMode;
 
     /** The user being edited / reset, if any. */
-    editingUserId: number;
+    editingUserId?: PortableId;
 
     /** The group being edited, if any. */
-    editingGroupId: number;
+    editingGroupId?: PortableId;
 
     /** Form fields for group management. */
     formGroupName: string;
     formGroupPassword: string;
-    formGroupAdminId: number;
-    formAddMemberId: number;
+    formGroupAdminId?: PortableId;
+    formAddMemberId?: PortableId;
     formMemberFilter: string;
 
     /** Members of the group currently being edited. */
@@ -76,16 +93,13 @@ interface IUserGroupEditorState {
     formPassword: string;
 
     /** Group IDs the edited/created user should belong to (real + pending). */
-    formGroupIds: Set<number>;
+    formGroupIds: Set<PortableId>;
 }
 
 export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUserGroupEditorState> {
     private dialogRef = createRef<Dialog | null>();
     private confirmDialogRef = createRef<ConfirmDialog | null>();
     private popupRef = createRef<Popup | null>();
-
-    /** Counter for generating temporary negative IDs for pending groups. */
-    private pendingIdCounter = -1;
 
     public constructor(props: IUserGroupEditorProperties) {
         super(props);
@@ -95,12 +109,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             groups: [],
             pendingGroups: [],
             editorMode: EditorMode.None,
-            editingUserId: 0,
-            editingGroupId: 0,
+            editingUserId: undefined,
+            editingGroupId: undefined,
             formGroupName: "",
             formGroupPassword: "",
-            formGroupAdminId: 0,
-            formAddMemberId: 0,
+            formGroupAdminId: undefined,
+            formAddMemberId: undefined,
             formMemberFilter: "",
             editingGroupMembers: [],
             formErrorMessage: "",
@@ -114,16 +128,15 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     }
 
     public open(): void {
-        this.pendingIdCounter = -1;
         this.setState({
             pendingGroups: [],
             editorMode: EditorMode.None,
-            editingUserId: 0,
-            editingGroupId: 0,
+            editingUserId: undefined,
+            editingGroupId: undefined,
             formGroupName: "",
             formGroupPassword: "",
-            formGroupAdminId: 0,
-            formAddMemberId: 0,
+            formGroupAdminId: undefined,
+            formAddMemberId: undefined,
             formMemberFilter: "",
             editingGroupMembers: [],
             errorMessage: "",
@@ -411,7 +424,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 {
                     label: "None",
                     onClick: () => {
-                        this.setState({ formGroupAdminId: 0 });
+                        this.setState({ formGroupAdminId: undefined });
                     },
                 },
             ];
@@ -824,10 +837,10 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         }
     }
 
-    private async loadUserGroupIds(userId: number): Promise<Set<number>> {
+    private async loadUserGroupIds(userId: PortableId): Promise<Set<PortableId>> {
         const { dataModel } = this.props;
         const { groups } = this.state;
-        const groupIds = new Set<number>();
+        const groupIds = new Set<PortableId>();
 
         for (const g of groups) {
             try {
@@ -849,11 +862,10 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     private handleAddClick = (e: MouseEvent | KeyboardEvent): void => {
         const trigger = e.currentTarget as HTMLElement;
 
-        this.pendingIdCounter = -1;
         this.setState({
             pendingGroups: [],
             editorMode: EditorMode.Create,
-            editingUserId: 0,
+            editingUserId: undefined,
             formEmail: "",
             formDisplayName: "",
             formPassword: "",
@@ -905,8 +917,8 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             editorMode: EditorMode.ManageGroup,
             editingGroupId: group.id,
             formGroupPassword: "",
-            formGroupAdminId: group.adminId ?? 0,
-            formAddMemberId: 0,
+            formGroupAdminId: group.adminId ?? undefined,
+            formAddMemberId: undefined,
             formMemberFilter: "",
             editingGroupMembers: members,
             formErrorMessage: "",
@@ -924,7 +936,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             editorMode: EditorMode.CreateGroup,
             formGroupName: "",
             formGroupPassword: "",
-            formGroupAdminId: dataModel.user?.id ?? 0,
+            formGroupAdminId: dataModel.user?.id,
             formMemberFilter: "",
             editingGroupMembers: [],
             formErrorMessage: "",
@@ -993,7 +1005,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         this.setState({ formGroupName: props.value ?? "" });
     };
 
-    private handleAddMember = (userId: number): void => {
+    private handleAddMember = (userId: PortableId): void => {
         const { editingGroupMembers, users } = this.state;
         const user = users.find((u) => {
             return u.id === userId;
@@ -1014,7 +1026,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         });
     };
 
-    private handleRemoveMember = (userId: number): void => {
+    private handleRemoveMember = (userId: PortableId): void => {
         const { editingGroupMembers } = this.state;
 
         this.setState({
@@ -1042,7 +1054,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
 
         try {
             const result = await dataModel.createGroup(name, "", undefined, formGroupPassword || undefined,
-                formGroupAdminId || undefined);
+                formGroupAdminId);
 
             for (const m of editingGroupMembers) {
                 await dataModel.addUserToGroup(m.id, result.id);
@@ -1063,6 +1075,11 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     private async handleSaveGroup(): Promise<void> {
         const { editingGroupId, formGroupPassword, formGroupAdminId, editingGroupMembers, groups } = this.state;
         const { dataModel } = this.props;
+        if (editingGroupId === undefined) {
+            this.setState({ formErrorMessage: "No group is selected." });
+
+            return;
+        }
 
         const group = groups.find((g) => {
             return g.id === editingGroupId;
@@ -1071,7 +1088,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         try {
             await dataModel.updateGroup(editingGroupId, {
                 password: formGroupPassword || null,
-                adminId: formGroupAdminId || null,
+                adminId: formGroupAdminId ?? null,
             });
 
             // Sync members: load current members, compute diff, apply changes.
@@ -1103,7 +1120,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         this.popupRef.current?.close(false);
         this.setState({
             editorMode: EditorMode.None,
-            editingGroupId: 0,
+            editingGroupId: undefined,
             formErrorMessage: "",
             formGroupPassword: "",
             errorMessage: ""
@@ -1162,14 +1179,13 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         }
 
         // Consecutive pending groups start on different palette colours.
-        const id = this.pendingIdCounter;
-        this.pendingIdCounter = this.pendingIdCounter - 1;
+        const id = createPendingGroupId();
 
         const newGroup: IGroupRow = {
             id,
             name: caption,
             description: "",
-            colorIndex: Math.abs(id) % TagPalette.count,
+            colorIndex: id.charCodeAt(0) % TagPalette.count,
             adminId: null,
             hasPassword: false,
             lastLogin: null,
@@ -1184,7 +1200,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         });
     }
 
-    private async handleGroupColourChange(groupId: number, colorIndex: number): Promise<void> {
+    private async handleGroupColourChange(groupId: PortableId, colorIndex: number): Promise<void> {
         const { pendingGroups } = this.state;
 
         // Pending groups live only in the form, so their colour changes locally.
@@ -1222,6 +1238,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         const { dataModel } = this.props;
 
         if (editorMode === EditorMode.ResetPassword) {
+            if (editingUserId === undefined) {
+                this.setState({ formErrorMessage: "No user is selected." });
+
+                return;
+            }
+
             if (!formPassword || formPassword.length < 6) {
                 this.setState({ formErrorMessage: "Password must be at least 6 characters." });
 
@@ -1231,7 +1253,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             try {
                 await dataModel.updateUser(editingUserId, { password: formPassword });
                 this.popupRef.current?.close(false);
-                this.setState({ editorMode: EditorMode.None, editingUserId: 0, formErrorMessage: "" });
+                this.setState({ editorMode: EditorMode.None, editingUserId: undefined, formErrorMessage: "" });
                 const targetUser = users.find((u) => {
                     return u.id === editingUserId;
                 });
@@ -1283,6 +1305,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 return;
             }
         } else {
+            if (editingUserId === undefined) {
+                this.setState({ formErrorMessage: "No user is selected." });
+
+                return;
+            }
+
             try {
                 // Persist pending groups first, resolve temporary IDs → real IDs.
                 const idMap = await this.persistPendingGroups();
@@ -1316,7 +1344,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         }
 
         this.popupRef.current?.close(false);
-        this.setState({ pendingGroups: [], editorMode: EditorMode.None, editingUserId: 0, errorMessage: "" });
+        this.setState({ pendingGroups: [], editorMode: EditorMode.None, editingUserId: undefined, errorMessage: "" });
         await this.loadUsers();
         await this.loadGroups();
     }
@@ -1327,10 +1355,10 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
      *
      * @returns A map of temporary ID → real ID.
      */
-    private async persistPendingGroups(): Promise<Map<number, number>> {
+    private async persistPendingGroups(): Promise<Map<PortableId, PortableId>> {
         const { pendingGroups } = this.state;
         const { dataModel } = this.props;
-        const idMap = new Map<number, number>();
+        const idMap = new Map<PortableId, PortableId>();
 
         for (const pg of pendingGroups) {
             const result = await dataModel.createGroup(pg.name, pg.description, pg.colorIndex);
@@ -1435,6 +1463,6 @@ const userBadgeColors = [
  *
  * @returns A consistent badge color for the given user.
  */
-const userBadgeColor = (userId: number): string => {
-    return userBadgeColors[userId % userBadgeColors.length];
+const userBadgeColor = (userId: PortableId): string => {
+    return userBadgeColors[userId.charCodeAt(0) % userBadgeColors.length];
 };

@@ -5,10 +5,12 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { PortableId } from "../../src/supplement/PortableIds.js";
 import { TagCombination } from "../../src/core/TagCombination.js";
 import { Auth, type ITokenPayload } from "../../src/server/Auth.js";
 import { SetListAccess } from "../../src/server/SetListAccess.js";
 import { TagFilter, TagFilterProblem } from "../../src/server/TagFilter.js";
+import { testPortableId } from "../portable-id.js";
 import {
     FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, globalTagId, memberGroupId, memberTagId,
     memberUserId, ownerUserId, unknownTagId,
@@ -26,23 +28,26 @@ const setup = (): { database: FakeSetListDatabase; auth: Auth; } => {
  *
  * @returns The caller the access rules evaluate.
  */
-const callerOf = (userId: number, isAdmin = false): ITokenPayload => {
+const id = testPortableId;
+
+const callerOf = (userId: PortableId, isAdmin = false): ITokenPayload => {
     return { userId, email: `user${userId}@example.com`, isAdmin };
 };
 
 describe("tag filter — reading a combination", () => {
     it("reads the AND groups and removes duplicate tags", () => {
-        expect(TagFilter.readGroups([{ tags: [5, 6, 5] }, { tags: [7] }])).toEqual([{ tags: [5, 6] }, { tags: [7] }]);
+        expect(TagFilter.readGroups([{ tags: [id(5), id(6), id(5)] }, { tags: [id(7)] }]))
+            .toEqual([{ tags: [id(5), id(6)] }, { tags: [id(7)] }]);
     });
 
     it("reads the title text a group searches", () => {
-        expect(TagFilter.readGroups([{ tags: [5], text: "  samba " }]))
-            .toEqual([{ tags: [5], text: "samba" }]);
+        expect(TagFilter.readGroups([{ tags: [id(5)], text: "  samba " }]))
+            .toEqual([{ tags: [id(5)], text: "samba" }]);
     });
 
     it("drops groups that hold no condition", () => {
-        expect(TagFilter.readGroups([{ tags: [] }, { tags: [5] }, { tags: [], text: "  " }]))
-            .toEqual([{ tags: [5] }]);
+        expect(TagFilter.readGroups([{ tags: [] }, { tags: [id(5)] }, { tags: [], text: "  " }]))
+            .toEqual([{ tags: [id(5)] }]);
     });
 
     it("rejects a value that is not a list of groups", () => {
@@ -70,7 +75,7 @@ describe("tag filter — reading a combination", () => {
 
     it("rejects a combination beyond the group limit", () => {
         const groups = Array.from({ length: TagCombination.maxGroups + 1 }, () => {
-            return { tags: [5] };
+            return { tags: [id(5)] };
         });
 
         expect(TagFilter.readGroups(groups)).toBeUndefined();
@@ -91,20 +96,20 @@ describe("tag filter — matching scores", () => {
     });
 
     it("asks for every tag of one group and for its title text", () => {
-        const condition = TagFilter.scoreCondition([{ tags: [5, 6], text: "samba" }]);
+        const condition = TagFilter.scoreCondition([{ tags: [id(5), id(6)], text: "samba" }]);
 
         expect(condition.sql).toContain("HAVING COUNT(DISTINCT tag_id) = ?");
         expect(condition.sql).toContain("s.name LIKE ?");
-        expect(condition.params).toEqual([5, 6, 2, "%samba%"]);
+        expect(condition.params).toEqual([id(5), id(6), 2, "%samba%"]);
     });
 
     it("OR-s the groups", () => {
-        const condition = TagFilter.scoreCondition([{ tags: [5] }, { tags: [], text: "samba" }]);
+        const condition = TagFilter.scoreCondition([{ tags: [id(5)] }, { tags: [], text: "samba" }]);
 
         expect(condition.sql.startsWith("(")).toBe(true);
         expect(condition.sql.endsWith(")")).toBe(true);
         expect(condition.sql).toContain(" OR ");
-        expect(condition.params).toEqual([5, 1, "%samba%"]);
+        expect(condition.params).toEqual([id(5), 1, "%samba%"]);
     });
 
     it("escapes the characters a LIKE pattern treats specially", () => {

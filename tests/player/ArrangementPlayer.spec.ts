@@ -5,6 +5,7 @@
 
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { Damping } from "../../src/core/ScoreBookDataModel.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 
 import type { IAudioData, Mutable } from "../../src/core/types/general.js";
 import type { Event as PlaybackEvent, IInterval } from "../../src/player/types.js";
@@ -146,7 +147,7 @@ const makeArrangement = (trackCount: number): ISbDmArrangement => {
     for (let i = 0; i < trackCount; i++) {
         const instrument: ISbDmInstrument = {
             type: SbDmEntityType.Instrument,
-            id: i,
+            id: instrumentIdOf(`inst${i}`),
             state: {
                 initialized: true,
                 isLeaf: true,

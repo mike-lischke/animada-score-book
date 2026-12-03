@@ -9,6 +9,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { convertErrorToString } from "../core/utils.js";
+import { builtInTagIds } from "../core/BuiltInIds.js";
 import { runMigrations } from "../../build/migration.js";
 import { Auth } from "./Auth.js";
 
@@ -16,7 +17,6 @@ import { loadConfig, uploadsPath } from "./config.js";
 import { type IDatabaseAdapter } from "./database.js";
 import { RequestContext } from "./RequestContext.js";
 import { Router, type IServerConfig } from "./Router.js";
-import { TagAccess } from "./TagAccess.js";
 
 let config: IServerConfig;
 let auth: Auth;
@@ -31,8 +31,7 @@ let router: Router;
  */
 const reportDemoCatalog = async (adapter: IDatabaseAdapter): Promise<void> => {
     const rows = await adapter.query<{ cnt: number; }>(
-        "SELECT COUNT(*) AS cnt FROM score_tags st JOIN tags t ON t.id = st.tag_id WHERE t.system_key = ?",
-        [TagAccess.demoSystemKey],
+        "SELECT COUNT(*) AS cnt FROM score_tags WHERE tag_id = ?", [builtInTagIds.demo],
     );
 
     if ((rows[0]?.cnt ?? 0) === 0) {

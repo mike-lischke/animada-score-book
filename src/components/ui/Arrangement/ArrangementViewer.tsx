@@ -239,7 +239,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         // here. A score the user opens or creates states its own position, which the load handler covers.
         const stored = AppStorage.loadUISettings()?.currentScoreScroll;
         const arrangement = dataModel.arrangement;
-        if (arrangement !== undefined && stored?.scoreId === arrangement.id) {
+        if (arrangement !== undefined && stored !== undefined && stored.scoreId === arrangement.scoreId) {
             this.stageViewport({ x: stored.x, y: stored.y });
         }
 
@@ -957,7 +957,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         const { dataModel } = this.props;
         const arrangement = dataModel.arrangement;
         const stored = AppStorage.loadUISettings()?.currentScoreScroll;
-        const target = arrangement !== undefined && stored?.scoreId === arrangement.id
+        const target = arrangement?.scoreId !== undefined && stored?.scoreId === arrangement.scoreId
             ? { x: stored.x, y: stored.y }
             : { x: 0, y: 0 };
 
@@ -999,7 +999,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         }
 
         AppStorage.saveSetting("currentScoreScroll", {
-            scoreId: arrangement.id,
+            scoreId: arrangement.scoreId,
             x: viewer.scrollLeft,
             y: this.verticalScrollHost()?.scrollTop ?? 0,
         });

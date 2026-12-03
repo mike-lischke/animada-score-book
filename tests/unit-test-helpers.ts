@@ -19,6 +19,7 @@ import { PlayerPlayState } from "../src/player/ArrangementPlayer.js";
 import { TimeCoordinator } from "../src/player/TimeCoordinator.js";
 import { TrackPlayer } from "../src/player/TrackPlayer.js";
 import { GridMeasureEditor } from "../src/ui/GridMeasureEditor.js";
+import { instrumentIdOf } from "./instrument-ids.js";
 import type { IMeasureEditorInput } from "../src/ui/MeasureEditor.js";
 import { ScoreElementRegistry } from "../src/ui/ScoreElementRegistry.js";
 import { SelectionManager } from "../src/ui/SelectionManager.js";
@@ -214,22 +215,22 @@ export const setCellNote = (dataModel: ScoreBookDataModel, trackId: number, bar:
 };
 
 /**
- * Creates a minimal instrument for tests.
+ * Creates a minimal instrument for tests. Instruments of one type share one ID, see {@link instrumentIdOf}.
  *
  * @param typeId The instrument type id.
- * @param id The numeric instrument id.
- * @param displayOrder The display order; defaults to the id.
+ * @param index A number that tells instruments of one test apart; it names the image and is the default order.
+ * @param displayOrder The display order; defaults to the index.
  *
  * @returns A fully constructed instrument.
  */
-export const createInstrument = (typeId: string, id: number, displayOrder = id): ISbDmInstrument => {
+export const createInstrument = (typeId: string, index: number, displayOrder = index): ISbDmInstrument => {
     return {
         type: SbDmEntityType.Instrument,
-        id,
+        id: instrumentIdOf(typeId),
         typeId,
         displayOrder,
         displayName: `Instrument ${typeId}`,
-        image: { type: SbDmEntityType.InstrumentImage, id: id + 1000, filePath: "" },
+        image: { type: SbDmEntityType.InstrumentImage, id: index + 1000, filePath: "" },
         color: "",
         range: [0, 0],
         state: {
@@ -268,16 +269,17 @@ export const hydrateMeasureEvents = (arrangement: Arrangement): void => {
  * Builds a minimal track snapshot with a single empty measure.
  *
  * @param id The track id.
- * @param instrumentId The instrument type id.
+ * @param instrumentTypeId The instrument type id, which {@link instrumentIdOf} turns into the instrument ID.
  * @param beats Beats per bar of the measure's meter; defaults to 4.
  * @param beatUnits Beat unit of the measure's meter; defaults to 4.
  *
  * @returns A minimal track snapshot.
  */
-export const emptyMeasureTrack = (id: number, instrumentId: string, beats = 4, beatUnits = 4): ITrackSnapshot => {
+export const emptyMeasureTrack = (id: number, instrumentTypeId: string, beats = 4,
+    beatUnits = 4): ITrackSnapshot => {
     return {
         id,
-        instrumentId,
+        instrumentId: instrumentIdOf(instrumentTypeId),
         measures: [{
             number: 1,
             meter: {

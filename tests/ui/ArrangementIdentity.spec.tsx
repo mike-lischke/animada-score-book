@@ -11,16 +11,19 @@ import {
 } from "../../src/components/ui/Header/ArrangementIdentity.js";
 import { ScoreBookDataModel, type ISbDmArrangement } from "../../src/core/ScoreBookDataModel.js";
 import type { ITagInfo } from "../../src/core/types/tags.js";
-import { SystemTagKind } from "../../src/core/types/tags.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { createInstrument } from "../unit-test-helpers.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 const statsCaption = "4/4 • 1 bar • 2 s";
 
 const tagCatalogue: ITagInfo[] = [
-    { id: 1, name: "Caixa", colorIndex: 1, editable: false, assignable: true, usageCount: 0 },
-    { id: 2, name: "Ensaio", colorIndex: 2, editable: true, assignable: true, usageCount: 0 },
+    { id: id(1), name: "Caixa", colorIndex: 1, editable: false, assignable: true, usageCount: 0 },
+    { id: id(2), name: "Ensaio", colorIndex: 2, editable: true, assignable: true, usageCount: 0 },
     {
-        id: 3, name: "Surdo", colorIndex: 3, systemKind: SystemTagKind.Instrument, editable: false,
+        id: id(3), name: "Surdo", colorIndex: 3, instrumentId: instrumentIdOf("7"), editable: false,
         assignable: true, usageCount: 0,
     },
 ];
@@ -61,7 +64,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
      *
      * @returns The rendered container.
      */
-    const renderWithTags = (tagIds: number[], compact = false): Element => {
+    const renderWithTags = (tagIds: Array<ReturnType<typeof id>>, compact = false): Element => {
         const dataModel = {
             findScore: () => {
                 return { tagIds };
@@ -71,7 +74,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
 
         renderResult = render(
             <ArrangementIdentity
-                arrangement={{ id: 5, title: "Samba Test" } as ISbDmArrangement}
+                arrangement={{ id: 5, scoreId: id(1), title: "Samba Test" } as ISbDmArrangement}
                 dataModel={dataModel}
                 editMode={false}
                 stats={statsCaption}
@@ -133,7 +136,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     });
 
     it("shows the tags of the loaded score below its name", () => {
-        const container = renderWithTags([1, 2]);
+        const container = renderWithTags([id(1), id(2)]);
         const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
 
         expect(Array.from(badges, (badge) => {
@@ -142,7 +145,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     });
 
     it("leaves the instrument tags out of the score's tag line", () => {
-        const container = renderWithTags([1, 3, 2]);
+        const container = renderWithTags([id(1), id(3), id(2)]);
         const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
         const captions = Array.from(badges, (badge) => {
             return badge.textContent;
@@ -152,7 +155,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     });
 
     it("shows the user tags below the title in compact mode", () => {
-        const container = renderWithTags([1, 3, 2], true);
+        const container = renderWithTags([id(1), id(3), id(2)], true);
         const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
         const captions = Array.from(badges, (badge) => {
             return badge.textContent;
@@ -162,7 +165,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     });
 
     it("counts only the user tags its line does not show", () => {
-        const container = renderWithTags([1, 2, 1, 2, 1, 2, 3]);
+        const container = renderWithTags([id(1), id(2), id(1), id(2), id(1), id(2), id(3)]);
         const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
         const captions = Array.from(badges, (badge) => {
             return badge.textContent;

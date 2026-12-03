@@ -3,17 +3,22 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
+import type {
+    IArchiveApplyReportData, IArchiveIssueData, IArchivePlanData, IArchiveRequestData, IArchiveResponseData,
+    IArchiveTargetsData,
+} from "./ArchiveTypes.js";
 import { AppStorage } from "./AppStorage.js";
 import { Arrangement, type IArrangementCreationOptions } from "./Arrangement.js";
 import {
     MeasureProjection, ProjectedItemKind, type IProjectedItem, type IProjectedSubdivision,
 } from "./MeasureProjection.js";
+import { decomposeRestSpan } from "./rest-notation.js";
 import { ArrangementMigrator } from "./serialisation/migration/ArrangementMigrator.js";
 import {
     addFractions, compareFractions, divideFraction, multiplyFraction, reduceFraction, subtractFractions,
 } from "./serialisation/numeric-functions.js";
 import { stringifyPackedArrangement } from "./serialisation/snapshot-packing.js";
-import { decomposeRestSpan } from "./rest-notation.js";
 import { computeIsTuplet, maxTupletLevels } from "./tuplets.js";
 
 import { requisitions } from "../supplement/Requisitions.js";
@@ -28,13 +33,13 @@ import { HairpinEnd, RangeArticulations } from "./RangeArticulations.js";
 import { ScoreLineup } from "./ScoreLineup.js";
 import { StepGrid } from "./StepGrid.js";
 import { TagCombination } from "./TagCombination.js";
-import type { ITagCombination, ITagInfo, ITagOwnerScope } from "./types/tags.js";
 import type {
-    IArrangementExtensions, IArrangementSnapshot, IAudioData, IFraction, IForteMark, IHairpin, IMeasureEvent,
-    IMeterSnapshot, IArticulationSymbol, IRangeArticulationAnchor, IRangeArticulationPlacement,
+    IArrangementExtensions, IArrangementSnapshot, IArticulationSymbol, IAudioData, IForteMark, IFraction, IHairpin,
+    IMeasureEvent, IMeterSnapshot, IRangeArticulationAnchor, IRangeArticulationPlacement,
     IRepeatBar, ISubdivision
 } from "./types/general.js";
 import { RangeArticulationKind, RepeatMark } from "./types/general.js";
+import type { ITagCombination, ITagInfo, ITagOwnerScope } from "./types/tags.js";
 import { getNewId } from "./utils.js";
 
 export interface ISubdivisionSlotContent {
@@ -325,10 +330,13 @@ export enum InstrumentRole {
 
 /** Defines the structure of the instrument metadata. */
 export interface IInstrumentMeta {
-    /** A unique identifier for the sound. */
-    readonly id: number;
+    /** The portable ID of the instrument, which snapshots and instrument tags refer to. */
+    readonly id: PortableId;
 
-    /** The type identifier for the instrument. */
+    /**
+     * The instrument key of BananaDrum ("0"–"9", "a"), which never changes. It maps the tracks of a BananaDrum URL and
+     * of older snapshots to the instrument.
+     */
     readonly typeId: string;
 
     /** The different variants of the instrument (if any). */
@@ -403,15 +411,15 @@ export enum SbDmEntityType {
     Note
 }
 
-export interface ISbDmCommon {
-    readonly id: number;
+export interface ISbDmCommon<TId = number> {
+    readonly id: TId;
 
     /** The type of the entry. This is used a discriminator for the individual entries. */
     readonly type: SbDmEntityType;
 }
 
 /** A special form of a data model item. It's used in the UI. */
-export interface ISbDmVisual extends ISbDmCommon {
+export interface ISbDmVisual<TId = number> extends ISbDmCommon<TId> {
     /** Transient state information. */
     readonly state: ISbDmEntityState;
 
@@ -447,15 +455,15 @@ export interface ISbDmPermissionInfo {
     readonly isWorld: boolean;
 
     /** IDs of groups assigned to this entity. */
-    readonly groupIds: number[];
+    readonly groupIds: PortableId[];
 }
 
 /** Permissions returned by getPermissions (explicit, not inherited). */
 export interface IPermissionDecomposition {
     entityType: string;
-    entityId: number;
-    ownerId: number | null;
-    groups: Array<{ groupId: number; writable: boolean; }>;
+    entityId: PortableId;
+    ownerId: PortableId | null;
+    groups: Array<{ groupId: PortableId; writable: boolean; }>;
 }
 
 export interface ISbDmSoundFolder extends ISbDmVisual {
@@ -473,14 +481,14 @@ export interface ISbDmSoundFile {
 }
 
 /** A score entry in the score list. */
-export interface ISbDmScore extends ISbDmVisual {
+export interface ISbDmScore extends ISbDmVisual<PortableId> {
     readonly type: SbDmEntityType.Score;
     name: string;
     content: string;
     readonly description?: string;
 
     /** The ids of the tags the current user can use on this score. */
-    tagIds: number[];
+    tagIds: PortableId[];
 
     /** The tracks with their instruments, as the score card shows them. */
     lineup?: IScoreLineup;
@@ -581,10 +589,13 @@ export interface ISbDmInstrumentImage {
     readonly filePath: string;
 }
 
-export interface ISbDmInstrument extends ISbDmVisual {
+export interface ISbDmInstrument extends ISbDmVisual<PortableId> {
     readonly type: SbDmEntityType.Instrument;
 
-    /** The type identifier of this instrument. It corresponds to a specific instrument class (Agogô, Repinique etc). */
+    /**
+     * The BananaDrum key of this instrument. It corresponds to a specific instrument class (Agogô, Repinique etc.)
+     * and maps tracks of BananaDrum URLs and older snapshots to the instrument.
+     */
     readonly typeId: string;
 
     /** The image associated with this instrument. */
@@ -620,6 +631,7 @@ export interface ISbDmArrangement extends ISbDmCommon {
     readonly type: SbDmEntityType.Arrangement;
 
     title: string;
+    scoreId?: PortableId;
     timeParams: ISbDmTimeParams;
     tracks: ISbDmTrack[];
 
@@ -705,7 +717,7 @@ export enum ScoreQueryResult {
 /** The outcome of a score-list query, with the tag ids a filter named that could not be used. */
 export interface IScoreQueryOutcome {
     result: ScoreQueryResult;
-    ignoredTagIds: number[];
+    ignoredTagIds: PortableId[];
 
     /** The elements and the sequence of a set list the query was restricted to; absent in the overall view. */
     setListRunningOrder?: ISetListRunningOrder;
@@ -731,24 +743,24 @@ export interface ISetListChangeResult {
 
 /** Mirrors IWhoamiResponse / ICapabilities from the backend. */
 export interface IUserInfo {
-    id: number;
+    id: PortableId;
     email: string;
     displayName: string;
     isAdmin: boolean;
 
     /** The groups the session belongs to; a group session carries only the group it logged in through. */
-    groupIds?: number[];
+    groupIds?: PortableId[];
 }
 
 /** The group a session logs in through, which is all a session needs to know about it. */
 export interface IGroupInfo {
-    id: number;
+    id: PortableId;
     name: string;
 }
 
 /** A user row as returned by listUsers. */
 export interface IUserRow {
-    id: number;
+    id: PortableId;
     email: string;
     displayName: string;
     isAdmin: boolean;
@@ -759,13 +771,13 @@ export interface IUserRow {
 
 /** A group row as returned by listGroups. */
 export interface IGroupRow {
-    id: number;
+    id: PortableId;
     name: string;
     description: string;
 
     /** The index of the group's colour in the fixed palette of `TagPalette`. */
     colorIndex: number;
-    adminId: number | null;
+    adminId: PortableId | null;
 
     /** The display name of the group's administrator, if it has one. */
     adminName?: string;
@@ -777,7 +789,7 @@ export interface IGroupRow {
 
 /** A group member as returned by listGroupMembers. */
 export interface IGroupMember {
-    id: number;
+    id: PortableId;
     email: string;
     displayName: string;
 }
@@ -937,7 +949,7 @@ export interface IDatabaseResetResult {
 
 /** A score the backend offers to a demo, as the curated catalog lists it. */
 export interface IDemoScoreEntry {
-    id: number;
+    id: PortableId;
     name: string;
 }
 
@@ -1014,7 +1026,7 @@ export class ScoreBookDataModel {
     private readableScores = 0;
 
     /** The set list the current score list is restricted to; undefined shows all readable scores. */
-    private activeSetList: number | undefined;
+    private activeSetList: PortableId | undefined;
 
     /**
      * The tag combination the current score list was queried with. A refresh that is not a new selection — after a
@@ -1029,7 +1041,7 @@ export class ScoreBookDataModel {
      * The tags the current new arrangement starts with. They cannot be assigned before the arrangement has a score
      * row, so they wait here until the first save created one.
      */
-    private newArrangementTagIds: number[] = [];
+    private newArrangementTagIds: PortableId[] = [];
 
     public async initialize(): Promise<void> {
         const promises: Array<Promise<unknown>> = [
@@ -1097,7 +1109,7 @@ export class ScoreBookDataModel {
     /**
      * @returns The set list the score list is restricted to, or undefined when it shows all readable scores.
      */
-    public get activeSetListId(): number | undefined {
+    public get activeSetListId(): PortableId | undefined {
         return this.activeSetList;
     }
 
@@ -1142,9 +1154,9 @@ export class ScoreBookDataModel {
         }
 
         if (this.isScoreEntry(source)) {
-            arrangement.id = source.id;
+            arrangement.scoreId = source.id;
         } else if (this.isArrangementSnapshot(input)) {
-            arrangement.id = input.scoreId ?? arrangement.id;
+            arrangement.scoreId = input.scoreId;
         }
 
         this.data.arrangement = arrangement;
@@ -1166,7 +1178,7 @@ export class ScoreBookDataModel {
      * @returns The new arrangement.
      */
     public startNewArrangement(instruments: ISbDmInstrument[], options?: IArrangementCreationOptions,
-        tagIds: number[] = []): ISbDmArrangement {
+        tagIds: PortableId[] = []): ISbDmArrangement {
         const arrangement = Arrangement.emptyArrangementWithInstruments(instruments, options);
         this.data.arrangement = arrangement;
         this.applyArrangementPlaybackSettings(arrangement);
@@ -2657,7 +2669,7 @@ export class ScoreBookDataModel {
      * @returns A tuple of the score entry (or undefined) and the HTTP
      *          status code (0 if the request didn't complete).
      */
-    public async fetchScoreById(id: number): Promise<[ISbDmScore | undefined, number]> {
+    public async fetchScoreById(id: PortableId): Promise<[ISbDmScore | undefined, number]> {
         const res = await this.fetchApi(`/api?action=getScore&id=${id}`, {
             method: "POST",
             headers: { Accept: "application/json" },
@@ -2672,7 +2684,7 @@ export class ScoreBookDataModel {
         }
 
         const data = await res.json() as {
-            id: number; name: string; content: string; tagIds: number[];
+            id: PortableId; name: string; content: string; tagIds: PortableId[];
             perm: ISbDmPermissionInfo;
         };
 
@@ -2740,13 +2752,13 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        const { success, id } = await res.json() as { success: boolean; id: number; };
+        const { success, id } = await res.json() as { success: boolean; id: PortableId; };
         if (!success) {
             return undefined;
         }
 
         if (this.data.arrangement) {
-            (this.data.arrangement as Arrangement).id = id;
+            (this.data.arrangement as Arrangement).scoreId = id;
         }
 
         const newScore: ISbDmScore = {
@@ -2893,7 +2905,7 @@ export class ScoreBookDataModel {
      *
      * @returns The permission decomposition, or null if none exists.
      */
-    public async getPermissions(entityType: string, entityId: number): Promise<IPermissionDecomposition | null> {
+    public async getPermissions(entityType: string, entityId: PortableId): Promise<IPermissionDecomposition | null> {
         const res = await this.fetchApi(
             `/api?action=getPermissions&entityType=${encodeURIComponent(entityType)}&entityId=${entityId}`,
             { method: "POST" },
@@ -2917,10 +2929,10 @@ export class ScoreBookDataModel {
      * @param addGroups Groups to add with writable flag.
      * @param removeGroups Group ids to remove from the entity.
      */
-    public async setPermissions(entityType: string, entityId: number,
-        ownerId?: number | null,
-        addGroups?: Array<{ groupId: number; writable: boolean; }>,
-        removeGroups?: Array<{ groupId: number; }>,
+    public async setPermissions(entityType: string, entityId: PortableId,
+        ownerId?: PortableId | null,
+        addGroups?: Array<{ groupId: PortableId; writable: boolean; }>,
+        removeGroups?: Array<{ groupId: PortableId; }>,
     ): Promise<void> {
         const body: Record<string, unknown> = { entityType, entityId };
 
@@ -3118,6 +3130,58 @@ export class ScoreBookDataModel {
         return data.scores ?? [];
     }
 
+    /**
+     * Downloads the content archive of this installation. Only administrators may export it.
+     *
+     * @returns The archive document, or undefined when the backend refused the request.
+     */
+    public async exportArchive(): Promise<Blob | undefined> {
+        const response = await this.fetchApi("/api?action=exportArchive", { method: "POST" }, true, true);
+
+        if (!response?.ok) {
+            return undefined;
+        }
+
+        return response.blob();
+    }
+
+    /**
+     * Lists the destination objects an explicit mapping may bind an archived group or tag to.
+     *
+     * @returns The groups and tags of this installation, or undefined when the backend refused the request.
+     */
+    public async listArchiveTargets(): Promise<IArchiveTargetsData | undefined> {
+        const response = await this.fetchApi("/api?action=listArchiveTargets", { method: "POST" }, true, true);
+
+        if (!response?.ok) {
+            return undefined;
+        }
+
+        return await response.json() as IArchiveTargetsData;
+    }
+
+    /**
+     * Validates an archive and plans its restore without changing anything.
+     *
+     * @param request The archive, the selection and the mappings to plan.
+     *
+     * @returns The plan, or the refusal with its status, message and blockers.
+     */
+    public async previewArchive(request: IArchiveRequestData): Promise<IArchiveResponseData<IArchivePlanData>> {
+        return this.postArchive<IArchivePlanData>("previewArchive", request);
+    }
+
+    /**
+     * Applies the plan a preview returned. The plan digest binds the call to that preview.
+     *
+     * @param request The archive, the selection, the mappings and the confirmed plan digest.
+     *
+     * @returns The report, or the refusal with its status and message.
+     */
+    public async applyArchive(request: IArchiveRequestData): Promise<IArchiveResponseData<IArchiveApplyReportData>> {
+        return this.postArchive<IArchiveApplyReportData>("applyArchive", request);
+    }
+
     public async listUsers(): Promise<IUserRow[]> {
         const res = await this.fetchApi("/api?action=listUsers", { method: "POST" });
 
@@ -3144,18 +3208,34 @@ export class ScoreBookDataModel {
      * @returns The new user's id.
      */
     public async createUser(email: string, password: string, displayName: string,
-    ): Promise<number> {
+    ): Promise<PortableId> {
         const res = await this.fetchApi("/api?action=createUser", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password, displayName }),
-        });
+        }, true, true);
 
         if (!res) {
             throw new Error("Backend unreachable.");
         }
 
-        const data = await res.json() as { success?: boolean; id?: number; error?: string; };
+        if (!res.ok) {
+            let body: unknown;
+            try {
+                body = await res.json();
+            } catch {
+                // A non-JSON response still has an HTTP status to report.
+            }
+
+            if (typeof body === "object" && body !== null && "error" in body
+                && typeof body.error === "string" && body.error !== "") {
+                throw new Error(body.error);
+            }
+
+            throw new Error(`Creating the user failed: HTTP ${res.status} ${res.statusText}`.trimEnd());
+        }
+
+        const data = await res.json() as { success?: boolean; id?: PortableId; error?: string; };
 
         if (data.error) {
             throw new Error(data.error);
@@ -3172,7 +3252,7 @@ export class ScoreBookDataModel {
      * @param fields.displayName The new display name (optional).
      * @param fields.password    The new password, if changing (optional).
      */
-    public async updateUser(id: number, fields: {
+    public async updateUser(id: PortableId, fields: {
         displayName?: string; password?: string;
     },): Promise<void> {
         const body: Record<string, unknown> = { id };
@@ -3207,7 +3287,7 @@ export class ScoreBookDataModel {
      *
      * @param id The user id.
      */
-    public async deleteUser(id: number): Promise<void> {
+    public async deleteUser(id: PortableId): Promise<void> {
         const res = await this.fetchApi("/api?action=deleteUser", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3275,8 +3355,8 @@ export class ScoreBookDataModel {
      * @returns The new group's id and colour index.
      */
     public async createGroup(name: string, description: string, colorIndex?: number,
-        password?: string, adminId?: number | null,
-    ): Promise<{ id: number; colorIndex: number; }> {
+        password?: string, adminId?: PortableId | null,
+    ): Promise<{ id: PortableId; colorIndex: number; }> {
         const body: Record<string, unknown> = { name, description };
 
         if (colorIndex !== undefined) {
@@ -3301,7 +3381,9 @@ export class ScoreBookDataModel {
             throw new Error("Backend unreachable.");
         }
 
-        const data = await res.json() as { success?: boolean; id?: number; colorIndex?: number; error?: string; };
+        const data = await res.json() as {
+            success?: boolean; id?: PortableId; colorIndex?: number; error?: string;
+        };
 
         if (data.error) {
             throw new Error(data.error);
@@ -3322,9 +3404,9 @@ export class ScoreBookDataModel {
      * @param fields.password The new password, or null to remove (optional).
      * @param fields.adminId The new admin user ID, or null to remove (optional).
      */
-    public async updateGroup(id: number, fields: {
+    public async updateGroup(id: PortableId, fields: {
         name?: string; description?: string; colorIndex?: number;
-        password?: string | null; adminId?: number | null;
+        password?: string | null; adminId?: PortableId | null;
     },): Promise<void> {
         const body: Record<string, unknown> = { id };
 
@@ -3370,7 +3452,7 @@ export class ScoreBookDataModel {
      *
      * @param id The group id.
      */
-    public async deleteGroup(id: number): Promise<void> {
+    public async deleteGroup(id: PortableId): Promise<void> {
         const res = await this.fetchApi("/api?action=deleteGroup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3394,7 +3476,7 @@ export class ScoreBookDataModel {
      * @param userId  The user id.
      * @param groupId The group id.
      */
-    public async addUserToGroup(userId: number, groupId: number): Promise<void> {
+    public async addUserToGroup(userId: PortableId, groupId: PortableId): Promise<void> {
         await this.fetchApi("/api?action=addUserToGroup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3408,7 +3490,7 @@ export class ScoreBookDataModel {
      * @param userId  The user id.
      * @param groupId The group id.
      */
-    public async removeUserFromGroup(userId: number, groupId: number): Promise<void> {
+    public async removeUserFromGroup(userId: PortableId, groupId: PortableId): Promise<void> {
         await this.fetchApi("/api?action=removeUserFromGroup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3422,7 +3504,7 @@ export class ScoreBookDataModel {
      * @param groupId The group id.
      * @returns The list of member rows.
      */
-    public async listGroupMembers(groupId: number): Promise<IGroupMember[]> {
+    public async listGroupMembers(groupId: PortableId): Promise<IGroupMember[]> {
         const res = await this.fetchApi(
             `/api?action=listGroupMembers&groupId=${groupId}`, { method: "POST" },
         );
@@ -3460,7 +3542,7 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the response.
      */
-    public async queryScores(combination: ITagCombination, setListId?: number): Promise<IScoreQueryOutcome> {
+    public async queryScores(combination: ITagCombination, setListId?: PortableId): Promise<IScoreQueryOutcome> {
         const normalized = TagCombination.normalize(combination);
         this.scoreListCombination = normalized;
         this.activeSetList = setListId;
@@ -3484,9 +3566,9 @@ export class ScoreBookDataModel {
         }
 
         if (res.status === 409) {
-            let refusal: { ignoredTagIds?: number[]; } = {};
+            let refusal: { ignoredTagIds?: PortableId[]; } = {};
             try {
-                refusal = await res.json() as { ignoredTagIds?: number[]; };
+                refusal = await res.json() as { ignoredTagIds?: PortableId[]; };
             } catch {
                 // A refusal without a readable body still means the filter names tags that cannot be used.
             }
@@ -3514,7 +3596,7 @@ export class ScoreBookDataModel {
         }
 
         const existing = new Map(this.data.scores.map((score) => {
-            return [score.id, score] as [number, ISbDmScore];
+            return [score.id, score] as [PortableId, ISbDmScore];
         }));
 
         this.data.scores = (data.scores ?? []).map((entry) => {
@@ -3651,7 +3733,7 @@ export class ScoreBookDataModel {
      * @returns What became of the request, with the new list's id.
      */
     public async createSetList(name: string): Promise<ISetListChangeResult & {
-        id?: number;
+        id?: PortableId;
     }> {
         const res = await this.fetchApi("/api?action=createSetList", {
             method: "POST",
@@ -3664,7 +3746,7 @@ export class ScoreBookDataModel {
         }
 
         const data = await res.json() as {
-            success?: boolean; id?: number; revision?: number; conflict?: boolean; error?: string;
+            success?: boolean; id?: PortableId; revision?: number; conflict?: boolean; error?: string;
         };
 
         if (!res.ok || data.success !== true) {
@@ -3681,7 +3763,7 @@ export class ScoreBookDataModel {
      * administrator answers for. The two system groups are never among them, since the administrators reach every
      * list anyway and the World group cannot be a recipient.
      */
-    public async listShareGroups(): Promise<Array<{ id: number; name: string; }>> {
+    public async listShareGroups(): Promise<Array<{ id: PortableId; name: string; }>> {
         const res = await this.fetchApi("/api?action=listShareGroups", {
             method: "POST",
             headers: { Accept: "application/json" },
@@ -3691,7 +3773,7 @@ export class ScoreBookDataModel {
             return [];
         }
 
-        const data = await res.json() as { groups?: Array<{ id: number; name: string; }>; };
+        const data = await res.json() as { groups?: Array<{ id: PortableId; name: string; }>; };
 
         return data.groups ?? [];
     }
@@ -3705,7 +3787,7 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async renameSetList(id: number, revision: number, name: string): Promise<ISetListChangeResult> {
+    public async renameSetList(id: PortableId, revision: number, name: string): Promise<ISetListChangeResult> {
         const res = await this.fetchApi("/api?action=updateSetList", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3722,7 +3804,7 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async deleteSetList(id: number): Promise<ISetListChangeResult> {
+    public async deleteSetList(id: PortableId): Promise<ISetListChangeResult> {
         const res = await this.fetchApi("/api?action=deleteSetList", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3741,7 +3823,7 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async reorderSetList(id: number, revision: number,
+    public async reorderSetList(id: PortableId, revision: number,
         order: readonly ISetListOrderEntry[]): Promise<ISetListChangeResult> {
         const res = await this.fetchApi("/api?action=reorderSetList", {
             method: "POST",
@@ -3763,9 +3845,9 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async changeSetListAccess(id: number, revision: number,
-        addGroups: Array<{ groupId: number; writable: boolean; }>,
-        removeGroupIds: number[]): Promise<ISetListChangeResult> {
+    public async changeSetListAccess(id: PortableId, revision: number,
+        addGroups: Array<{ groupId: PortableId; writable: boolean; }>,
+        removeGroupIds: PortableId[]): Promise<ISetListChangeResult> {
         const res = await this.fetchApi("/api?action=setPermissions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3790,7 +3872,7 @@ export class ScoreBookDataModel {
      * them and the sequence both are played in. The editor orders exactly this set, so no entry it cannot see is
      * displaced.
      */
-    public async loadSetListScores(id: number): Promise<ISetListOrder> {
+    public async loadSetListScores(id: PortableId): Promise<ISetListOrder> {
         const res = await this.fetchApi("/api?action=getSetList", {
             method: "POST",
             headers: { Accept: "application/json" },
@@ -3821,9 +3903,9 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async addSetListElement(id: number, before: ISetListOrderEntry | undefined, note: string,
+    public async addSetListElement(id: PortableId, before: ISetListOrderEntry | undefined, note: string,
         icon: string | undefined, durationSeconds: number | undefined): Promise<
-        ISetListChangeResult & { entryId?: number; }> {
+            ISetListChangeResult & { entryId?: PortableId; }> {
         const res = await this.fetchApi("/api?action=addSetListElement", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3834,7 +3916,9 @@ export class ScoreBookDataModel {
             return { success: false, error: "The element could not be inserted." };
         }
 
-        const data = await res.json() as { success?: boolean; id?: number; revision?: number; error?: string; };
+        const data = await res.json() as {
+            success?: boolean; id?: PortableId; revision?: number; error?: string;
+        };
 
         if (!res.ok || data.success !== true) {
             return { success: false, revision: data.revision, error: data.error };
@@ -3854,7 +3938,7 @@ export class ScoreBookDataModel {
      *
      * @returns What became of the change.
      */
-    public async deleteSetListElement(id: number, entryId: number): Promise<ISetListChangeResult> {
+    public async deleteSetListElement(id: PortableId, entryId: PortableId): Promise<ISetListChangeResult> {
         const res = await this.fetchApi("/api?action=deleteSetListElement", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3875,7 +3959,7 @@ export class ScoreBookDataModel {
      *
      * @returns Whether the backend accepted the change.
      */
-    public async saveSetListEntry(listId: number, scoreId: number, note?: string,
+    public async saveSetListEntry(listId: PortableId, scoreId: PortableId, note?: string,
         icon?: string): Promise<boolean> {
         const res = await this.fetchApi("/api?action=saveSetListEntry", {
             method: "POST",
@@ -3922,7 +4006,7 @@ export class ScoreBookDataModel {
      *
      * @returns The created or reused tag, or undefined when the backend refused the request.
      */
-    public async createTag(name: string, groupId?: number, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async createTag(name: string, groupId?: PortableId, colorIndex?: number): Promise<ITagInfo | undefined> {
         const res = await this.fetchApi("/api?action=createTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3948,7 +4032,7 @@ export class ScoreBookDataModel {
      *
      * @returns The updated tag, or undefined when the backend refused the request.
      */
-    public async updateTag(id: number, name?: string, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async updateTag(id: PortableId, name?: string, colorIndex?: number): Promise<ITagInfo | undefined> {
         const res = await this.fetchApi("/api?action=updateTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3970,7 +4054,7 @@ export class ScoreBookDataModel {
      *
      * @param id The tag to delete.
      */
-    public async deleteTag(id: number): Promise<void> {
+    public async deleteTag(id: PortableId): Promise<void> {
         const res = await this.fetchApi("/api?action=deleteTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -3996,7 +4080,7 @@ export class ScoreBookDataModel {
      *
      * @returns Whether the backend accepted the change.
      */
-    public async assignTag(scoreId: number, tagId: number): Promise<boolean> {
+    public async assignTag(scoreId: PortableId, tagId: PortableId): Promise<boolean> {
         return this.changeScoreTag("assignTag", scoreId, tagId);
     }
 
@@ -4008,7 +4092,7 @@ export class ScoreBookDataModel {
      *
      * @returns Whether the backend accepted the change.
      */
-    public async unassignTag(scoreId: number, tagId: number): Promise<boolean> {
+    public async unassignTag(scoreId: PortableId, tagId: PortableId): Promise<boolean> {
         return this.changeScoreTag("unassignTag", scoreId, tagId);
     }
 
@@ -4016,18 +4100,18 @@ export class ScoreBookDataModel {
      * @returns The instrument tag ids the loaded arrangement needs, resolved against the catalogue, so a track that
      * was just added already shows its tag before the next save.
      */
-    public get arrangementInstrumentTagIds(): number[] {
+    public get arrangementInstrumentTagIds(): PortableId[] {
         const arrangement = this.data.arrangement;
         if (!arrangement) {
             return [];
         }
 
-        const typeIds = new Set(arrangement.tracks.map((track) => {
-            return track.instrument.typeId;
+        const instrumentIds = new Set(arrangement.tracks.map((track) => {
+            return track.instrument.id;
         }));
 
         return this.tagCatalogue.filter((tag) => {
-            return tag.instrumentTypeId !== undefined && typeIds.has(tag.instrumentTypeId);
+            return tag.instrumentId !== undefined && instrumentIds.has(tag.instrumentId);
         }).map((tag) => {
             return tag.id;
         });
@@ -4038,7 +4122,7 @@ export class ScoreBookDataModel {
      *
      * @returns The score list entry with that id, if the list holds it.
      */
-    public findScore(scoreId: number): ISbDmScore | undefined {
+    public findScore(scoreId: PortableId): ISbDmScore | undefined {
         return this.data.scores.find((score) => {
             return score.id === scoreId;
         });
@@ -4053,7 +4137,7 @@ export class ScoreBookDataModel {
      *
      * @returns Lock result with token or conflict details.
      */
-    public async lockScore(scoreId: number, prevToken?: string): Promise<IScoreLockResult> {
+    public async lockScore(scoreId: PortableId, prevToken?: string): Promise<IScoreLockResult> {
         const body: Record<string, unknown> = { scoreId };
 
         if (prevToken) {
@@ -4082,7 +4166,7 @@ export class ScoreBookDataModel {
      * @param scoreId The ID of the score to unlock.
      * @param token The lock token to verify ownership.
      */
-    public async unlockScore(scoreId: number, token: string): Promise<void> {
+    public async unlockScore(scoreId: PortableId, token: string): Promise<void> {
         await this.fetchApi("/api?action=unlockScore", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -4106,10 +4190,8 @@ export class ScoreBookDataModel {
     /**
      * Persists the current arrangement to the backend.
      *
-     * - For new arrangements (id &lt; 10000): creates a score entry via {@link addScore},
-     *   which assigns a permanent ID.
-     * - For existing scores (id &ge; 10000): updates the score content via the
-     *   `updateScore` API, attaching the active lock token.
+     * - For arrangements without a score ID: creates a score entry and assigns its permanent ID.
+     * - For existing scores: updates the score content via the `updateScore` API, attaching the active lock token.
      *
      * @returns The packed arrangement string that was saved, or undefined if the save failed or no
      *          arrangement is loaded.
@@ -4120,9 +4202,10 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        const content = stringifyPackedArrangement((arrangement as Arrangement).toSnapshot());
+        const snapshot = (arrangement as Arrangement).toSnapshot();
+        const content = stringifyPackedArrangement(snapshot);
 
-        if (arrangement.id < 10000) {
+        if (arrangement.scoreId === undefined) {
             // First-time save — create a new score entry in the database.
             const res = await this.fetchApi("/api?action=addScore", {
                 method: "POST",
@@ -4134,22 +4217,26 @@ export class ScoreBookDataModel {
                 return undefined;
             }
 
-            const data = await res.json() as { success: boolean; id: number; };
+            const data = await res.json() as { success: boolean; id: PortableId; };
             if (!data.success) {
                 return undefined;
             }
 
-            (arrangement as Arrangement).id = data.id;
+            (arrangement as Arrangement).scoreId = data.id;
 
             await this.assignNewArrangementTags(data.id);
             await this.reloadTags();
             await this.queryScores(this.scoreListCombination, this.activeSetList);
 
-            return content;
+            snapshot.scoreId = data.id;
+
+            return stringifyPackedArrangement(snapshot);
         }
 
         // Existing score — update in-place with lock token.
-        const body: Record<string, unknown> = { id: arrangement.id, content };
+        const scoreId = arrangement.scoreId;
+
+        const body: Record<string, unknown> = { id: scoreId, content };
 
         if (this.lockToken) {
             body.token = this.lockToken;
@@ -4167,7 +4254,9 @@ export class ScoreBookDataModel {
 
         if (res.status === 404) {
             // Score was deleted from the backend — re-create it as a new entry.
-            return this.addScoreAsNew(arrangement, content);
+            delete snapshot.scoreId;
+
+            return this.addScoreAsNew(arrangement, stringifyPackedArrangement(snapshot));
         }
 
         if (res.status === 409) {
@@ -4181,7 +4270,7 @@ export class ScoreBookDataModel {
         }
 
         // Keep the score library entry name in sync with the arrangement title.
-        await this.syncScoreLibName(arrangement.id, arrangement.title);
+        await this.syncScoreLibName(scoreId, arrangement.title);
 
         // The save derives the instrument tags from the tracks, so the catalogue and the filtered list change even
         // though the arrangement carries no tags of its own.
@@ -4200,7 +4289,7 @@ export class ScoreBookDataModel {
      * @returns The outcome, marked as superseded when a newer query had already started.
      */
     private static queryOutcome(token: number, current: number, result: ScoreQueryResult,
-        ignoredTagIds: number[] = []): IScoreQueryOutcome {
+        ignoredTagIds: PortableId[] = []): IScoreQueryOutcome {
         if (token !== current) {
             return { result: ScoreQueryResult.Superseded, ignoredTagIds: [] };
         }
@@ -5906,7 +5995,7 @@ export class ScoreBookDataModel {
      * a new permanent ID and the score library is refreshed.
      *
      * @param arrangement The local arrangement to persist.
-     * @param content     The packed arrangement content string.
+     * @param content The packed arrangement content string without the deleted score's ID.
      *
      * @returns The content string on success, or undefined on failure.
      */
@@ -5921,12 +6010,13 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        const data = await res.json() as { success: boolean; id: number; };
+        const data = await res.json() as { success: boolean; id: PortableId; };
         if (!data.success) {
             return undefined;
         }
 
-        (arrangement as Arrangement).id = data.id;
+        (arrangement as Arrangement).scoreId = data.id;
+        this.lockToken = undefined;
 
         await this.reloadTags();
         await this.queryScores(this.scoreListCombination, this.activeSetList);
@@ -5942,7 +6032,7 @@ export class ScoreBookDataModel {
      * @param scoreId The database ID of the score.
      * @param title   The current arrangement title.
      */
-    private async syncScoreLibName(scoreId: number, title: string): Promise<void> {
+    private async syncScoreLibName(scoreId: PortableId, title: string): Promise<void> {
         const name = NameText.normalize(title);
         const score = this.findScore(scoreId);
 
@@ -5969,7 +6059,7 @@ export class ScoreBookDataModel {
      *
      * @param scoreId The id of the score that was just created.
      */
-    private async assignNewArrangementTags(scoreId: number): Promise<void> {
+    private async assignNewArrangementTags(scoreId: PortableId): Promise<void> {
         const tagIds = this.newArrangementTagIds;
         this.newArrangementTagIds = [];
 
@@ -5988,8 +6078,8 @@ export class ScoreBookDataModel {
      *
      * @returns Whether the backend accepted the change.
      */
-    private async changeScoreTag(action: "assignTag" | "unassignTag", scoreId: number,
-        tagId: number): Promise<boolean> {
+    private async changeScoreTag(action: "assignTag" | "unassignTag", scoreId: PortableId,
+        tagId: PortableId): Promise<boolean> {
         const res = await this.fetchApi(`/api?action=${action}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -6003,7 +6093,7 @@ export class ScoreBookDataModel {
             return false;
         }
 
-        const changed = await res.json() as { setListId?: number; };
+        const changed = await res.json() as { setListId?: PortableId; };
 
         const score = this.findScore(scoreId);
         if (score) {
@@ -6100,7 +6190,7 @@ export class ScoreBookDataModel {
 
         const candidate = source as Partial<IArrangementSnapshot>;
 
-        return typeof candidate.scoreId === "number";
+        return PortableIds.isPortableId(candidate.scoreId);
     }
 
     /**
@@ -6279,6 +6369,34 @@ export class ScoreBookDataModel {
      * @returns The response on success, or `undefined` when the backend is unreachable
      *          (or when `returnNonOk` is false and a non-2xx status is received).
      */
+
+    private async postArchive<T>(action: string, request: IArchiveRequestData): Promise<IArchiveResponseData<T>> {
+        const response = await this.fetchApi(`/api?action=${action}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(request),
+        }, true, true);
+
+        if (response === undefined) {
+            return { ok: false, status: 0, message: "The backend is unreachable." };
+        }
+
+        const body = await response.json().catch(() => {
+            return undefined;
+        }) as { error?: string; code?: number; blockers?: IArchiveIssueData[]; } | undefined;
+
+        if (response.ok) {
+            return { ok: true, status: response.status, body: body as T };
+        }
+
+        return {
+            ok: false,
+            status: response.status,
+            message: body?.error,
+            code: body?.code,
+            blockers: body?.blockers,
+        };
+    }
 
     private async fetchApi(url: string, options?: RequestInit, attachAuth = true,
         returnNonOk = false): Promise<Response | undefined> {

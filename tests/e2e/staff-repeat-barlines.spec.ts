@@ -10,6 +10,7 @@ import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapsho
 import {
     TrackViewMode, type IArrangementSnapshot, type IRepeatBar, type ITrackPieceSnapshot
 } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi, scrollClearOfToolsBar, showEntryMode, showTrackView } from "./e2e-test-helpers.js";
 
 const meter = { beats: 4, beatUnits: 4 };
@@ -83,7 +84,7 @@ const snapshotWith = (barCount: number, repeats: Record<number, IRepeatBar>,
         timeParams: { timeSignature: "4/4", tempo: 120, length: barCount, pulse: "1/4" },
         tracks: [{
             id: 300,
-            instrumentId: "0",
+            instrumentId: instrumentIdOf("0"),
             measures: Array.from({ length: barCount }, (_, index) => {
                 return piece(index + 1);
             }),

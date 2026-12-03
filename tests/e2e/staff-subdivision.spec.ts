@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { EditEntryMode } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 /** Two quarter notes followed by a rest, so a subdivision has room in the bar. */
@@ -17,7 +18,7 @@ const snapshot = {
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 200,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },

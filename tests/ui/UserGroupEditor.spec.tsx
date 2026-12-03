@@ -12,6 +12,9 @@ import type { IGroupRow, IUserInfo, IUserRow, ScoreBookDataModel } from "../../s
 import * as utils from "../../src/core/utils.js";
 import { UserGroupEditor } from "../../src/ui/UserGroupEditor.js";
 import { requireCurrent } from "../unit-test-helpers.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 interface IMockDataModel {
     listUsers: ReturnType<typeof vi.fn>;
@@ -34,10 +37,10 @@ const createMockDataModel = (overrides?: Partial<IMockDataModel>): ScoreBookData
         listUsers: vi.fn().mockResolvedValue([]),
         listGroups: vi.fn().mockResolvedValue([]),
         listGroupMembers: vi.fn().mockResolvedValue([]),
-        createUser: vi.fn().mockResolvedValue(1),
+        createUser: vi.fn().mockResolvedValue(id(1)),
         updateUser: vi.fn().mockResolvedValue(undefined),
         deleteUser: vi.fn().mockResolvedValue(undefined),
-        createGroup: vi.fn().mockResolvedValue({ id: 1, color: "#aabbcc" }),
+        createGroup: vi.fn().mockResolvedValue({ id: id(1), color: "#aabbcc" }),
         updateGroup: vi.fn().mockResolvedValue(undefined),
         deleteGroup: vi.fn().mockResolvedValue(undefined),
         addUserToGroup: vi.fn().mockResolvedValue(undefined),
@@ -52,22 +55,22 @@ const createMockDataModel = (overrides?: Partial<IMockDataModel>): ScoreBookData
 
 const sampleUsers: IUserRow[] = [
     {
-        id: 1, email: "admin@example.com", displayName: "Administrator", isAdmin: true,
+        id: id(1), email: "admin@example.com", displayName: "Administrator", isAdmin: true,
         lastLogin: "2025-01-01", createdAt: "2024-01-01", updatedAt: "2024-06-01"
     },
     {
-        id: 2, email: "editor@example.com", displayName: "Editor", isAdmin: false,
+        id: id(2), email: "editor@example.com", displayName: "Editor", isAdmin: false,
         lastLogin: "2025-01-02", createdAt: "2024-02-01", updatedAt: "2024-07-01"
     },
 ];
 
 const sampleGroups: IGroupRow[] = [
     {
-        id: 1, name: "Percussion", description: "", colorIndex: 1, adminId: 1,
+        id: id(1), name: "Percussion", description: "", colorIndex: 1, adminId: id(1),
         hasPassword: true, lastLogin: null, createdAt: "2024-01-01"
     },
     {
-        id: 2, name: "Vocals", description: "", colorIndex: 2, adminId: null,
+        id: id(2), name: "Vocals", description: "", colorIndex: 2, adminId: null,
         hasPassword: false, lastLogin: null, createdAt: "2024-02-01"
     },
 ];
@@ -328,7 +331,7 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         const dataModel = createMockDataModel({
             listUsers: vi.fn().mockResolvedValue([]),
             listGroups: vi.fn().mockResolvedValue(sampleGroups),
-            user: { id: 5, email: "agent@example.com", displayName: "Agent", isAdmin: false, groupIds: [2] },
+            user: { id: id(5), email: "agent@example.com", displayName: "Agent", isAdmin: false, groupIds: [id(2)] },
         });
         const ref = createRef<UserGroupEditor>();
         const Wrapper: FunctionComponent = () => {
@@ -357,7 +360,8 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         const dataModel = createMockDataModel({
             listUsers: vi.fn().mockResolvedValue([]),
             listGroups: vi.fn().mockResolvedValue(sampleGroups),
-            user: { id: 1, email: "agent@example.com", displayName: "Agent", isAdmin: false, groupIds: [1, 2] },
+            user: { id: id(1), email: "agent@example.com", displayName: "Agent", isAdmin: false,
+                groupIds: [id(1), id(2)] },
         });
         const ref = createRef<UserGroupEditor>();
         const Wrapper: FunctionComponent = () => {

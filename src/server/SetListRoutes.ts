@@ -8,6 +8,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 import { NameText } from "../core/NameText.js";
 import { isSetListIconKey } from "../core/SetListIcons.js";
 import { setListEntryNoteLimit } from "../core/DatabaseTypes.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
 import { Auth, EntityType, type ITokenPayload } from "./Auth.js";
 import type { IDbStatement } from "./database.js";
@@ -32,7 +33,7 @@ interface ISetListScoreJson extends IScoreEntryJson {
 /** A pause or an announcement between two scores, as the client receives it. */
 interface ISetListElementJson {
     /** The row of the running order, which an edit submits back in its order. */
-    id: number;
+    id: PortableId;
 
     /** The text of the element. */
     note?: string;
@@ -46,25 +47,25 @@ interface ISetListElementJson {
 
 /** One place of a running order: a score of the list, or an element between the scores. */
 interface ISetListOrderEntryJson {
-    kind: string;
-    id: number;
+    kind: SetListEntryKind;
+    id: PortableId;
 }
 
 /** A set list as the client receives it. */
 interface ISetListJson {
-    id: number;
+    id: PortableId;
     name: string;
-    tagId: number;
+    tagId: PortableId;
     revision: number;
 
     /** How many member scores the caller may read, which is what the selector's pill shows. */
     memberCount: number;
 
     /** The groups the list is granted to, with the write flag the permission rows hold. */
-    groups: Array<{ groupId: number; writable: boolean; }>;
+    groups: Array<{ groupId: PortableId; writable: boolean; }>;
 
     /** The owner of the list, exactly as a score has one. */
-    ownerId?: number;
+    ownerId?: PortableId;
     ownerName?: string;
 
     /** Whether the caller may change the list. */
@@ -145,9 +146,9 @@ export class SetListRoutes {
         const body = await this.ctx.readJsonBody(req);
         const queryId = this.ctx.getRequestUrl(req).searchParams.get("id");
         const rawId = queryId ?? body.id;
-        const listId = rawId === undefined || rawId === null ? undefined : Number(rawId);
+        const listId = PortableIds.parsePortableId(rawId);
 
-        if (listId === undefined || !Number.isInteger(listId)) {
+        if (listId === undefined) {
             this.ctx.sendError(res, "Set list id required");
 
             return;
@@ -155,7 +156,7 @@ export class SetListRoutes {
 
         const entry = await SetListAccess.load(this.ctx.auth.adapter, listId);
         const access = user === undefined
-            ? new Map<number, ISetListRights>()
+            ? new Map<PortableId, ISetListRights>()
             : await SetListAccess.rights(this.ctx.auth, user, [listId]);
         const rights = access.get(listId);
         if (entry === undefined || user === undefined || rights === undefined) {
@@ -210,7 +211,8 @@ export class SetListRoutes {
             return score.id;
         }));
         const order = rows.filter((row) => {
-            return row.kind === SetListEntryKind.Element || shownScoreIds.has(row.scoreId ?? 0);
+            return row.kind === SetListEntryKind.Element
+                || (row.scoreId !== undefined && shownScoreIds.has(row.scoreId));
         }).map((row): ISetListOrderEntryJson => {
             return { kind: row.kind, id: row.kind === SetListEntryKind.Element ? row.id : row.scoreId! };
         });
@@ -238,11 +240,10 @@ export class SetListRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
-        const scoreId = body.scoreId !== undefined ? Number(body.scoreId) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
+        const scoreId = PortableIds.parsePortableId(body.scoreId);
 
-        if (listId === undefined || !Number.isInteger(listId)
-            || scoreId === undefined || !Number.isInteger(scoreId)) {
+        if (listId === undefined || scoreId === undefined) {
             this.ctx.sendError(res, "id and scoreId required");
 
             return;
@@ -271,7 +272,7 @@ export class SetListRoutes {
             return;
         }
 
-        const rows = await this.ctx.auth.adapter.query<{ scoreId: number; }>(
+        const rows = await this.ctx.auth.adapter.query<{ scoreId: PortableId; }>(
             "SELECT score_id AS scoreId FROM set_list_entries WHERE set_list_id = ? AND score_id = ? AND kind = ?",
             [listId, scoreId, SetListEntryKind.Score],
         );
@@ -307,14 +308,14 @@ export class SetListRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
         const hasBefore = body.before !== undefined && body.before !== null;
         const beforeKey = hasBefore ? SetListRoutes.orderKeys([body.before])?.[0] : undefined;
         const duration = body.durationSeconds === undefined || body.durationSeconds === null
             ? undefined
             : Number(body.durationSeconds);
 
-        if (listId === undefined || !Number.isInteger(listId)
+        if (listId === undefined
             || (hasBefore && beforeKey === undefined)
             || (duration !== undefined && (!Number.isInteger(duration) || duration < 0))) {
             this.ctx.sendError(res, "id, before and durationSeconds required");
@@ -356,7 +357,7 @@ export class SetListRoutes {
             return;
         }
 
-        let elementId: number;
+        let elementId: PortableId;
         try {
             elementId = await SetListEntries.insertElement(this.ctx.auth.adapter, listId, before?.id,
                 note.length === 0 ? undefined : note, icon, duration);
@@ -389,11 +390,10 @@ export class SetListRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
-        const elementId = body.entryId !== undefined ? Number(body.entryId) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
+        const elementId = PortableIds.parsePortableId(body.entryId);
 
-        if (listId === undefined || !Number.isInteger(listId)
-            || elementId === undefined || !Number.isInteger(elementId)) {
+        if (listId === undefined || elementId === undefined) {
             this.ctx.sendError(res, "id and entryId required");
 
             return;
@@ -437,10 +437,10 @@ export class SetListRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
         const revision = body.revision !== undefined ? Number(body.revision) : undefined;
 
-        if (listId === undefined || !Number.isInteger(listId)
+        if (listId === undefined
             || revision === undefined || !Number.isInteger(revision)) {
             this.ctx.sendError(res, "id and revision required");
 
@@ -479,7 +479,8 @@ export class SetListRoutes {
             return SetListRoutes.keyOf(row);
         });
         const visible = rows.filter((row) => {
-            return row.kind === SetListEntryKind.Element || membership.visible.includes(row.scoreId ?? 0);
+            return row.kind === SetListEntryKind.Element
+                || (row.scoreId !== undefined && membership.visible.includes(row.scoreId));
         }).map((row) => {
             return SetListRoutes.keyOf(row);
         });
@@ -545,8 +546,8 @@ export class SetListRoutes {
             return;
         }
 
-        const clash = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM tags WHERE name = ? AND name_user_scope = ? AND name_group_scope = 0",
+        const clash = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = ? AND name_group_scope = ''",
             [name, user.userId],
         );
 
@@ -556,40 +557,34 @@ export class SetListRoutes {
             return;
         }
 
-        const ownerParams = [name, user.userId];
-        const statements: IDbStatement[] = [
-            {
-                // The scope column mirrors the owner, which is what the unique key over the name runs on.
-                sql: "INSERT INTO tags (name, color_index, owner_user_id, name_user_scope) VALUES (?, 0, ?, ?)",
-                params: [name, user.userId, user.userId],
-            },
-            {
-                // The list is created from the tag in the same transaction, so neither exists without the other.
-                sql: "INSERT INTO set_lists (tag_id) SELECT id FROM tags WHERE name = ? AND owner_user_id = ?",
-                params: ownerParams,
-            },
-            {
-                sql: "UPDATE tags SET color_index = id % ? WHERE name = ? AND owner_user_id = ?",
-                params: [TagPalette.count, ...ownerParams],
-            },
-            {
-                // The creator owns the list, and nobody else reaches it until a group is granted reading access.
-                sql: "INSERT INTO permissions (entity_type, entity_id, owner_id) "
-                    + "SELECT ?, l.id, ? FROM set_lists l JOIN tags t ON t.id = l.tag_id "
-                    + "WHERE t.name = ? AND t.owner_user_id = ? "
-                    + "ON DUPLICATE KEY UPDATE owner_id = ?",
-                params: [EntityType.SetList, user.userId, ...ownerParams, user.userId],
-            },
-        ];
+        const { id: listId } = await PortableIds.withGeneratedIdRetry(async (newListId) => {
+            const { id: newTagId } = await PortableIds.withGeneratedIdRetry(async (generatedTagId) => {
+                const colorIndex = PortableIds.toDatabaseId(generatedTagId).readUInt8(0) % TagPalette.count;
+                const statements: IDbStatement[] = [
+                    {
+                        sql: "INSERT INTO tags (id, name, color_index, owner_user_id, name_user_scope) "
+                            + "VALUES (?, ?, ?, ?, ?)",
+                        params: [generatedTagId, name, colorIndex, user.userId, user.userId],
+                    },
+                    {
+                        sql: "INSERT INTO set_lists (id, tag_id) VALUES (?, ?)",
+                        params: [newListId, generatedTagId],
+                    },
+                    {
+                        sql: "INSERT INTO permissions (entity_type, entity_id, owner_id) VALUES (?, ?, ?) "
+                            + "ON DUPLICATE KEY UPDATE owner_id = VALUES(owner_id)",
+                        params: [EntityType.SetList, newListId, user.userId],
+                    },
+                ];
+                await this.ctx.auth.adapter.executeTransaction(statements);
+            });
 
-        await this.ctx.auth.adapter.executeTransaction(statements);
+            return newTagId;
+        });
 
-        const entries = await this.ctx.auth.adapter.query<ISetListRow>(
-            "SELECT l.id, l.tag_id AS tagId, l.revision FROM set_lists l JOIN tags t ON t.id = l.tag_id "
-            + "WHERE t.name = ? AND t.owner_user_id = ?", ownerParams,
-        );
+        const entry = await SetListAccess.find(this.ctx.auth.adapter, listId);
 
-        this.ctx.sendJson(res, { success: true, id: entries[0]?.id, revision: entries[0]?.revision });
+        this.ctx.sendJson(res, { success: true, id: listId, revision: entry?.revision });
     }
 
     /**
@@ -614,9 +609,9 @@ export class SetListRoutes {
         }
 
         const rows = context.isAdmin
-            ? await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+            ? await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
                 "SELECT id, name FROM `groups`", [])
-            : await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+            : await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
                 "SELECT id, name FROM `groups` WHERE admin_id = ?", [user.userId]);
 
         const groups = rows.filter((row) => {
@@ -647,10 +642,10 @@ export class SetListRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
         const revision = body.revision !== undefined ? Number(body.revision) : undefined;
 
-        if (listId === undefined || !Number.isInteger(listId)
+        if (listId === undefined
             || revision === undefined || !Number.isInteger(revision)) {
             this.ctx.sendError(res, "id and revision required");
 
@@ -676,9 +671,9 @@ export class SetListRoutes {
             return;
         }
 
-        const duplicate = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, 0) "
-            + "AND name_group_scope = IFNULL(?, 0) AND id != ?",
+        const duplicate = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, '') "
+            + "AND name_group_scope = IFNULL(?, '') AND id != ?",
             [name, entry.tag.ownerUserId, entry.tag.ownerGroupId, entry.tag.id],
         );
 
@@ -725,9 +720,9 @@ export class SetListRoutes {
     public async handleDeleteSetList(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const user = this.ctx.getAuthUser(req);
         const body = await this.ctx.readJsonBody(req);
-        const listId = body.id !== undefined ? Number(body.id) : undefined;
+        const listId = PortableIds.parsePortableId(body.id);
 
-        if (listId === undefined || !Number.isInteger(listId)) {
+        if (listId === undefined) {
             this.ctx.sendError(res, "id required");
 
             return;
@@ -775,7 +770,7 @@ export class SetListRoutes {
      * order it read instead of internal row ids.
      */
     private static keyOf(row: ISetListEntryRow): string {
-        return row.kind === SetListEntryKind.Element ? `element:${row.id}` : `score:${row.scoreId ?? 0}`;
+        return row.kind === SetListEntryKind.Element ? `element:${row.id}` : `score:${row.scoreId ?? ""}`;
     }
 
     /**
@@ -795,9 +790,9 @@ export class SetListRoutes {
             }
 
             const kind = (entry as { kind?: unknown; }).kind;
-            const id = Number((entry as { id?: unknown; }).id);
+            const id = PortableIds.parsePortableId((entry as { id?: unknown; }).id);
             if ((kind !== SetListEntryKind.Score && kind !== SetListEntryKind.Element)
-                || !Number.isInteger(id) || id <= 0) {
+                || id === undefined) {
                 return undefined;
             }
 
@@ -813,7 +808,7 @@ export class SetListRoutes {
      * @returns How many scores the caller may read, which is the count of the All Scores pill.
      */
     private async readableScoreCount(user: ITokenPayload | undefined): Promise<number> {
-        const rows = await this.ctx.auth.adapter.query<{ id: number; }>("SELECT id FROM scores", []);
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; }>("SELECT id FROM scores", []);
         const summaries = await this.ctx.auth.getPermissionSummaries(user, EntityType.Score, rows.map((row) => {
             return row.id;
         }));
@@ -826,8 +821,10 @@ export class SetListRoutes {
     /**
      * @returns The owner of every set list that has one, keyed by list id, with the name the dialog shows.
      */
-    private async ownerRows(): Promise<Map<number, { ownerId: number; ownerName: string; }>> {
-        const rows = await this.ctx.auth.adapter.query<{ entityId: number; ownerId: number; ownerName: string; }>(
+    private async ownerRows(): Promise<Map<PortableId, { ownerId: PortableId; ownerName: string; }>> {
+        const rows = await this.ctx.auth.adapter.query<{
+            entityId: PortableId; ownerId: PortableId; ownerName: string;
+        }>(
             "SELECT p.entity_id AS entityId, p.owner_id AS ownerId, "
             + "COALESCE(NULLIF(u.display_name, ''), u.email) AS ownerName FROM permissions p "
             + "LEFT JOIN users u ON u.id = p.owner_id WHERE p.entity_type = ? AND p.owner_id IS NOT NULL",
@@ -836,7 +833,7 @@ export class SetListRoutes {
 
         return new Map(rows.map((row) => {
             return [row.entityId, { ownerId: row.ownerId, ownerName: row.ownerName }] as
-                [number, { ownerId: number; ownerName: string; }];
+                [PortableId, { ownerId: PortableId; ownerName: string; }];
         }));
     }
 
@@ -845,7 +842,7 @@ export class SetListRoutes {
      *
      * @returns The display name of that user, or undefined when the list has no owner.
      */
-    private async ownerName(ownerId: number | undefined): Promise<string | undefined> {
+    private async ownerName(ownerId: PortableId | undefined): Promise<string | undefined> {
         if (ownerId === undefined) {
             return undefined;
         }
@@ -862,7 +859,7 @@ export class SetListRoutes {
      *
      * @returns The tag rows, keyed by id.
      */
-    private async tagRows(tagIds: number[]): Promise<Map<number, ITagRow>> {
+    private async tagRows(tagIds: PortableId[]): Promise<Map<PortableId, ITagRow>> {
         if (tagIds.length === 0) {
             return new Map();
         }
@@ -872,25 +869,27 @@ export class SetListRoutes {
         }).join(", ");
         const rows = await this.ctx.auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey "
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId "
             + `FROM tags WHERE id IN (${placeholders})`, tagIds,
         );
 
         return new Map(rows.map((row) => {
-            return [row.id, row] as [number, ITagRow];
+            return [row.id, row] as [PortableId, ITagRow];
         }));
     }
 
     /**
      * @returns The group grants of every set list, keyed by list id.
      */
-    private async sharingRows(): Promise<Map<number, Array<{ groupId: number; writable: boolean; }>>> {
-        const rows = await this.ctx.auth.adapter.query<{ entityId: number; groupId: number; writable: number; }>(
+    private async sharingRows(): Promise<Map<PortableId, Array<{ groupId: PortableId; writable: boolean; }>>> {
+        const rows = await this.ctx.auth.adapter.query<{
+            entityId: PortableId; groupId: PortableId; writable: number;
+        }>(
             "SELECT entity_id AS entityId, group_id AS groupId, writable FROM entity_groups WHERE entity_type = ?",
             [EntityType.SetList],
         );
 
-        const result = new Map<number, Array<{ groupId: number; writable: boolean; }>>();
+        const result = new Map<PortableId, Array<{ groupId: PortableId; writable: boolean; }>>();
         for (const row of rows) {
             const groups = result.get(row.entityId) ?? [];
             groups.push({ groupId: row.groupId, writable: Boolean(row.writable) });
@@ -908,13 +907,13 @@ export class SetListRoutes {
      *
      * @returns How many members of each list the caller may read, keyed by list id.
      */
-    private async memberCounts(user: ITokenPayload | undefined, rows: ISetListRow[], tags: Map<number, ITagRow>,
-        listAccess: Map<number, ISetListRights>): Promise<Map<number, number>> {
+    private async memberCounts(user: ITokenPayload | undefined, rows: ISetListRow[],
+        tags: Map<PortableId, ITagRow>, listAccess: Map<PortableId, ISetListRights>): Promise<Map<PortableId, number>> {
         const readable = rows.filter((row) => {
             return tags.has(row.tagId) && listAccess.get(row.id)?.readable === true;
         });
 
-        const counts = new Map<number, number>();
+        const counts = new Map<PortableId, number>();
         if (readable.length === 0) {
             return counts;
         }
@@ -925,7 +924,7 @@ export class SetListRoutes {
         const placeholders = tagIds.map(() => {
             return "?";
         }).join(", ");
-        const assignments = await this.ctx.auth.adapter.query<{ tagId: number; scoreId: number; }>(
+        const assignments = await this.ctx.auth.adapter.query<{ tagId: PortableId; scoreId: PortableId; }>(
             `SELECT tag_id AS tagId, score_id AS scoreId FROM score_tags WHERE tag_id IN (${placeholders})`, tagIds,
         );
 
@@ -957,9 +956,16 @@ export class SetListRoutes {
      *
      * @returns The list as the client receives it.
      */
-    private listJson(row: ISetListRow, tag: ITagRow, editable: boolean, managesAccess: boolean,
-        groups: Array<{ groupId: number; writable: boolean; }>, ownerId: number | undefined, memberCount: number,
-        ownerName?: string): ISetListJson {
+    private listJson(
+        row: ISetListRow,
+        tag: ITagRow,
+        editable: boolean,
+        managesAccess: boolean,
+        groups: Array<{ groupId: PortableId; writable: boolean; }>,
+        ownerId: PortableId | undefined,
+        memberCount: number,
+        ownerName?: string,
+    ): ISetListJson {
         return {
             id: row.id,
             name: tag.name,
@@ -981,13 +987,15 @@ export class SetListRoutes {
      * description and without an icon are left out; elements are not part of this map, since they carry their own
      * text.
      */
-    private async entryNotes(listId: number): Promise<Map<number, { note?: string; icon?: string; }>> {
-        const rows = await this.ctx.auth.adapter.query<{ scoreId: number; note: string | null; icon: string | null; }>(
+    private async entryNotes(listId: PortableId): Promise<Map<PortableId, { note?: string; icon?: string; }>> {
+        const rows = await this.ctx.auth.adapter.query<{
+            scoreId: PortableId; note: string | null; icon: string | null;
+        }>(
             "SELECT score_id AS scoreId, note, icon FROM set_list_entries WHERE set_list_id = ? AND kind = ?",
             [listId, SetListEntryKind.Score],
         );
 
-        const result = new Map<number, { note?: string; icon?: string; }>();
+        const result = new Map<PortableId, { note?: string; icon?: string; }>();
         for (const row of rows) {
             const note = row.note ?? undefined;
             const icon = row.icon ?? undefined;

@@ -42,28 +42,29 @@
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { IDatabaseAdapter } from "./database.js";
 
 /** A single group assignment on an entity (from entity_groups). */
 interface IEntityGroupEntry {
-    groupId: number;
+    groupId: PortableId;
     writable: boolean;
 }
 
 /** The fully resolved permission state for an entity. */
 interface IResolvedPermission {
     /** The owner id, or null if the entity has no owner. */
-    ownerId: number | null;
+    ownerId: PortableId | null;
 
     /** All group assignments of the entity (groupId → writable). */
-    groupEntries: Map<number, boolean>;
+    groupEntries: Map<PortableId, boolean>;
 
     /** The World group id, or undefined if the group does not exist. */
-    worldGroupId?: number;
+    worldGroupId?: PortableId;
 }
 
 export interface ITokenPayload {
-    userId: number;
+    userId: PortableId;
     email: string;
     isAdmin: boolean;
 
@@ -71,7 +72,7 @@ export interface ITokenPayload {
     authType?: string;
 
     /** The authenticated group ID (only set for group login). */
-    groupId?: number;
+    groupId?: PortableId;
 }
 
 interface ICapabilities {
@@ -124,7 +125,7 @@ export interface IPermissionSummary {
     isWorld: boolean;
 
     /** Group IDs that the entity is assigned to. */
-    groupIds: number[];
+    groupIds: PortableId[];
 }
 
 export class Auth {
@@ -288,19 +289,21 @@ export class Auth {
             }
 
             const payload = decoded as unknown as Record<string, unknown>;
+            const userId = PortableIds.parsePortableId(payload.userId);
+            const groupId = PortableIds.parsePortableId(payload.groupId);
             if (payload.type === "refresh"
-                || typeof payload.userId !== "number"
+                || userId === undefined
                 || typeof payload.email !== "string"
                 || typeof payload.isAdmin !== "boolean") {
                 return undefined;
             }
 
             return {
-                userId: payload.userId,
+                userId,
                 email: payload.email,
                 isAdmin: payload.isAdmin,
                 authType: typeof payload.authType === "string" ? payload.authType : undefined,
-                groupId: typeof payload.groupId === "number" ? payload.groupId : undefined,
+                groupId,
             };
         } catch {
             return undefined;
@@ -367,7 +370,7 @@ export class Auth {
      * @returns True if the user has the required access.
      */
     public async checkPermission(user: ITokenPayload | undefined, entityType: EntityType,
-        entityId: number | null, requiredLevel: AccessLevel, isAdmin?: boolean,): Promise<boolean> {
+        entityId: PortableId | null, requiredLevel: AccessLevel, isAdmin?: boolean,): Promise<boolean> {
         // Admin users always have full access.
         const admin = isAdmin ?? (user ? await this.isUserInAdminGroup(user.userId) : false);
         if (admin) {
@@ -424,7 +427,7 @@ export class Auth {
      * @returns A summary of the user's access.
      */
     public async getPermissionSummary(user: ITokenPayload | undefined, entityType: EntityType,
-        entityId: number, isAdmin?: boolean,): Promise<IPermissionSummary> {
+        entityId: PortableId, isAdmin?: boolean,): Promise<IPermissionSummary> {
         const summaries = await this.getPermissionSummaries(user, entityType, [entityId], isAdmin);
 
         return summaries.get(entityId)!;
@@ -442,8 +445,8 @@ export class Auth {
      * @returns The summary of every requested entity, keyed by its id.
      */
     public async getPermissionSummaries(user: ITokenPayload | undefined, entityType: EntityType,
-        entityIds: number[], isAdmin?: boolean,): Promise<Map<number, IPermissionSummary>> {
-        const summaries = new Map<number, IPermissionSummary>();
+        entityIds: PortableId[], isAdmin?: boolean,): Promise<Map<PortableId, IPermissionSummary>> {
+        const summaries = new Map<PortableId, IPermissionSummary>();
 
         if (entityIds.length === 0) {
             return summaries;
@@ -455,26 +458,26 @@ export class Auth {
         }).join(", ");
 
         const [ownerRows, groupRows, worldGroupId] = await Promise.all([
-            this.adapter.query<{ entityId: number; ownerId: number | null; }>(
+            this.adapter.query<{ entityId: PortableId; ownerId: PortableId | null; }>(
                 `SELECT entity_id AS entityId, owner_id AS ownerId FROM permissions WHERE entity_type = ? ` +
                 `AND entity_id IN (${placeholders})`, [entityType, ...entityIds],
             ),
-            this.adapter.query<{ entityId: number; groupId: number; writable: number; }>(
+            this.adapter.query<{ entityId: PortableId; groupId: PortableId; writable: number; }>(
                 `SELECT entity_id AS entityId, group_id AS groupId, writable FROM entity_groups ` +
                 `WHERE entity_type = ? AND entity_id IN (${placeholders})`, [entityType, ...entityIds],
             ),
             this.getWorldGroupId(),
         ]);
 
-        const owners = new Map<number, number | null>();
+        const owners = new Map<PortableId, PortableId | null>();
         for (const row of ownerRows) {
             owners.set(row.entityId, row.ownerId);
         }
 
-        const groupEntries = new Map<number, Map<number, boolean>>();
+        const groupEntries = new Map<PortableId, Map<PortableId, boolean>>();
         for (const row of groupRows) {
             const entityId = row.entityId;
-            const entries = groupEntries.get(entityId) ?? new Map<number, boolean>();
+            const entries = groupEntries.get(entityId) ?? new Map<PortableId, boolean>();
             entries.set(row.groupId, Boolean(row.writable));
             groupEntries.set(entityId, entries);
         }
@@ -482,7 +485,7 @@ export class Auth {
         const userGroupIds = await this.memberGroupIds(user);
 
         for (const entityId of entityIds) {
-            const entries = groupEntries.get(entityId) ?? new Map<number, boolean>();
+            const entries = groupEntries.get(entityId) ?? new Map<PortableId, boolean>();
             summaries.set(entityId, Auth.summarize(owners.get(entityId) ?? null, entries, worldGroupId, userGroupIds,
                 user, admin));
         }
@@ -497,8 +500,8 @@ export class Auth {
      * @param entityId The entity id.
      * @param ownerId The new owner id, or null to remove the owner.
      */
-    public async setOwner(entityType: EntityType, entityId: number,
-        ownerId: number | null): Promise<void> {
+    public async setOwner(entityType: EntityType, entityId: PortableId,
+        ownerId: PortableId | null): Promise<void> {
         if (ownerId === null) {
             await this.adapter.execute("DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
                 [entityType, entityId]);
@@ -522,8 +525,8 @@ export class Auth {
      * @param groupId The group id.
      * @param writable Whether the group has write access.
      */
-    public async addEntityGroup(entityType: EntityType, entityId: number,
-        groupId: number, writable: boolean): Promise<void> {
+    public async addEntityGroup(entityType: EntityType, entityId: PortableId,
+        groupId: PortableId, writable: boolean): Promise<void> {
         const worldGroupId = await this.getWorldGroupId();
 
         if (groupId === worldGroupId) {
@@ -550,8 +553,8 @@ export class Auth {
      * @param entityId The entity id.
      * @param groupId The group id.
      */
-    public async removeEntityGroup(entityType: EntityType, entityId: number,
-        groupId: number): Promise<void> {
+    public async removeEntityGroup(entityType: EntityType, entityId: PortableId,
+        groupId: PortableId): Promise<void> {
         await this.adapter.execute(
             "DELETE FROM entity_groups WHERE entity_type = ? AND entity_id = ? AND group_id = ?",
             [entityType, entityId, groupId],
@@ -565,8 +568,8 @@ export class Auth {
      * @param entityId The entity id.
      */
     public async getExplicitEntityGroups(entityType: EntityType,
-        entityId: number): Promise<IEntityGroupEntry[]> {
-        const rows = await this.adapter.query<{ groupId: number; writable: number; }>(
+        entityId: PortableId): Promise<IEntityGroupEntry[]> {
+        const rows = await this.adapter.query<{ groupId: PortableId; writable: number; }>(
             "SELECT group_id AS groupId, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
             [entityType, entityId],
         );
@@ -585,8 +588,8 @@ export class Auth {
      * @returns The owner id, or null when the entity has no owner.
      */
     public async getExplicitOwner(entityType: EntityType,
-        entityId: number): Promise<number | null> {
-        const rows = await this.adapter.query<{ ownerId: number | null; }>(
+        entityId: PortableId): Promise<PortableId | null> {
+        const rows = await this.adapter.query<{ ownerId: PortableId | null; }>(
             "SELECT owner_id AS ownerId FROM permissions WHERE entity_type = ? AND entity_id = ?",
             [entityType, entityId],
         );
@@ -602,7 +605,7 @@ export class Auth {
      * @param groupId   The group ID (only for group_login events).
      * @param ipAddress The client IP address (optional).
      */
-    public async recordLoginAudit(userId: number, event: LoginAuditEvent, groupId?: number,
+    public async recordLoginAudit(userId: PortableId, event: LoginAuditEvent, groupId?: PortableId,
         ipAddress?: string): Promise<void> {
         await this.adapter.execute(`INSERT INTO login_audit (user_id, event, group_id, ip_address) VALUES (?, ?, ?, ?)`,
             [userId, event, groupId ?? null, ipAddress ?? null],
@@ -615,7 +618,7 @@ export class Auth {
      * @param userId  The user id.
      * @returns True if the user is in the Admins group.
      */
-    public async isUserInAdminGroup(userId: number): Promise<boolean> {
+    public async isUserInAdminGroup(userId: PortableId): Promise<boolean> {
         const rows = await this.adapter.query<{ cnt: number; }>(
             `SELECT COUNT(*) AS cnt FROM user_groups ug JOIN \`groups\` g ON ug.group_id = g.id WHERE ug.user_id = ? ` +
             `AND g.name = ?`, [userId, Auth.adminGroupName],
@@ -629,7 +632,7 @@ export class Auth {
      *
      * @returns The World group id, or undefined if it does not exist.
      */
-    public async getWorldGroupId(): Promise<number | undefined> {
+    public async getWorldGroupId(): Promise<PortableId | undefined> {
         return this.firstMatchingGroupId(Auth.worldGroupName);
     }
 
@@ -638,7 +641,7 @@ export class Auth {
      *
      * @returns The Admins group id, or undefined if it does not exist.
      */
-    public async getAdminGroupId(): Promise<number | undefined> {
+    public async getAdminGroupId(): Promise<PortableId | undefined> {
         return this.firstMatchingGroupId(Auth.adminGroupName);
     }
 
@@ -652,12 +655,12 @@ export class Auth {
      * @returns The userId and new raw token if valid, or undefined.
      */
     public async verifyAndRotateRefreshToken(rawToken: string,): Promise<{
-        userId: number; newRawToken: string; authType?: string; groupId?: number;
+        userId: PortableId; newRawToken: string; authType?: string; groupId?: PortableId;
     } | undefined> {
         const hash = crypto.createHash("sha256").update(rawToken).digest("hex");
 
         const rows = await this.adapter.query<{
-            userId: number; authType: string | null; groupId: number | null;
+            userId: PortableId; authType: string | null; groupId: PortableId | null;
         }>("SELECT id AS userId, auth_type AS authType, group_id AS groupId FROM users WHERE refresh_token_hash = ?",
             [hash]);
 
@@ -689,8 +692,8 @@ export class Auth {
      *
      * @returns The permission summary for that entity.
      */
-    private static summarize(ownerId: number | null, groupEntries: Map<number, boolean>,
-        worldGroupId: number | undefined, memberGroupIds: Set<number>, user: ITokenPayload | undefined,
+    private static summarize(ownerId: PortableId | null, groupEntries: Map<PortableId, boolean>,
+        worldGroupId: PortableId | undefined, memberGroupIds: Set<PortableId>, user: ITokenPayload | undefined,
         isAdmin: boolean): IPermissionSummary {
         const isOwner = ownerId !== null && ownerId === user?.userId;
         const isWorld = worldGroupId !== undefined && groupEntries.has(worldGroupId);
@@ -728,20 +731,20 @@ export class Auth {
      *
      * @returns The resolved permission state.
      */
-    private async resolvePermission(entityType: EntityType, entityId: number): Promise<IResolvedPermission> {
+    private async resolvePermission(entityType: EntityType, entityId: PortableId): Promise<IResolvedPermission> {
         const [ownerRows, groupRows, worldGroupId] = await Promise.all([
-            this.adapter.query<{ ownerId: number | null; }>(
+            this.adapter.query<{ ownerId: PortableId | null; }>(
                 "SELECT owner_id AS ownerId FROM permissions WHERE entity_type = ? AND entity_id = ?",
                 [entityType, entityId],
             ),
-            this.adapter.query<{ groupId: number; writable: number; }>(
+            this.adapter.query<{ groupId: PortableId; writable: number; }>(
                 "SELECT group_id AS groupId, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
                 [entityType, entityId],
             ),
             this.getWorldGroupId(),
         ]);
 
-        const groupEntries = new Map<number, boolean>();
+        const groupEntries = new Map<PortableId, boolean>();
         for (const row of groupRows) {
             groupEntries.set(row.groupId, Boolean(row.writable));
         }
@@ -764,8 +767,8 @@ export class Auth {
      * @returns The ids of the groups the user belongs to, including World, which counts as a membership for
      * everybody. The result does not grant anything by itself; it is set against an entity's group assignments.
      */
-    private async memberGroupIds(user: ITokenPayload | undefined): Promise<Set<number>> {
-        const groupIds = new Set<number>();
+    private async memberGroupIds(user: ITokenPayload | undefined): Promise<Set<PortableId>> {
+        const groupIds = new Set<PortableId>();
 
         if (user) {
             // Group login: the user belongs only to the authenticated group.
@@ -788,15 +791,15 @@ export class Auth {
         return groupIds;
     }
 
-    private async getUserGroups(userId: number): Promise<Array<{ groupId: number; }>> {
-        return this.adapter.query<{ groupId: number; }>(
+    private async getUserGroups(userId: PortableId): Promise<Array<{ groupId: PortableId; }>> {
+        return this.adapter.query<{ groupId: PortableId; }>(
             "SELECT group_id AS groupId FROM user_groups WHERE user_id = ?",
             [userId],
         );
     }
 
-    private async firstMatchingGroupId(groupName: string): Promise<number | undefined> {
-        const rows = await this.adapter.query<{ id: number; }>("SELECT id FROM `groups` WHERE name = ?",
+    private async firstMatchingGroupId(groupName: string): Promise<PortableId | undefined> {
+        const rows = await this.adapter.query<{ id: PortableId; }>("SELECT id FROM `groups` WHERE name = ?",
             [groupName]);
 
         return rows[0]?.id;

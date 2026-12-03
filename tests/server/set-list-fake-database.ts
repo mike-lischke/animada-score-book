@@ -4,51 +4,78 @@
  */
 
 import { Auth } from "../../src/server/Auth.js";
+import { PortableIds, type PortableId } from "../../src/supplement/PortableIds.js";
 import type {
-    DbRow, IDatabaseAdapter, IDbExecuteResult, IDbStatement, ITestConnectionResult,
+    DbRead, DbRow, IDatabaseAdapter, IDbExecuteResult, IDbStatement, IDbTransaction, ITestConnectionResult,
 } from "../../src/server/database.js";
 import type { ITagRow } from "../../src/server/TagAccess.js";
 import { SetListEntryKind } from "../../src/server/SetListEntries.js";
+import { testPortableId } from "../portable-id.js";
 
-export const adminsGroupId = 1;
-export const worldGroupId = 2;
-export const memberGroupId = 10;
-export const foreignGroupId = 20;
-export const otherGroupId = 30;
+const id = testPortableId;
 
-export const adminUserId = 1;
-export const ownerUserId = 3;
-export const foreignUserId = 4;
-export const memberUserId = 8;
+/**
+ * @param value A value received as a database parameter.
+ *
+ * @returns The parameter as a canonical portable id.
+ */
+const portableId = (value: unknown): PortableId => {
+    const parsed = PortableIds.parsePortableId(String(value));
+    if (parsed === undefined) {
+        throw new Error(`Expected a canonical portable id, got ${String(value)}.`);
+    }
 
-export const globalTagId = 5;
-export const memberTagId = 6;
-export const foreignTagId = 21;
-export const setListTagId = 40;
-export const unknownTagId = 99;
+    return parsed;
+};
 
-export const scoreId = 7;
-export const otherScoreId = 9;
+/**
+ * @param value A possibly-null database parameter.
+ *
+ * @returns The parameter as a canonical portable id, or null.
+ */
+const nullablePortableId = (value: unknown): PortableId | null => {
+    return value === null || value === "" ? null : portableId(value);
+};
+
+export const adminsGroupId = id(1);
+export const worldGroupId = id(2);
+export const memberGroupId = id(10);
+export const foreignGroupId = id(20);
+export const otherGroupId = id(30);
+
+export const adminUserId = id(1);
+export const ownerUserId = id(3);
+export const foreignUserId = id(4);
+export const memberUserId = id(8);
+
+export const globalTagId = id(5);
+export const memberTagId = id(6);
+export const foreignTagId = id(21);
+export const setListTagId = id(40);
+export const unknownTagId = id(99);
+
+export const scoreId = id(7);
+export const otherScoreId = id(9);
 
 /** One tag assignment of a score, as membership and the manual filter read it. */
 export interface IScoreTagFixture extends DbRow {
-    scoreId: number;
-    tagId: number;
+    scoreId: PortableId;
+    tagId: PortableId;
 }
 
 /** One set list as it is stored: the tag defines it, so it carries no name of its own. */
 export interface ISetListRowFixture extends DbRow {
-    id: number;
-    tagId: number;
+    id: PortableId;
+    tagId: PortableId;
     revision: number;
 }
 
 /** One place of a running order as it is stored: a score row or an element between the scores. */
 export interface ISetListEntryFixture extends DbRow {
-    id: number;
-    setListId: number;
+    id: PortableId;
+    setListId: PortableId;
     kind: SetListEntryKind;
-    scoreId?: number;
+    scoreId?: PortableId;
     position: number;
     note?: string;
     icon?: string;
@@ -76,12 +103,12 @@ const kindOf = (value: unknown): SetListEntryKind => {
  * group grant per entity), and the tag assignments that decide set-list membership.
  */
 export class FakeSetListDatabase implements IDatabaseAdapter {
-    public readonly groups = [
-        { id: adminsGroupId, name: Auth.adminGroupName, adminId: null as number | null },
-        { id: worldGroupId, name: Auth.worldGroupName, adminId: null as number | null },
-        { id: memberGroupId, name: "Bateria", adminId: ownerUserId as number | null },
-        { id: foreignGroupId, name: "Fremd", adminId: foreignUserId as number | null },
-        { id: otherGroupId, name: "Gäste", adminId: null as number | null },
+    public readonly groups: Array<{ id: PortableId; name: string; adminId: PortableId | null; }> = [
+        { id: adminsGroupId, name: Auth.adminGroupName, adminId: null },
+        { id: worldGroupId, name: Auth.worldGroupName, adminId: null },
+        { id: memberGroupId, name: "Bateria", adminId: ownerUserId },
+        { id: foreignGroupId, name: "Fremd", adminId: foreignUserId },
+        { id: otherGroupId, name: "Gäste", adminId: null },
     ];
 
     public readonly userGroups = [
@@ -93,15 +120,15 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
     public readonly tags: ITagRow[] = [
         {
-            id: globalTagId, name: "Groovy", colorIndex: 1, ownerUserId: null, ownerGroupId: null, systemKey: null,
+            id: globalTagId, name: "Groovy", colorIndex: 1, ownerUserId: null, ownerGroupId: null, instrumentId: null,
         },
         {
             id: memberTagId, name: "Bateria Internal", colorIndex: 2, ownerUserId: null,
-            ownerGroupId: memberGroupId, systemKey: null,
+            ownerGroupId: memberGroupId, instrumentId: null,
         },
         {
             id: foreignTagId, name: "Fremd Internal", colorIndex: 3, ownerUserId: null,
-            ownerGroupId: foreignGroupId, systemKey: null,
+            ownerGroupId: foreignGroupId, instrumentId: null,
         },
     ];
 
@@ -128,10 +155,10 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
     ];
 
     /** Owner per entity, keyed by `<entityType>:<entityId>`. */
-    public readonly owners = new Map<string, number | null>();
+    public readonly owners = new Map<string, PortableId | null>();
 
     /** Group grants per entity, keyed by `<entityType>:<entityId>`. */
-    public readonly grants = new Map<string, Map<number, boolean>>();
+    public readonly grants = new Map<string, Map<PortableId, boolean>>();
 
     private nextListId = 100;
     private nextTagId = 200;
@@ -158,6 +185,23 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
     public query<T extends DbRow = DbRow>(sql: string, params: unknown[] = []): Promise<T[]> {
         return Promise.resolve(this.rows(sql, params) as unknown as T[]);
+    }
+
+    public withConsistentRead<T>(work: (read: DbRead) => Promise<T>): Promise<T> {
+        return work(<R extends DbRow = DbRow>(sql: string, params?: unknown[]) => {
+            return this.query<R>(sql, params);
+        });
+    }
+
+    public withTransaction<T>(work: (transaction: IDbTransaction) => Promise<T>): Promise<T> {
+        return work({
+            query: <R extends DbRow = DbRow>(sql: string, params?: unknown[]) => {
+                return this.query<R>(sql, params);
+            },
+            execute: (sql: string, params?: unknown[]) => {
+                return this.execute(sql, params);
+            },
+        });
     }
 
     public execute(sql: string, params: unknown[] = []): Promise<IDbExecuteResult> {
@@ -198,17 +242,18 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
      *
      * @returns The ids of the created list and tag.
      */
-    public seedSetList(name: string, groupId: number | undefined, revision = 1,
-        tagOwnerId: number | null = null): { id: number; tagId: number; } {
-        const tagId = this.nextTagId++;
-        const id = this.nextListId++;
+    public seedSetList(name: string, groupId: PortableId | undefined, revision = 1,
+        tagOwnerId: PortableId | null = null): { id: PortableId; tagId: PortableId; } {
+        const nextTagId = this.nextTagId++;
+        const tagId = id(nextTagId);
+        const listId = id(this.nextListId++);
         this.tags.push({
-            id: tagId, name, colorIndex: tagId % 10, ownerUserId: tagOwnerId, ownerGroupId: groupId ?? null,
-            systemKey: null,
+            id: tagId, name, colorIndex: nextTagId % 10, ownerUserId: tagOwnerId, ownerGroupId: groupId ?? null,
+            instrumentId: null,
         });
-        this.setLists.push({ id, tagId, revision });
+        this.setLists.push({ id: listId, tagId, revision });
 
-        return { id, tagId };
+        return { id: listId, tagId };
     }
 
     /**
@@ -219,10 +264,10 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
      *
      * @returns The stored row.
      */
-    public seedScoreEntry(setListId: number, scoreIdValue: number, position: number,
+    public seedScoreEntry(setListId: PortableId, scoreIdValue: PortableId, position: number,
         note?: string): ISetListEntryFixture {
         const entry: ISetListEntryFixture = {
-            id: this.nextEntryId++, setListId, kind: SetListEntryKind.Score, scoreId: scoreIdValue, position, note,
+            id: id(this.nextEntryId++), setListId, kind: SetListEntryKind.Score, scoreId: scoreIdValue, position, note,
         };
         this.entries.push(entry);
 
@@ -237,10 +282,10 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
      *
      * @returns The stored row.
      */
-    public seedElement(setListId: number, position: number, note: string,
+    public seedElement(setListId: PortableId, position: number, note: string,
         durationSeconds?: number): ISetListEntryFixture {
         const entry: ISetListEntryFixture = {
-            id: this.nextEntryId++, setListId, kind: SetListEntryKind.Element, position, note, durationSeconds,
+            id: id(this.nextEntryId++), setListId, kind: SetListEntryKind.Element, position, note, durationSeconds,
         };
         this.entries.push(entry);
 
@@ -253,14 +298,14 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
      * @param ownerId The owner to store.
      * @param groupIds The groups to grant; writable when the entry is an object with `writable`.
      */
-    public seedGrants(entityType: string, entityId: number, ownerId: number | null,
-        groupIds: Array<number | { groupId: number; writable: boolean; }> = []): void {
+    public seedGrants(entityType: string, entityId: PortableId, ownerId: PortableId | null,
+        groupIds: Array<PortableId | { groupId: PortableId; writable: boolean; }> = []): void {
         const key = `${entityType}:${entityId}`;
         this.owners.set(key, ownerId);
 
-        const grants = new Map<number, boolean>();
+        const grants = new Map<PortableId, boolean>();
         for (const entry of groupIds) {
-            if (typeof entry === "number") {
+            if (typeof entry === "string") {
                 grants.set(entry, false);
             } else {
                 grants.set(entry.groupId, entry.writable);
@@ -275,7 +320,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
      *
      * @returns The list that the tag defines, if any.
      */
-    private listOfTag(tagId: number): ISetListRowFixture | undefined {
+    private listOfTag(tagId: PortableId): ISetListRowFixture | undefined {
         return this.setLists.find((entry) => {
             return entry.tagId === tagId;
         });
@@ -283,14 +328,14 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
     private rows(sql: string, params: unknown[]): DbRow[] {
         if (sql.includes("FROM entity_groups eg")) {
-            const groupIds = params.slice(1, params.length - 2).map(Number);
+            const groupIds = params.slice(1, params.length - 2).map(portableId);
             const name = String(params[params.length - 2]);
-            const exceptListId = Number(params[params.length - 1]);
+            const exceptListId = portableId(params[params.length - 1]);
             const rows: DbRow[] = [];
 
             for (const [key, grants] of this.grants) {
                 const [entityType, entityId] = key.split(":");
-                const listId = Number(entityId);
+                const listId = portableId(entityId);
                 if (entityType !== String(params[0]) || listId === exceptListId) {
                     continue;
                 }
@@ -323,7 +368,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
                 return entry.name === String(params[1]);
             });
             const member = this.userGroups.some((entry) => {
-                return entry.userId === Number(params[0]) && entry.groupId === group?.id;
+                return entry.userId === portableId(params[0]) && entry.groupId === group?.id;
             });
 
             return [{ cnt: member ? 1 : 0 }];
@@ -331,7 +376,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("COUNT(*) AS cnt FROM user_groups")) {
             const member = this.userGroups.some((entry) => {
-                return entry.userId === Number(params[0]) && entry.groupId === Number(params[1]);
+                return entry.userId === portableId(params[0]) && entry.groupId === portableId(params[1]);
             });
 
             return [{ cnt: member ? 1 : 0 }];
@@ -339,14 +384,14 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM user_groups WHERE user_id = ?")) {
             return this.userGroups.filter((entry) => {
-                return entry.userId === Number(params[0]);
+                return entry.userId === portableId(params[0]);
             }).map((entry) => {
                 return { groupId: entry.groupId };
             });
         }
 
         if (sql.includes("FROM `groups` WHERE id IN")) {
-            const ids = params.map(Number);
+            const ids = params.map(portableId);
 
             return this.groups.filter((entry) => {
                 return ids.includes(entry.id);
@@ -357,7 +402,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("SELECT id, name FROM `groups` WHERE admin_id = ?")) {
             return this.groups.filter((entry) => {
-                return entry.adminId === Number(params[0]);
+                return entry.adminId === portableId(params[0]);
             }).map((entry) => {
                 return { id: entry.id, name: entry.name };
             });
@@ -371,7 +416,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("WHERE admin_id = ?")) {
             return this.groups.filter((entry) => {
-                return entry.adminId === Number(params[0]);
+                return entry.adminId === portableId(params[0]);
             }).map((entry) => {
                 return { id: entry.id };
             });
@@ -379,10 +424,10 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("id = ? AND admin_id = ?")) {
             const administers = this.groups.some((entry) => {
-                return entry.id === Number(params[0]) && entry.adminId === Number(params[1]);
+                return entry.id === portableId(params[0]) && entry.adminId === portableId(params[1]);
             });
 
-            return administers ? [{ id: Number(params[0]) }] : [];
+            return administers ? [{ id: portableId(params[0]) }] : [];
         }
 
         if (sql.includes("FROM `groups` WHERE name = ?")) {
@@ -395,7 +440,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM `groups` WHERE id = ?")) {
             return this.groups.filter((entry) => {
-                return entry.id === Number(params[0]);
+                return entry.id === portableId(params[0]);
             }).map((entry) => {
                 return { id: entry.id, name: entry.name };
             });
@@ -409,31 +454,42 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM tags WHERE id IN")) {
             return this.tags.filter((tag) => {
-                return params.map(Number).includes(tag.id);
+                return params.map(portableId).includes(tag.id);
             });
         }
 
         if (sql.includes("FROM tags WHERE id = ?")) {
             return this.tags.filter((tag) => {
-                return tag.id === Number(params[0]);
+                return tag.id === portableId(params[0]);
             });
         }
 
-        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope = ? AND name_group_scope = 0")) {
+        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope = ? AND name_group_scope = ''")) {
             return this.tags.filter((tag) => {
-                return tag.name === String(params[0]) && (tag.ownerUserId ?? 0) === Number(params[1]);
+                return tag.name === String(params[0]) && tag.ownerUserId === portableId(params[1])
+                    && tag.ownerGroupId === null;
             }).map((tag) => {
                 return { id: tag.id };
             });
         }
 
-        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, 0)")) {
-            const userId = params[1] === null ? 0 : Number(params[1]);
-            const groupId = params[2] === null ? 0 : Number(params[2]);
+        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope = '' AND name_group_scope = IFNULL(?, '')")) {
+            const groupId = nullablePortableId(params[1]);
 
             return this.tags.filter((tag) => {
-                return tag.name === String(params[0]) && (tag.ownerUserId ?? 0) === userId
-                    && (tag.ownerGroupId ?? 0) === groupId && tag.id !== Number(params[3]);
+                return tag.name === String(params[0]) && tag.ownerUserId === null && tag.ownerGroupId === groupId;
+            }).map((tag) => {
+                return { id: tag.id };
+            });
+        }
+
+        if (sql.includes("FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, '')")) {
+            const userId = nullablePortableId(params[1]);
+            const groupId = nullablePortableId(params[2]);
+
+            return this.tags.filter((tag) => {
+                return tag.name === String(params[0]) && tag.ownerUserId === userId
+                    && tag.ownerGroupId === groupId && tag.id !== portableId(params[3]);
             }).map((tag) => {
                 return { id: tag.id };
             });
@@ -460,7 +516,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
                     : (user.displayName.length > 0 ? user.displayName : user.email);
 
                 rows.push({
-                    entityId: Number(entityId),
+                    entityId: portableId(entityId),
                     ownerId,
                     ownerName,
                 });
@@ -471,14 +527,14 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM users WHERE id = ?")) {
             return this.users.filter((entry) => {
-                return entry.id === Number(params[0]);
+                return entry.id === portableId(params[0]);
             }).map((entry) => {
                 return { ownerName: entry.displayName || entry.email };
             });
         }
 
         if (sql.includes("FROM permissions WHERE entity_type = ? AND entity_id IN")) {
-            return params.slice(1).map(Number).filter((entityId) => {
+            return params.slice(1).map(portableId).filter((entityId) => {
                 return this.owners.get(`${String(params[0])}:${entityId}`) !== undefined;
             }).map((entityId) => {
                 return { entityId, ownerId: this.owners.get(`${String(params[0])}:${entityId}`) ?? null };
@@ -486,14 +542,14 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.includes("FROM permissions WHERE entity_type = ? AND entity_id = ?")) {
-            const key = `${String(params[0])}:${Number(params[1])}`;
+            const key = `${String(params[0])}:${portableId(params[1])}`;
 
             return this.owners.has(key) ? [{ ownerId: this.owners.get(key) ?? null }] : [];
         }
 
         if (sql.includes("FROM entity_groups WHERE entity_type = ? AND entity_id IN")) {
             const rows: DbRow[] = [];
-            for (const entityId of params.slice(1).map(Number)) {
+            for (const entityId of params.slice(1).map(portableId)) {
                 const grants = this.grants.get(`${String(params[0])}:${entityId}`);
                 for (const [groupId, writable] of grants ?? []) {
                     rows.push({ entityId, groupId, writable: writable ? 1 : 0 });
@@ -504,7 +560,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.includes("FROM entity_groups WHERE entity_type = ? AND entity_id = ?")) {
-            const grants = this.grants.get(`${String(params[0])}:${Number(params[1])}`);
+            const grants = this.grants.get(`${String(params[0])}:${portableId(params[1])}`);
 
             return Array.from(grants ?? []).map(([groupId, writable]) => {
                 return { groupId, writable: writable ? 1 : 0 };
@@ -520,7 +576,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
                 }
 
                 for (const [groupId, writable] of grants) {
-                    rows.push({ entityId: Number(entityId), groupId, writable: writable ? 1 : 0 });
+                    rows.push({ entityId: portableId(entityId), groupId, writable: writable ? 1 : 0 });
                 }
             }
 
@@ -530,9 +586,9 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         if (sql.includes("SELECT id, kind, score_id AS scoreId, position, note, icon,"
             + " duration_seconds AS durationSeconds") && sql.includes("FROM set_list_entries")) {
             return this.entries.filter((entry) => {
-                return entry.setListId === Number(params[0]);
+                return entry.setListId === portableId(params[0]);
             }).sort((left, right) => {
-                return left.position - right.position || left.id - right.id;
+                return left.position - right.position || left.id.localeCompare(right.id);
             }).map((entry) => {
                 return {
                     id: entry.id, kind: entry.kind, scoreId: entry.scoreId ?? null, position: entry.position,
@@ -544,13 +600,13 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM set_list_entries WHERE set_list_id = ? AND score_id = ?")) {
             return this.entries.filter((entry) => {
-                return entry.setListId === Number(params[0]) && entry.scoreId === Number(params[1]);
+                return entry.setListId === portableId(params[0]) && entry.scoreId === portableId(params[1]);
             });
         }
 
         if (sql.includes("SELECT score_id AS scoreId, note, icon FROM set_list_entries")) {
             return this.entries.filter((entry) => {
-                return entry.setListId === Number(params[0]) && entry.kind === kindOf(params[1])
+                return entry.setListId === portableId(params[0]) && entry.kind === kindOf(params[1])
                     && entry.scoreId !== undefined;
             }).map((entry) => {
                 return {
@@ -561,7 +617,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("MAX(position)") && sql.includes("FROM set_list_entries")) {
             const positions = this.entries.filter((entry) => {
-                return entry.setListId === Number(params[0]);
+                return entry.setListId === portableId(params[0]);
             }).map((entry) => {
                 return entry.position;
             });
@@ -571,7 +627,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("SELECT position FROM set_list_entries")) {
             return this.entries.filter((entry) => {
-                return entry.id === Number(params[0]) && entry.setListId === Number(params[1]);
+                return entry.id === portableId(params[0]) && entry.setListId === portableId(params[1]);
             }).map((entry) => {
                 return { position: entry.position };
             });
@@ -579,7 +635,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("SELECT id FROM set_list_entries WHERE set_list_id = ? AND kind = ? AND position = ?")) {
             return this.entries.filter((entry) => {
-                return entry.setListId === Number(params[0]) && entry.kind === kindOf(params[1])
+                return entry.setListId === portableId(params[0]) && entry.kind === kindOf(params[1])
                     && entry.position === Number(params[2]);
             }).map((entry) => {
                 return { id: entry.id };
@@ -588,7 +644,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM score_tags WHERE tag_id IN")) {
             return this.scoreTags.filter((entry) => {
-                return params.map(Number).includes(entry.tagId);
+                return params.map(portableId).includes(entry.tagId);
             }).map((entry) => {
                 return { tagId: entry.tagId, scoreId: entry.scoreId };
             });
@@ -596,15 +652,23 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM score_tags WHERE tag_id = ?")) {
             return this.scoreTags.filter((entry) => {
-                return entry.tagId === Number(params[0]);
+                return entry.tagId === portableId(params[0]);
             }).map((entry) => {
                 return { scoreId: entry.scoreId };
             });
         }
 
+        if (sql.includes("COUNT(*) AS cnt FROM score_tags WHERE score_id = ? AND tag_id = ?")) {
+            const cnt = this.scoreTags.filter((entry) => {
+                return entry.scoreId === portableId(params[0]) && entry.tagId === portableId(params[1]);
+            }).length;
+
+            return [{ cnt }];
+        }
+
         if (sql.includes("FROM score_tags WHERE score_id = ? AND tag_id = ?")) {
             return this.scoreTags.filter((entry) => {
-                return entry.scoreId === Number(params[0]) && entry.tagId === Number(params[1]);
+                return entry.scoreId === portableId(params[0]) && entry.tagId === portableId(params[1]);
             }).map((entry) => {
                 return { scoreId: entry.scoreId };
             });
@@ -612,7 +676,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM score_tags WHERE score_id IN")) {
             return this.scoreTags.filter((entry) => {
-                return params.map(Number).includes(entry.scoreId);
+                return params.map(portableId).includes(entry.scoreId);
             }).map((entry) => {
                 return { scoreId: entry.scoreId, tagId: entry.tagId };
             });
@@ -626,7 +690,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("SELECT id, content FROM scores WHERE id IN")) {
             return this.scores.filter((score) => {
-                return params.map(Number).includes(score.id);
+                return params.map(portableId).includes(score.id);
             }).map((score) => {
                 return { id: score.id, content: "" };
             });
@@ -634,7 +698,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM scores WHERE id IN")) {
             return this.scores.filter((score) => {
-                return params.map(Number).includes(score.id);
+                return params.map(portableId).includes(score.id);
             }).map((score) => {
                 return { id: score.id, name: score.name };
             });
@@ -642,7 +706,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM scores WHERE id = ?")) {
             return this.scores.filter((score) => {
-                return score.id === Number(params[0]);
+                return score.id === portableId(params[0]);
             }).map((score) => {
                 return { id: score.id, name: score.name };
             });
@@ -660,13 +724,13 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
                     return candidate.id === entry.tagId;
                 });
 
-                return tag?.name === String(params[0]) && (tag.groupId ?? 0) === Number(params[1]);
+                return tag?.name === String(params[0]) && tag.ownerGroupId === nullablePortableId(params[1]);
             });
         }
 
         if (sql.includes("FROM set_lists WHERE tag_id = ?")) {
             return this.setLists.filter((entry) => {
-                return entry.tagId === Number(params[0]);
+                return entry.tagId === portableId(params[0]);
             }).map((entry) => {
                 return { ...entry };
             });
@@ -674,7 +738,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM set_lists WHERE id = ?")) {
             return this.setLists.filter((entry) => {
-                return entry.id === Number(params[0]);
+                return entry.id === portableId(params[0]);
             }).map((entry) => {
                 return { ...entry };
             });
@@ -682,7 +746,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.includes("FROM set_lists") && sql.includes("t.owner_user_id = ?")) {
             const tag = this.tags.find((entry) => {
-                return entry.name === String(params[0]) && entry.ownerUserId === Number(params[1]);
+                return entry.name === String(params[0]) && entry.ownerUserId === portableId(params[1]);
             });
 
             return tag === undefined ? [] : this.setLists.filter((entry) => {
@@ -704,9 +768,9 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
     private apply(sql: string, params: unknown[]): number {
         if (sql.startsWith("INSERT INTO permissions") && sql.includes("SELECT")) {
             const entityType = String(params[0]);
-            const ownerId = Number(params[1]);
+            const ownerId = portableId(params[1]);
             const name = String(params[2]);
-            const creatorId = Number(params[3]);
+            const creatorId = portableId(params[3]);
             const tag = this.tags.find((entry) => {
                 return entry.name === name && entry.ownerUserId === creatorId;
             });
@@ -722,22 +786,22 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO permissions")) {
-            this.owners.set(`${String(params[0])}:${Number(params[1])}`, Number(params[2]));
+            this.owners.set(`${String(params[0])}:${portableId(params[1])}`, nullablePortableId(params[2]));
 
             return 1;
         }
 
         if (sql.startsWith("DELETE FROM permissions")) {
-            this.owners.delete(`${String(params[0])}:${Number(params[1])}`);
+            this.owners.delete(`${String(params[0])}:${portableId(params[1])}`);
 
             return 1;
         }
 
         if (sql.startsWith("INSERT INTO entity_groups") && sql.includes("SELECT")) {
             const entityType = String(params[0]);
-            const groupId = Number(params[1]);
+            const groupId = portableId(params[1]);
             const name = String(params[2]);
-            const creatorId = Number(params[3]);
+            const creatorId = portableId(params[3]);
             const tag = this.tags.find((entry) => {
                 return entry.name === name && entry.ownerUserId === creatorId;
             });
@@ -748,7 +812,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
             }
 
             const key = `${entityType}:${list.id}`;
-            const grants = this.grants.get(key) ?? new Map<number, boolean>();
+            const grants = this.grants.get(key) ?? new Map<PortableId, boolean>();
             grants.set(groupId, grants.get(groupId) ?? false);
             this.grants.set(key, grants);
 
@@ -756,9 +820,9 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO entity_groups")) {
-            const key = `${String(params[0])}:${Number(params[1])}`;
-            const grants = this.grants.get(key) ?? new Map<number, boolean>();
-            const groupId = Number(params[2]);
+            const key = `${String(params[0])}:${portableId(params[1])}`;
+            const grants = this.grants.get(key) ?? new Map<PortableId, boolean>();
+            const groupId = portableId(params[2]);
             const writable = sql.includes("writable = 0") ? false : Boolean(params[3]);
 
             grants.set(groupId, writable || (grants.get(groupId) ?? false));
@@ -768,10 +832,10 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("DELETE FROM entity_groups")) {
-            const key = `${String(params[0])}:${Number(params[1])}`;
+            const key = `${String(params[0])}:${portableId(params[1])}`;
 
             if (params.length > 2) {
-                this.grants.get(key)?.delete(Number(params[2]));
+                this.grants.get(key)?.delete(portableId(params[2]));
             } else {
                 this.grants.delete(key);
             }
@@ -780,15 +844,15 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO tags")) {
-            const tagId = this.nextTagId++;
+            const tagId = portableId(params[0]);
             const privateTag = sql.includes("owner_user_id");
             this.tags.push({
                 id: tagId,
-                name: String(params[0]),
-                colorIndex: privateTag ? 0 : Number(params[1]),
-                ownerUserId: privateTag ? Number(params[1]) : null,
-                ownerGroupId: privateTag || params[1] === null ? null : Number(params[1]),
-                systemKey: null,
+                name: String(params[1]),
+                colorIndex: Number(params[2]),
+                ownerUserId: privateTag ? portableId(params[3]) : null,
+                ownerGroupId: privateTag || params[3] === null ? null : portableId(params[3]),
+                instrumentId: null,
             });
 
             return 1;
@@ -796,7 +860,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.startsWith("UPDATE tags SET name")) {
             const tag = this.tags.find((entry) => {
-                return entry.id === Number(params[params.length - 1]);
+                return entry.id === portableId(params[params.length - 1]);
             });
 
             if (tag) {
@@ -810,11 +874,11 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.startsWith("UPDATE tags SET color_index")) {
             const tag = this.tags.find((entry) => {
-                return entry.name === String(params[1]) && entry.ownerUserId === Number(params[2]);
+                return entry.id === portableId(params[1]);
             });
 
             if (tag) {
-                tag.colorIndex = tag.id % Number(params[0]);
+                tag.colorIndex = Number(params[0]);
 
                 return 1;
             }
@@ -823,7 +887,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("DELETE FROM tags")) {
-            const tagId = Number(params[0]);
+            const tagId = portableId(params[0]);
             const list = this.listOfTag(tagId);
 
             this.tags.splice(0, this.tags.length, ...this.tags.filter((entry) => {
@@ -846,21 +910,23 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO set_lists")) {
+            const listId = portableId(params[0]);
+            const tagId = portableId(params[1]);
             const tag = this.tags.find((entry) => {
-                return entry.name === String(params[0]) && entry.ownerUserId === Number(params[1]);
+                return entry.id === tagId;
             });
 
             if (tag === undefined) {
                 return 0;
             }
 
-            this.setLists.push({ id: this.nextListId++, tagId: tag.id, revision: 1 });
+            this.setLists.push({ id: listId, tagId: tag.id, revision: 1 });
 
             return 1;
         }
 
         if (sql.startsWith("DELETE FROM set_lists")) {
-            const listId = Number(params[0]);
+            const listId = portableId(params[0]);
 
             this.setLists.splice(0, this.setLists.length, ...this.setLists.filter((entry) => {
                 return entry.id !== listId;
@@ -871,7 +937,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.startsWith("UPDATE set_lists SET revision") && sql.includes("AND revision = ?")) {
             const list = this.setLists.find((entry) => {
-                return entry.id === Number(params[0]) && entry.revision === Number(params[1]);
+                return entry.id === portableId(params[0]) && entry.revision === Number(params[1]);
             });
 
             if (list === undefined) {
@@ -885,7 +951,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.startsWith("UPDATE set_lists SET revision")) {
             const list = this.setLists.find((entry) => {
-                return entry.id === Number(params[0]);
+                return entry.id === portableId(params[0]);
             });
 
             if (list === undefined) {
@@ -898,8 +964,8 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO score_tags") || sql.startsWith("INSERT IGNORE INTO score_tags")) {
-            const scoreIdValue = Number(params[0]);
-            const tagId = Number(params[1]);
+            const scoreIdValue = portableId(params[0]);
+            const tagId = portableId(params[1]);
             const known = this.scoreTags.some((entry) => {
                 return entry.scoreId === scoreIdValue && entry.tagId === tagId;
             });
@@ -917,7 +983,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
             const before = this.scoreTags.length;
 
             this.scoreTags.splice(0, this.scoreTags.length, ...this.scoreTags.filter((entry) => {
-                return !(entry.scoreId === Number(params[0]) && entry.tagId === Number(params[1]));
+                return !(entry.scoreId === portableId(params[0]) && entry.tagId === portableId(params[1]));
             }));
 
             return before - this.scoreTags.length;
@@ -927,7 +993,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
             const before = this.entries.length;
 
             this.entries.splice(0, this.entries.length, ...this.entries.filter((entry) => {
-                return !(entry.setListId === Number(params[0]) && entry.scoreId === Number(params[1]));
+                return !(entry.setListId === portableId(params[0]) && entry.scoreId === portableId(params[1]));
             }));
 
             return before - this.entries.length;
@@ -937,7 +1003,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
             const before = this.entries.length;
 
             this.entries.splice(0, this.entries.length, ...this.entries.filter((entry) => {
-                return !(entry.id === Number(params[0]) && entry.setListId === Number(params[1])
+                return !(entry.id === portableId(params[0]) && entry.setListId === portableId(params[1])
                     && entry.kind === kindOf(params[2]));
             }));
 
@@ -945,7 +1011,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("DELETE FROM set_list_entries")) {
-            const setListId = Number(params[0]);
+            const setListId = portableId(params[0]);
             const before = this.entries.length;
 
             this.entries.splice(0, this.entries.length, ...this.entries.filter((entry) => {
@@ -956,7 +1022,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("UPDATE set_list_entries SET position = position + 1")) {
-            const setListId = Number(params[0]);
+            const setListId = portableId(params[0]);
             const from = Number(params[1]);
 
             this.entries.forEach((entry) => {
@@ -969,11 +1035,11 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("UPDATE set_list_entries SET position = ?")) {
-            const setListId = Number(params[2]);
+            const setListId = portableId(params[2]);
 
             for (let index = 0; index + 2 < params.length; index += 3) {
                 const entry = this.entries.find((candidate) => {
-                    return candidate.id === Number(params[index + 1]) && candidate.setListId === setListId;
+                    return candidate.id === portableId(params[index + 1]) && candidate.setListId === setListId;
                 });
 
                 if (entry !== undefined) {
@@ -986,7 +1052,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
         if (sql.startsWith("UPDATE set_list_entries SET note = ?")) {
             const entry = this.entries.find((candidate) => {
-                return candidate.setListId === Number(params[2]) && candidate.scoreId === Number(params[3]);
+                return candidate.setListId === portableId(params[2]) && candidate.scoreId === portableId(params[3]);
             });
 
             if (entry === undefined) {
@@ -1000,15 +1066,15 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("INSERT INTO set_list_entries")) {
-            // An element: list, kind, position, note, icon, duration.
+            // An element: entry id, list, kind, position, note, icon, duration.
             this.entries.push({
-                id: this.nextEntryId++,
-                setListId: Number(params[0]),
-                kind: kindOf(params[1]),
-                position: Number(params[2]),
-                note: params[3] === null ? undefined : String(params[3]),
-                icon: params[4] === null ? undefined : String(params[4]),
-                durationSeconds: params[5] === null ? undefined : Number(params[5]),
+                id: portableId(params[0]),
+                setListId: portableId(params[1]),
+                kind: kindOf(params[2]),
+                position: Number(params[3]),
+                note: params[4] === null ? undefined : String(params[4]),
+                icon: params[5] === null ? undefined : String(params[5]),
+                durationSeconds: params[6] === null ? undefined : Number(params[6]),
             });
 
             return 1;
@@ -1017,10 +1083,11 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
         if (sql.startsWith("INSERT IGNORE INTO set_list_entries")) {
             let added = 0;
 
-            for (let index = 0; index + 3 < params.length; index += 4) {
-                const setListId = Number(params[index]);
-                const scoreIdValue = Number(params[index + 2]);
-                const position = Number(params[index + 3]);
+            for (let index = 0; index + 4 < params.length; index += 5) {
+                const entryId = portableId(params[index]);
+                const setListId = portableId(params[index + 1]);
+                const scoreIdValue = portableId(params[index + 3]);
+                const position = Number(params[index + 4]);
                 const known = this.entries.some((entry) => {
                     return entry.setListId === setListId && entry.scoreId === scoreIdValue;
                 });
@@ -1029,7 +1096,7 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
                     return score.id === scoreIdValue;
                 })) {
                     this.entries.push({
-                        id: this.nextEntryId++, setListId, kind: SetListEntryKind.Score, scoreId: scoreIdValue,
+                        id: entryId, setListId, kind: SetListEntryKind.Score, scoreId: scoreIdValue,
                         position,
                     });
                     added++;

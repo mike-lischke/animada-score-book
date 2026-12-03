@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 /** One inner slot of the nested triplet, a 36th of the bar. */
@@ -32,7 +33,7 @@ const nestedTupletSnapshot = () => {
         timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 300,
-            instrumentId: "a",
+            instrumentId: instrumentIdOf("a"),
             measures: [{
                 number: 1,
                 meter: { beats: 4, beatUnits: 4 },

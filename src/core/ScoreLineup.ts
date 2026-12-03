@@ -4,6 +4,7 @@
  */
 
 import { ScoreLineupStatus, type IScoreLineup, type IScoreLineupTrack } from "./DatabaseTypes.js";
+import { PortableIds } from "../supplement/PortableIds.js";
 import { isPackedArrangement } from "./serialisation/snapshot-packing.js";
 import { isNaturalNumber, isReadableSnapshotVersion } from "./serialisation/snapshots.js";
 
@@ -55,7 +56,7 @@ export class ScoreLineup {
     }
 
     /**
-     * @param track One packed track, which holds its id and its instrument type id first.
+     * @param track One packed track, which holds its id and its instrument ID first.
      *
      * @returns The track entry, or undefined when the packed track does not hold both.
      */
@@ -64,16 +65,17 @@ export class ScoreLineup {
             return undefined;
         }
 
-        const [trackId, instrumentTypeId] = track as unknown[];
+        const [trackId, instrumentId] = track as unknown[];
         if (typeof trackId !== "number" || !Number.isInteger(trackId)) {
             return undefined;
         }
 
-        if (typeof instrumentTypeId !== "string" || instrumentTypeId.length === 0) {
+        // Content of schema 7 or older names the instrument by its BananaDrum key, which is no instrument ID.
+        if (!PortableIds.isPortableId(instrumentId)) {
             return undefined;
         }
 
-        return { trackId, instrumentTypeId };
+        return { trackId, instrumentId };
     }
 
     private static unavailable(status: ScoreLineupStatus): IScoreLineup {

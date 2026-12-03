@@ -5,6 +5,7 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { Auth, type ITokenPayload, LoginAuditEvent, EntityType } from "./Auth.js";
 import { EmailConfirmation, type IPendingConfirmation } from "./EmailConfirmation.js";
 import { ConfirmationReason, Mailer } from "./Mailer.js";
@@ -36,7 +37,7 @@ export class AuthRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query<{
-            id: number; email: string; passwordHash: string;
+            id: PortableId; email: string; passwordHash: string;
             displayName: string; emailVerified: number | boolean;
         }>(
             "SELECT id, email, password_hash AS passwordHash, display_name AS displayName," +
@@ -161,7 +162,7 @@ export class AuthRoutes {
             return;
         }
 
-        const users = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const users = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM users WHERE email = ?",
             [email],
         );
@@ -263,7 +264,7 @@ export class AuthRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query<{
-            id: number; name: string; passwordHash: string | null;
+            id: PortableId; name: string; passwordHash: string | null;
         }>(
             "SELECT id, name, password_hash AS passwordHash FROM `groups` WHERE name = ?",
             [groupName],
@@ -290,7 +291,7 @@ export class AuthRoutes {
         this.ctx.clearRateLimit(rlKey);
 
         const anonRows = await this.ctx.auth.adapter.query<{
-            id: number; email: string; displayName: string;
+            id: PortableId; email: string; displayName: string;
         }>(
             "SELECT id, email, display_name AS displayName FROM users WHERE email = ?",
             [Auth.anonymousEmail],
@@ -356,7 +357,7 @@ export class AuthRoutes {
             return;
         }
 
-        const rows = await this.ctx.auth.adapter.query<{ id: number; email: string; }>(
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; email: string; }>(
             "SELECT id, email FROM users WHERE id = ?",
             [result.userId],
         );
@@ -422,7 +423,7 @@ export class AuthRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query<{
-            id: number; email: string; displayName: string;
+            id: PortableId; email: string; displayName: string;
         }>(
             "SELECT id, email, display_name AS displayName FROM users WHERE id = ?",
             [user.userId],
@@ -450,9 +451,9 @@ export class AuthRoutes {
             this.groupIdsOf(dbUser.id, user.authType === "group" ? user.groupId : undefined),
         ]);
 
-        let group: { id: number; name: string; } | undefined;
+        let group: { id: PortableId; name: string; } | undefined;
         if (user.authType === "group" && user.groupId !== undefined) {
-            const groupRows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+            const groupRows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
                 "SELECT id, name FROM `groups` WHERE id = ?",
                 [user.groupId],
             );
@@ -580,7 +581,7 @@ export class AuthRoutes {
      * @returns The session payload of the now confirmed account, or the reason it cannot be confirmed.
      */
     private async confirmAdminCreatedAccount(email: string): Promise<IConfirmationOutcome> {
-        const rows = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM users WHERE email = ?",
             [email],
         );
@@ -609,7 +610,7 @@ export class AuthRoutes {
             return { error: "The registration this link belongs to is incomplete." };
         }
 
-        const existing = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const existing = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM users WHERE email = ?",
             [pending.email],
         );
@@ -618,13 +619,15 @@ export class AuthRoutes {
             return { error: "That email address is already registered." };
         }
 
-        const created = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO users (email, password_hash, display_name, email_verified, email_verified_at)" +
-            " VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)",
-            [pending.email, pending.passwordHash, pending.displayName ?? pending.email],
-        );
+        const { id } = await PortableIds.withGeneratedIdRetry(async (userId) => {
+            await this.ctx.auth.adapter.execute(
+                "INSERT INTO users (id, email, password_hash, display_name, email_verified, email_verified_at)" +
+                " VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)",
+                [userId, pending.email, pending.passwordHash, pending.displayName ?? pending.email],
+            );
+        });
 
-        return { payload: { userId: created.insertId, email: pending.email, isAdmin: false } };
+        return { payload: { userId: id, email: pending.email, isAdmin: false } };
     }
 
     /**
@@ -652,8 +655,8 @@ export class AuthRoutes {
     }
 
     /**
-     * Creates the first account of an installation: the administrator, the built-in Admins and World groups, the
-     * initial group, and ownership of every entity that has none yet.
+     * Creates the first account of an installation: the administrator as a member of the Admins group the baseline
+     * schema holds, the initial group, and ownership of every entity that has none yet.
      *
      * @param email The address of the administrator.
      * @param passwordHash The already hashed password.
@@ -663,54 +666,44 @@ export class AuthRoutes {
      * @returns The id of the created administrator.
      */
     private async createInitialAdminAccount(email: string, passwordHash: string, displayName: string,
-        groupName: string): Promise<number> {
-        const result = await this.ctx.auth.adapter.insertReturningId(
-            `INSERT INTO users (email, password_hash, display_name, email_verified, email_verified_at)
-         VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)`,
-            [email, passwordHash, displayName],
-        );
+        groupName: string): Promise<PortableId> {
+        const adminGroupId = await this.ctx.auth.getAdminGroupId();
+        if (adminGroupId === undefined) {
+            throw new Error(`The database holds no "${Auth.adminGroupName}" group; the baseline schema is incomplete.`);
+        }
 
-        const adminGroupResult = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO `groups` (name, description) VALUES (?, ?)",
-            [Auth.adminGroupName, "System administrators with full access"],
-        );
+        const { id: userId } = await PortableIds.withGeneratedIdRetry(async (id) => {
+            await this.ctx.auth.adapter.execute(
+                `INSERT INTO users (id, email, password_hash, display_name, email_verified, email_verified_at)
+                 VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)`,
+                [id, email, passwordHash, displayName],
+            );
+        });
 
         await this.ctx.auth.adapter.execute(
             "INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)",
-            [result.insertId, adminGroupResult.insertId],
+            [userId, adminGroupId],
         );
 
-        // The system tags - one per instrument type and the demo marker - are the administrators' vocabulary, so the
-        // Admins group owns them from here on. They stay visible to everybody through their system_key. The scope
-        // column mirrors the owner, which is what the unique key over the name runs on.
-        await this.ctx.auth.adapter.execute(
-            "UPDATE tags SET owner_group_id = ?, name_group_scope = ? "
-            + "WHERE system_key IS NOT NULL AND owner_group_id IS NULL",
-            [adminGroupResult.insertId, adminGroupResult.insertId],
-        );
-
-        await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO `groups` (name, description, color_index) VALUES (?, ?, ?)",
-            [Auth.worldGroupName, "Public access — everyone can read", 11],
-        );
-
-        const defaultGroupRows = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const defaultGroupRows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM `groups` WHERE name = ?", [groupName],
         );
 
-        let defaultGroupId: number;
+        let defaultGroupId: PortableId;
 
         if (defaultGroupRows.length > 0) {
             defaultGroupId = defaultGroupRows[0].id;
         } else {
-            const agResult = await this.ctx.auth.adapter.insertReturningId(
-                "INSERT INTO `groups` (name, description, color_index) VALUES (?, ?, ?)",
-                [groupName, "", 3],
-            );
-            defaultGroupId = agResult.insertId;
+            const createdGroup = await PortableIds.withGeneratedIdRetry(async (id) => {
+                await this.ctx.auth.adapter.execute(
+                    "INSERT INTO `groups` (id, name, description, color_index) VALUES (?, ?, ?, ?)",
+                    [id, groupName, "", 3],
+                );
+            });
+            defaultGroupId = createdGroup.id;
         }
 
-        const orphanScores = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const orphanScores = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             `SELECT s.id FROM scores s
          WHERE NOT EXISTS (
              SELECT 1 FROM permissions p
@@ -719,7 +712,7 @@ export class AuthRoutes {
         );
 
         for (const s of orphanScores) {
-            await this.ctx.auth.setOwner(EntityType.Score, s.id, result.insertId);
+            await this.ctx.auth.setOwner(EntityType.Score, s.id, userId);
 
             if (defaultGroupId) {
                 await this.ctx.auth.addEntityGroup(EntityType.Score, s.id, defaultGroupId, false);
@@ -729,9 +722,9 @@ export class AuthRoutes {
         console.log(
             `Assigned permissions: ${orphanScores.length} scores → owner=${email}, group=${groupName}.`,
         );
-        console.log(`Initial admin user created: id=${result.insertId}, email=${email}.`);
+        console.log(`Initial admin user created: id=${userId}, email=${email}.`);
 
-        return result.insertId;
+        return userId;
     }
 
     /**
@@ -812,13 +805,13 @@ export class AuthRoutes {
      *
      * @returns The ids of the groups the session belongs to.
      */
-    private async groupIdsOf(userId: number, sessionGroupId?: number): Promise<number[]> {
+    private async groupIdsOf(userId: PortableId, sessionGroupId?: PortableId): Promise<PortableId[]> {
         // A group session carries only the group it logged in through, not the memberships of its account.
         if (sessionGroupId !== undefined) {
             return [sessionGroupId];
         }
 
-        const rows = await this.ctx.auth.adapter.query<{ groupId: number; }>(
+        const rows = await this.ctx.auth.adapter.query<{ groupId: PortableId; }>(
             "SELECT group_id AS groupId FROM user_groups WHERE user_id = ?",
             [userId],
         );

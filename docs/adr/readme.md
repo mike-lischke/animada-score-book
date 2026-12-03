@@ -41,3 +41,5 @@ ADRs document only durable, cross-module decisions or invariants that would be h
 | ADR-0020 | accepted | Publish one mutation signal per edit and one view-only signal for measure layout | arrangement edits, undo recording, autosave, viewer refresh, measure resize, new requisitions |
 | ADR-0021 | accepted | Derive the step grid from the meter instead of storing it | step resolution, grid construction, meter, note addressing, subdivisions, snapshots, migration, auto-scroll |
 | ADR-0022 | accepted | Support one SQL dialect, the one MySQL and MariaDB share | database engine, adapter, SQL dialect, PostgreSQL, migrations, seed data, backend configuration |
+| ADR-0023 | accepted | Give portable objects stable 96-bit IDs | object identity, database keys, API, arrangement snapshots, seeds, backup and restore |
+| ADR-0024 | accepted | Publish Demo-tagged scores through an explicit World read grant | Demo catalog, tags, score permissions, World visibility, publication |

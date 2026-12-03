@@ -37,6 +37,51 @@ Copy the upload directory as well if files were ever uploaded:
 tar -czf animada-uploads-$(date +%F).tar.gz public/uploads
 ```
 
+## Content Archives
+
+An administrator can move the content of one installation into another working installation as a single JSON file,
+without a database dump. The `Backup & Restore` entry in the user menu opens the workflow; the backend checks the
+administrator role on every call.
+
+An archive contains scores with their packed content, set lists with their running order, groups, instruments, tags,
+tag assignments and permission grants. It contains **no accounts**, no memberships, no passwords, no sessions, no
+score locks and no files from `public/uploads`, so it cannot recreate a login or make anybody an administrator.
+
+### Exporting
+
+Choose `Download Archive`. The backend reads every section on one consistent database snapshot, so the file describes
+a single point in time. An archive is limited to 256 MiB and 500 000 records per section.
+
+### Restoring
+
+1. Choose the archive file and the areas to restore; all of them are selected by default.
+2. Choose `Preview Restore`. The dialog scrolls to the result once it is ready.
+   A table shows how many objects in each area would be created, reused or bound.
+   Badges show the total number of objects and how many would be created, and the number of unresolved blocking
+   conflicts; notes appear below the table. Objects that the selected areas pull in are listed with the object that
+   required them, so a set list explains the scores and tags it brings along.
+   Nothing is written during a preview.
+3. A blocking conflict identifies the object by name and ID and explains the next step. Where binding is supported,
+   choose `Use destination object`; the preview refreshes automatically. Equal names never establish identity.
+   A tag whose instrument already has a tag in the
+   destination is bound to that tag automatically, because the database keeps one tag per instrument.
+4. `Apply Confirmed Plan` asks for confirmation and then writes everything in one transaction. If the destination
+   changed since the preview, the apply is refused as stale, and a new preview is required. A failure rolls the whole
+   restore back.
+
+Admins and World are supplied by the destination and cannot be imported or bound. If an older archive contains the
+matching built-in group records, the preview notes that the destination's groups will be used instead. A group whose
+reserved name and ID do not match remains a conflict; correct it at the source before creating a new archive.
+
+Imported scores and set lists belong to the administrator who applies the archive, and a formerly private tag becomes
+private to that account. Existing content is never overwritten, and the same plan cannot be applied twice.
+
+### What a content archive is not
+
+It complements a database dump; it does not replace one. It carries no schema, no migration history, no login audit,
+no sessions, no score locks and no uploaded images, and it cannot repair a damaged installation. The target has to be
+a working installation with an administrator, the built-in Admins and World groups, and the deployment assets.
+
 ## Restoring
 
 1. Stop the backend.

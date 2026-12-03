@@ -10,6 +10,7 @@ import {
 } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot } from "../../src/core/types/general.js";
+import { bateriaInstrumentKeys, instrumentIdOf } from "../instrument-ids.js";
 import { readStoredCurrentScore, routeApi } from "./e2e-test-helpers.js";
 
 /** One bar holding nothing but a whole rest, so every entry shifts the rest to the right. */
@@ -19,7 +20,7 @@ const wholeRestSnapshot: IArrangementSnapshot = {
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 200,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },
@@ -94,12 +95,12 @@ test.describe("staff entry at the end of the last measure", () => {
         }
 
         await expect.poll(async () => {
-            const stored = tryParsePackedArrangement(await readStoredCurrentScore(page));
+            const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys);
 
             return stored?.timeParams.length;
         }).toBe(2);
 
-        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page))!;
+        const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys)!;
         expect(stored.tracks[0].measures[0].events).toHaveLength(8);
         expect(stored.tracks[0].measures[1].events).toEqual([
             { start: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 1 } },

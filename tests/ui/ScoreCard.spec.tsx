@@ -13,6 +13,9 @@ import {
 } from "../../src/core/ScoreBookDataModel.js";
 import { ScoreCard } from "../../src/ui/ScoreCard.js";
 import { createInstrument } from "../unit-test-helpers.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 const caixa: ISbDmInstrument = {
     ...createInstrument("5", 5),
@@ -37,10 +40,10 @@ const instruments: ISbDmInstrument[] = [caixa, surdo];
  *
  * @returns A score entry as the collection hands it to a card.
  */
-const createScore = (lineup?: IScoreLineup, tagIds: number[] = []): ISbDmScore => {
+const createScore = (lineup?: IScoreLineup, tagIds: Array<ReturnType<typeof id>> = []): ISbDmScore => {
     return {
         type: SbDmEntityType.Score,
-        id: 42,
+        id: id(42),
         name: "Samba Enredo",
         content: "",
         tagIds,
@@ -53,13 +56,13 @@ const createScore = (lineup?: IScoreLineup, tagIds: number[] = []): ISbDmScore =
 const twoTracks: IScoreLineup = {
     status: ScoreLineupStatus.Ok,
     tracks: [
-        { trackId: 1, instrumentTypeId: "5" },
-        { trackId: 2, instrumentTypeId: "5" },
-        { trackId: 3, instrumentTypeId: "7" },
+        { trackId: 1, instrumentId: caixa.id },
+        { trackId: 2, instrumentId: caixa.id },
+        { trackId: 3, instrumentId: surdo.id },
     ],
 };
 
-const userTags: ITag[] = [{ id: 11, caption: "Wettkampf", colorIndex: 1 }];
+const userTags: ITag[] = [{ id: id(11), caption: "Wettkampf", colorIndex: 1 }];
 
 describe("ScoreCard", { concurrent: false }, () => {
     let renderResult: RenderResult | null;
@@ -337,7 +340,7 @@ describe("ScoreCard", { concurrent: false }, () => {
 
     it("reports a tag the caller picks from the completions", () => {
         const score = createScore(twoTracks);
-        const handlers = renderCard(score, false, userTags, [{ caption: "Coco", tagId: 12 }], true, true);
+        const handlers = renderCard(score, false, userTags, [{ caption: "Coco", tagId: id(12) }], true, true);
 
         const input = renderResult!.container.querySelector<HTMLInputElement>(".score-card-tags .tag-input-field");
         expect(input).toBeTruthy();
@@ -345,7 +348,7 @@ describe("ScoreCard", { concurrent: false }, () => {
         fireEvent.input(input!, { target: { value: "Coco" } });
         fireEvent.keyDown(input!, { key: "Enter" });
 
-        expect(handlers.onTagAdd).toHaveBeenCalledWith(score, 12);
+        expect(handlers.onTagAdd).toHaveBeenCalledWith(score, id(12));
     });
 
     it("reports a tag that is taken off through its close button", () => {
@@ -358,11 +361,12 @@ describe("ScoreCard", { concurrent: false }, () => {
 
         closeButton!.click();
 
-        expect(handlers.onTagRemove).toHaveBeenCalledWith(score, 11);
+        expect(handlers.onTagRemove).toHaveBeenCalledWith(score, id(11));
     });
 
     it("keeps a locked tag without a close button", () => {
-        renderCard(createScore(twoTracks), false, [{ id: 8, caption: "Demo Score", colorIndex: 1, locked: true }], [],
+        renderCard(createScore(twoTracks), false,
+            [{ id: id(8), caption: "Demo Score", colorIndex: 1, locked: true }], [],
             true, true);
 
         expect(renderResult!.container.textContent).toContain("Demo Score");
@@ -371,7 +375,7 @@ describe("ScoreCard", { concurrent: false }, () => {
 
     it("clears its tag entry on Escape instead of letting the key reach the window", () => {
         const score = createScore(twoTracks);
-        renderCard(score, false, userTags, [{ caption: "Coco", tagId: 12 }], true, true);
+        renderCard(score, false, userTags, [{ caption: "Coco", tagId: id(12) }], true, true);
 
         const input = renderResult!.container.querySelector<HTMLInputElement>(".score-card-tags .tag-input-field");
         expect(input).toBeTruthy();

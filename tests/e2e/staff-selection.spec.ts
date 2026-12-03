@@ -8,6 +8,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { clickScoreElement, routeApi, showTrackView, viewerZoomScale } from "./e2e-test-helpers.js";
 
 const bolero3Url = "/?t=Bolero%203&a2=6-8.50.1.3-8.8.319ihbrp-4UX1WbY5oS";
@@ -57,7 +58,7 @@ const selectedNoteCount = async (page: Page): Promise<number> => {
 };
 
 /** The id of the instrument the sloped beam fixtures use: the 4-Bell Agogo, whose styles sit on four lines. */
-const fourLineInstrument = "a";
+const fourLineInstrument = instrumentIdOf("a");
 
 /**
  * Builds a one-bar arrangement with beamed sixteenths, each on the staff line its note style gives,
@@ -440,7 +441,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 200,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -511,7 +512,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 300,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -563,7 +564,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 400,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },

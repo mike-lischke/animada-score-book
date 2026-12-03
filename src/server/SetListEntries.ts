@@ -4,6 +4,7 @@
  */
 
 import type { DbRow, IDatabaseAdapter, IDbStatement } from "./database.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 
 /** What a row of a running order stands for. */
 export enum SetListEntryKind {
@@ -16,13 +17,13 @@ export enum SetListEntryKind {
 
 /** One row of a running order, as the database holds it. */
 export interface ISetListEntryRow extends DbRow {
-    id: number;
+    id: PortableId;
 
     /** What the row stands for. The column is a string; the enum is what the code compares with. */
     kind: SetListEntryKind;
 
     /** The score of a score row; absent on an element. */
-    scoreId?: number;
+    scoreId?: PortableId;
 
     position: number;
 
@@ -51,7 +52,7 @@ export class SetListEntries {
      *
      * @returns Every entry of the list in its stored order, elements and score rows alike.
      */
-    public static async read(adapter: IDatabaseAdapter, listId: number): Promise<ISetListEntryRow[]> {
+    public static async read(adapter: IDatabaseAdapter, listId: PortableId): Promise<ISetListEntryRow[]> {
         const rows = await adapter.query<ISetListEntryRow>(
             `SELECT ${entryColumns} FROM set_list_entries WHERE set_list_id = ? ORDER BY position, id`, [listId],
         );
@@ -72,7 +73,7 @@ export class SetListEntries {
      *
      * @returns The ids of the score rows only, which is the stored membership.
      */
-    public static scoreIdsOf(entries: readonly ISetListEntryRow[]): number[] {
+    public static scoreIdsOf(entries: readonly ISetListEntryRow[]): PortableId[] {
         return entries.filter((entry) => {
             return entry.kind === SetListEntryKind.Score && entry.scoreId !== undefined;
         }).map((entry) => {
@@ -88,8 +89,8 @@ export class SetListEntries {
      * @param listId The list whose order changes.
      * @param entryIds The complete order the list is to hold.
      */
-    public static async storeOrder(adapter: IDatabaseAdapter, listId: number,
-        entryIds: readonly number[]): Promise<void> {
+    public static async storeOrder(adapter: IDatabaseAdapter, listId: PortableId,
+        entryIds: readonly PortableId[]): Promise<void> {
         const statements: IDbStatement[] = entryIds.map((entryId, index) => {
             return {
                 sql: "UPDATE set_list_entries SET position = ? WHERE id = ? AND set_list_id = ?",
@@ -113,8 +114,9 @@ export class SetListEntries {
      *
      * @returns The id of the new element.
      */
-    public static async insertElement(adapter: IDatabaseAdapter, listId: number, beforeEntryId: number | undefined,
-        note: string | undefined, icon: string | undefined, durationSeconds: number | undefined): Promise<number> {
+    public static async insertElement(adapter: IDatabaseAdapter, listId: PortableId,
+        beforeEntryId: PortableId | undefined, note: string | undefined, icon: string | undefined,
+        durationSeconds: number | undefined): Promise<PortableId> {
         const position = beforeEntryId === undefined
             ? await SetListEntries.endPosition(adapter, listId)
             : await SetListEntries.positionOf(adapter, listId, beforeEntryId);
@@ -123,28 +125,30 @@ export class SetListEntries {
             throw new Error("The entry the element is dropped on is not part of the list.");
         }
 
-        const statements: IDbStatement[] = [
-            {
-                sql: "UPDATE set_list_entries SET position = position + 1 "
-                    + "WHERE set_list_id = ? AND position >= ?",
-                params: [listId, position],
-            },
-            {
-                sql: "INSERT INTO set_list_entries (set_list_id, kind, position, note, icon, duration_seconds) "
-                    + "VALUES (?, ?, ?, ?, ?, ?)",
-                params: [listId, SetListEntryKind.Element, position, note ?? null, icon ?? null,
-                    durationSeconds ?? null],
-            },
-        ];
+        const { id } = await PortableIds.withGeneratedIdRetry(async (entryId) => {
+            const statements: IDbStatement[] = [
+                {
+                    sql: "UPDATE set_list_entries SET position = position + 1 "
+                        + "WHERE set_list_id = ? AND position >= ?",
+                    params: [listId, position],
+                },
+                {
+                    sql: "INSERT INTO set_list_entries "
+                        + "(id, set_list_id, kind, position, note, icon, duration_seconds) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    params: [entryId, listId, SetListEntryKind.Element, position, note ?? null, icon ?? null,
+                        durationSeconds ?? null],
+                },
+            ];
+            await adapter.executeTransaction(statements);
+        });
 
-        await adapter.executeTransaction(statements);
-
-        const rows = await adapter.query<{ id: number; }>(
+        const rows = await adapter.query<{ id: PortableId; }>(
             "SELECT id FROM set_list_entries WHERE set_list_id = ? AND kind = ? AND position = ?",
             [listId, SetListEntryKind.Element, position],
         );
 
-        return rows[0]?.id ?? 0;
+        return rows[0]?.id ?? id;
     }
 
     /**
@@ -155,7 +159,8 @@ export class SetListEntries {
      * @returns Whether an element with that id was part of the list. A score row is never removed here: membership is
      * the tag assignment.
      */
-    public static async removeElement(adapter: IDatabaseAdapter, listId: number, entryId: number): Promise<boolean> {
+    public static async removeElement(adapter: IDatabaseAdapter, listId: PortableId,
+        entryId: PortableId): Promise<boolean> {
         const result = await adapter.execute(
             "DELETE FROM set_list_entries WHERE id = ? AND set_list_id = ? AND kind = ?",
             [entryId, listId, SetListEntryKind.Element],
@@ -170,7 +175,7 @@ export class SetListEntries {
      *
      * @returns The position an entry appended to the list would take.
      */
-    private static async endPosition(adapter: IDatabaseAdapter, listId: number): Promise<number> {
+    private static async endPosition(adapter: IDatabaseAdapter, listId: PortableId): Promise<number> {
         const rows = await adapter.query<{ position: number; }>(
             "SELECT COALESCE(MAX(position), 0) + 1 AS position FROM set_list_entries WHERE set_list_id = ?",
             [listId],
@@ -186,8 +191,8 @@ export class SetListEntries {
      *
      * @returns Its position, or undefined when the list holds no such entry.
      */
-    private static async positionOf(adapter: IDatabaseAdapter, listId: number,
-        entryId: number): Promise<number | undefined> {
+    private static async positionOf(adapter: IDatabaseAdapter, listId: PortableId,
+        entryId: PortableId): Promise<number | undefined> {
         const rows = await adapter.query<{ position: number; }>(
             "SELECT position FROM set_list_entries WHERE id = ? AND set_list_id = ?", [entryId, listId],
         );

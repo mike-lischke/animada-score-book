@@ -48,7 +48,7 @@ A dialog that is added to `App` later follows the same pattern; an always-mounte
 The `bundle-budget-check` plugin in `vite.config.ts` runs `BundleBudget.verify()` (`build/BundleBudget.ts`) at the end of every `vite build`. It reads `dist/.vite/manifest.json` (`build.manifest`) and fails the build when
 
 - any single emitted file exceeds 500 kB raw — the limit Vite itself warns about, so the warning never gets ignored, or
-- the initial load — entry chunk, its static imports and their CSS — exceeds 210 kB gzip.
+- the initial load — entry chunk, its static imports and their CSS — exceeds 500 kB gzip.
 
 Sizes use decimal kB, like Vite's reporter, so a chunk's number is the same in both outputs. Raw sizes bound the individual chunks; the initial load is measured gzip because that is what the browser downloads. The check stays quiet while the bundle fits — Vite's own chunk table is where to read the sizes — and a violation fails the build with the full size report attached. The font verification behaves the same way: it only speaks up when a font is broken.
 

@@ -13,6 +13,7 @@ import { TagInput, type ITag, type ITagCompletion } from "../components/ui/frame
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 
 /** One AND group of the filter, with the badges and the title text the selector shows for it. */
 export interface IFilterGroup {
@@ -45,8 +46,8 @@ export interface ITagFilterBarProperties extends ICommonUIProperties {
     /** Whether the filter holds any condition, which decides whether Reset does anything. */
     hasFilter: boolean;
 
-    onAddTag: (groupIndex: number, tagId: number) => void;
-    onRemoveTag: (groupIndex: number, tagId: number) => void;
+    onAddTag: (groupIndex: number, tagId: PortableId) => void;
+    onRemoveTag: (groupIndex: number, tagId: PortableId) => void;
     onTextChange: (groupIndex: number, text: string) => void;
     onAddGroup: (groupIndex: number) => void;
     onRemoveGroup: (groupIndex: number) => void;

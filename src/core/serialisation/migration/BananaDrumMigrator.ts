@@ -559,15 +559,19 @@ export class BananaDrumMigrator {
             return candidate.typeId === track.instrumentId;
         });
 
+        if (instrument === undefined) {
+            throw new Error(`Unknown BananaDrum instrument "${track.instrumentId}"`);
+        }
+
         return {
             id: track.id,
-            instrumentId: track.instrumentId,
+            instrumentId: instrument.id,
             measures: BananaDrumMigrator.convertTrackPieces(track, grid, meterBase, pulse, instrument),
         };
     }
 
     private static convertTrackPieces(track: BananaDrumTrack, grid: IBananaDrumGrid, meterBase: Set<number>,
-        pulse: string, instrument: ISbDmInstrument | undefined): ITrackPieceSnapshot[] {
+        pulse: string, instrument: ISbDmInstrument): ITrackPieceSnapshot[] {
         const measures: ITrackPieceSnapshot[] = [];
         const stepsPerBar = grid.stepsPerBar;
 

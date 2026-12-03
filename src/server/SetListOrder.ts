@@ -3,6 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import type { PortableId } from "../supplement/PortableIds.js";
+
 /**
  * The order of one set list: the places of its members, the scores that become members later, and the effect of a
  * caller reordering the part of the list it can see. These are pure rules, so the routes only read and write; they
@@ -17,9 +19,9 @@ export class SetListOrder {
      * appended by ascending id. The tie-breaker is the same for every caller and session, so such a score lands in
      * the same place everywhere; assigning the tag normally appends it right away.
      */
-    public static merge(storedIds: readonly number[], matchingIds: Iterable<number>): number[] {
+    public static merge(storedIds: readonly PortableId[], matchingIds: Iterable<PortableId>): PortableId[] {
         const known = new Set(storedIds);
-        const appended: number[] = [];
+        const appended: PortableId[] = [];
 
         for (const scoreId of matchingIds) {
             if (!known.has(scoreId)) {
@@ -28,7 +30,7 @@ export class SetListOrder {
         }
 
         appended.sort((left, right) => {
-            return left - right;
+            return left < right ? -1 : left > right ? 1 : 0;
         });
 
         return [...storedIds, ...appended];

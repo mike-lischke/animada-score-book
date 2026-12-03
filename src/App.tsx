@@ -40,6 +40,7 @@ import { Label } from "./components/ui/framework/Label.js";
 import { Portal } from "./components/ui/framework/Portal.js";
 import { UIIcon } from "./components/ui/framework/UIIcon.js";
 import { AppStorage, type IUISettings } from "./core/AppStorage.js";
+import { PortableIds, type PortableId } from "./supplement/PortableIds.js";
 import { Arrangement, type IArrangementCreationOptions } from "./core/Arrangement.js";
 import { getSharedAudioContext } from "./core/audio-context.js";
 import { EntryHandoff, EntryMode } from "./core/EntryHandoff.js";
@@ -73,6 +74,7 @@ import { SelectionManager } from "./ui/SelectionManager.js";
 import type { SettingsDialog } from "./ui/SettingsDialog.js";
 import type { ScoreLibrary } from "./ui/ScoreLibrary.js";
 import type { UserGroupEditor } from "./ui/UserGroupEditor.js";
+import type { ArchiveDialog } from "./ui/ArchiveDialog.js";
 import { isMobile } from "./ui/index.js";
 
 // The print document and its preview are only needed while printing, so the initial bundle leaves them out.
@@ -115,6 +117,7 @@ interface IAppDialogs {
     scoreLibrary?: typeof ScoreLibrary;
     settingsDialog?: typeof SettingsDialog;
     userGroupEditor?: typeof UserGroupEditor;
+    archiveDialog?: typeof ArchiveDialog;
     permissionEditor?: typeof PermissionEditor;
     releaseNotesDialog?: typeof ReleaseNotesDialog;
 }
@@ -178,6 +181,7 @@ export class App extends UIComponent<{}, IAppState> {
     private loginDialogRef = createRef<LoginDialog | null>();
     private adminSetupDialogRef = createRef<AdminSetupDialog | null>();
     private userGroupEditorRef = createRef<UserGroupEditor | null>();
+    private archiveDialogRef = createRef<ArchiveDialog | null>();
     private permissionEditorRef = createRef<PermissionEditor | null>();
     private exportDialogRef = createRef<Dialog | null>();
     private valueDialogRef = createRef<ValueDialog | null>();
@@ -708,6 +712,12 @@ export class App extends UIComponent<{}, IAppState> {
                                 ref={this.userGroupEditorRef}
                                 dataModel={this.dataModel}
                                 showUsers={this.dataModel.user?.isAdmin === true}
+                            />
+                        }
+                        {dialogs.archiveDialog &&
+                            <dialogs.archiveDialog
+                                ref={this.archiveDialogRef}
+                                dataModel={this.dataModel}
                             />
                         }
                         {dialogs.permissionEditor &&
@@ -1279,7 +1289,7 @@ export class App extends UIComponent<{}, IAppState> {
             return false;
         }
 
-        const snapshot = tryParsePackedArrangement(carried);
+        const snapshot = tryParsePackedArrangement(carried, this.dataModel.instruments);
         if (!snapshot) {
             console.warn("The demo score could not be read and is dropped.");
 
@@ -1287,6 +1297,7 @@ export class App extends UIComponent<{}, IAppState> {
         }
 
         delete snapshot.scoreId;
+        AppStorage.saveSetting("currentScoreScroll", undefined);
         AppStorage.saveCurrentScore(stringifyPackedArrangement(snapshot));
         void requisitions.execute("showInfo", "Your demo score was carried over into your session.");
 
@@ -1376,7 +1387,8 @@ export class App extends UIComponent<{}, IAppState> {
         this.demoScores = await this.dataModel.listDemoScores();
 
         const stored = AppStorage.loadCurrentScore();
-        const hasStoredScore = stored !== undefined && tryParsePackedArrangement(stored) !== undefined;
+        const hasStoredScore = stored !== undefined
+            && tryParsePackedArrangement(stored, this.dataModel.instruments) !== undefined;
         if (stored !== undefined && !hasStoredScore) {
             // A snapshot this build cannot read is dropped, and the demo starts with its catalog as on a first start.
             AppStorage.clearCurrentScore();
@@ -1426,7 +1438,7 @@ export class App extends UIComponent<{}, IAppState> {
     /**
      * @param id The id of the curated score to open.
      */
-    private async loadScorebookById(id: number): Promise<void> {
+    private async loadScorebookById(id: PortableId): Promise<void> {
         const [score] = await this.dataModel.fetchScoreById(id);
 
         if (!score) {
@@ -1529,8 +1541,8 @@ export class App extends UIComponent<{}, IAppState> {
         } else {
             const scoreIdStr = params.get("score");
             if (scoreIdStr) {
-                const scoreId = Number(scoreIdStr);
-                if (!isNaN(scoreId)) {
+                const scoreId = PortableIds.parsePortableId(scoreIdStr);
+                if (scoreId !== undefined) {
                     const [score, status] = await this.dataModel.fetchScoreById(scoreId);
                     if (score) {
                         this.loadScorebook(score);
@@ -1734,6 +1746,13 @@ export class App extends UIComponent<{}, IAppState> {
                 },
             });
             items.push({
+                label: "Backup & Restore",
+                icon: <Icon src={UIIcon.Server} />,
+                onClick: () => {
+                    void this.openArchiveDialog();
+                },
+            });
+            items.push({
                 label: "Reset Backend",
                 icon: <Icon src={UIIcon.Server} />,
                 onClick: () => {
@@ -1929,7 +1948,7 @@ export class App extends UIComponent<{}, IAppState> {
     }
 
     private handleScoreLibraryAction = async (action: string, data?: ISbDmScore,
-        tagIds?: number[]): Promise<boolean> => {
+        tagIds?: PortableId[]): Promise<boolean> => {
         const { editMode } = this.state;
 
         if (action === "new") {
@@ -2124,7 +2143,7 @@ export class App extends UIComponent<{}, IAppState> {
             // Try to load the last opened score from localStorage, if available and no other source is provided.
             const lastScoreString = AppStorage.loadCurrentScore();
             if (lastScoreString) {
-                resolvedSource = tryParsePackedArrangement(lastScoreString);
+                resolvedSource = tryParsePackedArrangement(lastScoreString, this.dataModel.instruments);
                 if (!resolvedSource) {
                     // An unreadable record is dropped, so the next start begins with a clean score.
                     AppStorage.clearCurrentScore();
@@ -2156,6 +2175,10 @@ export class App extends UIComponent<{}, IAppState> {
 
         if (arrangement.title) {
             document.title = arrangement.title + " - Animada Score Book";
+        }
+
+        if (arrangement.scoreId === undefined && (source !== undefined || resolvedSource === undefined)) {
+            AppStorage.saveSetting("currentScoreScroll", undefined);
         }
 
         AppStorage.saveCurrentScore(
@@ -2319,7 +2342,7 @@ export class App extends UIComponent<{}, IAppState> {
         let result = this.scoreClipboard.paste(entries, { overflowMode, singleNote });
 
         if (result.kind === PasteResultKind.NeedsTrackCreation) {
-            const confirmed = await this.confirmTrackCreation(result.missingInstrumentTypeIds ?? []);
+            const confirmed = await this.confirmTrackCreation(result.missingInstrumentIds ?? []);
             if (confirmed) {
                 result = this.scoreClipboard.paste(entries, { createTrack: true, overflowMode, singleNote });
             }
@@ -2369,11 +2392,11 @@ export class App extends UIComponent<{}, IAppState> {
         }
     }
 
-    private async confirmTrackCreation(missingInstrumentTypeIds: string[]): Promise<boolean> {
-        const names = missingInstrumentTypeIds.map((typeId) => {
+    private async confirmTrackCreation(missingInstrumentIds: PortableId[]): Promise<boolean> {
+        const names = missingInstrumentIds.map((instrumentId) => {
             return this.dataModel.instruments.find((instrument) => {
-                return instrument.typeId === typeId;
-            })?.displayName ?? typeId;
+                return instrument.id === instrumentId;
+            })?.displayName ?? instrumentId;
         }).join(", ");
 
         const closure = await this.confirmDialogRef.current?.show(
@@ -2471,13 +2494,15 @@ export class App extends UIComponent<{}, IAppState> {
 
         AppStorage.saveSetting("editMode", false);
 
-        const { lockToken } = this.state;
+        const { lockToken } = this.dataModel;
 
         if (lockToken) {
             const arrangement = this.dataModel.arrangement;
 
             if (arrangement) {
-                await this.dataModel.unlockScore(arrangement.id, lockToken);
+                if (arrangement.scoreId !== undefined) {
+                    await this.dataModel.unlockScore(arrangement.scoreId, lockToken);
+                }
             }
         }
 
@@ -2488,7 +2513,7 @@ export class App extends UIComponent<{}, IAppState> {
         return true;
     };
 
-    private handleNewSong = async (tagIds: number[] = []): Promise<void> => {
+    private handleNewSong = async (tagIds: PortableId[] = []): Promise<void> => {
         const instruments = [...this.dataModel.instruments].sort((left, right) => {
             return left.displayOrder - right.displayOrder || left.displayName.localeCompare(right.displayName);
         });
@@ -2498,7 +2523,7 @@ export class App extends UIComponent<{}, IAppState> {
         const result = await this.newScoreDialogRef.current?.show({
             items: instruments.map((instrument) => {
                 return {
-                    id: String(instrument.id),
+                    id: instrument.id,
                     label: instrument.displayName,
                     icon: instrument.image.filePath,
                     value: instrument,
@@ -2544,11 +2569,12 @@ export class App extends UIComponent<{}, IAppState> {
     };
 
     private startNewSong(instruments: ISbDmInstrument[], options: IArrangementCreationOptions,
-        tagIds: number[] = []): void {
+        tagIds: PortableId[] = []): void {
         if (this.arrangementPlayer) {
             this.arrangementPlayer.dispose();
         }
 
+        AppStorage.saveSetting("currentScoreScroll", undefined);
         const arrangement = this.dataModel.startNewArrangement(instruments, options, tagIds);
 
         this.undoManager?.dispose();
@@ -2578,8 +2604,8 @@ export class App extends UIComponent<{}, IAppState> {
 
             // Without a session the score cannot be locked and nothing can be saved. The edits stay in this browser,
             // which is what a visitor who wants to try the editor expects.
-            if (arrangement.id >= 10000 && this.dataModel.authenticated) {
-                const data = await this.dataModel.lockScore(arrangement.id);
+            if (arrangement.scoreId !== undefined && this.dataModel.authenticated) {
+                const data = await this.dataModel.lockScore(arrangement.scoreId);
 
                 if (data.success && data.token) {
                     this.dataModel.lockToken = data.token;
@@ -2637,13 +2663,15 @@ export class App extends UIComponent<{}, IAppState> {
                 }
             }
 
-            const { lockToken } = this.state;
+            const { lockToken } = this.dataModel;
 
             if (lockToken) {
                 const arrangement = this.dataModel.arrangement;
 
                 if (arrangement) {
-                    await this.dataModel.unlockScore(arrangement.id, lockToken);
+                    if (arrangement.scoreId !== undefined) {
+                        await this.dataModel.unlockScore(arrangement.scoreId, lockToken);
+                    }
                 }
             }
 
@@ -2696,6 +2724,9 @@ export class App extends UIComponent<{}, IAppState> {
             return false;
         }
 
+        const previousScoreId = arrangement.scoreId;
+        const previousLockToken = this.dataModel.lockToken;
+
         try {
             const content = await this.dataModel.saveArrangement();
             if (content) {
@@ -2704,6 +2735,11 @@ export class App extends UIComponent<{}, IAppState> {
 
                 this.setState({ scoreSaved: true });
                 void requisitions.execute("showInfo", "Score saved.");
+
+                if (previousLockToken && arrangement.scoreId !== undefined
+                    && arrangement.scoreId !== previousScoreId) {
+                    await this.relockRecreatedScore(arrangement.scoreId);
+                }
 
                 return true;
             }
@@ -2718,6 +2754,32 @@ export class App extends UIComponent<{}, IAppState> {
 
             return false;
         }
+    }
+
+    private async relockRecreatedScore(scoreId: PortableId): Promise<void> {
+        let reason = "The backend did not grant the lock.";
+
+        try {
+            const lock = await this.dataModel.lockScore(scoreId);
+            if (lock.success && lock.token) {
+                this.dataModel.lockToken = lock.token;
+                this.setState({ lockToken: lock.token });
+
+                return;
+            }
+
+            if (lock.status !== undefined) {
+                reason = `The backend returned HTTP ${lock.status}.`;
+            }
+        } catch (error) {
+            reason = convertErrorToString(error);
+        }
+
+        this.setState({ lockToken: undefined }, () => {
+            void requisitions.execute("editModeChanged", false);
+        });
+        void requisitions.execute("showWarning", `The score was saved, but its edit lock could not be renewed. `
+            + `${reason} Editing has stopped.`);
     }
 
     private handleTimeParamsChange = (): Promise<boolean> => {
@@ -2804,6 +2866,23 @@ export class App extends UIComponent<{}, IAppState> {
         const { UserGroupEditor } = await import("./ui/UserGroupEditor.js");
         this.setState({ dialogs: { ...dialogs, userGroupEditor: UserGroupEditor } }, () => {
             this.userGroupEditorRef.current?.open();
+        });
+    }
+
+    /**
+     * Opens the archive dialog, importing its code on first use.
+     */
+    private async openArchiveDialog(): Promise<void> {
+        const { dialogs } = this.state;
+        if (dialogs.archiveDialog) {
+            this.archiveDialogRef.current?.open();
+
+            return;
+        }
+
+        const { ArchiveDialog } = await import("./ui/ArchiveDialog.js");
+        this.setState({ dialogs: { ...dialogs, archiveDialog: ArchiveDialog } }, () => {
+            this.archiveDialogRef.current?.open();
         });
     }
 

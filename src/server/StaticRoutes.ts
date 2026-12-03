@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 
+import { PortableIds } from "../supplement/PortableIds.js";
 import { type RequestContext } from "./RequestContext.js";
 import { uploadsPath } from "./config.js";
 
@@ -62,9 +63,9 @@ export class StaticRoutes {
         }
 
         const url = this.ctx.getRequestUrl(req);
-        const instrumentId = Number(url.searchParams.get("instrumentId"));
+        const instrumentId = PortableIds.parsePortableId(url.searchParams.get("instrumentId"));
 
-        if (!instrumentId || instrumentId <= 0) {
+        if (instrumentId === undefined) {
             this.ctx.sendError(res, "Invalid instrumentId");
 
             return;

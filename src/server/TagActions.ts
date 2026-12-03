@@ -6,9 +6,11 @@
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
 import type { ITagFilterGroup } from "../core/types/tags.js";
 import { AccessLevel, EntityType, type ITokenPayload } from "./Auth.js";
+import { DemoScores } from "./DemoScores.js";
 import { InstrumentTags } from "./InstrumentTags.js";
 import { type RequestContext } from "./RequestContext.js";
 import { ScoreEntries } from "./ScoreEntries.js";
@@ -16,22 +18,21 @@ import { SetListAccess, type ISetListRow } from "./SetListAccess.js";
 import { SetListEntryKind } from "./SetListEntries.js";
 import { TagFilter } from "./TagFilter.js";
 import { TagRights, type ITagRights } from "./TagRights.js";
-import { SystemTagKind, TagAccess, type ITagAccessContext, type ITagRow } from "./TagAccess.js";
+import { TagAccess, type ITagAccessContext, type ITagRow } from "./TagAccess.js";
 
 /** A tag as the client receives it. */
 interface ITagJson {
-    id: number;
+    id: PortableId;
     name: string;
     colorIndex: number;
-    groupId?: number;
+    groupId?: PortableId;
     groupName?: string;
-    systemKind?: SystemTagKind;
 
     /** The instrument the tag stands for; set for instrument tags only. */
-    instrumentTypeId?: string;
+    instrumentId?: PortableId;
 
     /** The set list this tag defines; absent for an ordinary metadata tag. */
-    setListId?: number;
+    setListId?: PortableId;
 
     editable: boolean;
     assignable: boolean;
@@ -47,7 +48,7 @@ interface IFilterReading {
     groups: ITagFilterGroup[];
 
     /** Tag ids the caller cannot use, whether they are unknown or belong to a scope the caller has no access to. */
-    ignoredTagIds: number[];
+    ignoredTagIds: PortableId[];
 }
 
 /**
@@ -108,11 +109,11 @@ export class TagActions {
             return;
         }
 
-        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
             "SELECT id, name FROM `groups`", [],
         );
 
-        const scopes: Array<{ groupId?: number; name: string; }> = [{ name: TagAccess.globalScopeName }];
+        const scopes: Array<{ groupId?: PortableId; name: string; }> = [{ name: TagAccess.globalScopeName }];
         for (const row of rows) {
             scopes.push({ groupId: row.id, name: row.name });
         }
@@ -171,9 +172,9 @@ export class TagActions {
         }
 
         // The name is unique per owner, and the generated scope columns are what the unique key runs on.
-        const taken = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM tags WHERE name = ? AND name_user_scope = 0 AND name_group_scope = IFNULL(?, 0)",
-            [name, ownerGroupId ?? null],
+        const taken = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = '' AND name_group_scope = IFNULL(?, '')",
+            [name, ownerGroupId ?? ""],
         );
 
         if (taken.length > 0) {
@@ -182,11 +183,13 @@ export class TagActions {
             return;
         }
 
-        const result = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO tags (name, color_index, owner_group_id, name_group_scope) VALUES (?, ?, ?, ?)",
-            [name, colourIndex ?? 0, ownerGroupId ?? null, ownerGroupId ?? 0],
-        );
-        const tagId = result.insertId;
+        const { id: tagId } = await PortableIds.withGeneratedIdRetry(async (id) => {
+            await this.ctx.auth.adapter.execute(
+                "INSERT INTO tags (id, name, color_index, owner_group_id, name_group_scope) "
+                + "VALUES (?, ?, ?, ?, ?)",
+                [id, name, colourIndex ?? 0, ownerGroupId ?? null, ownerGroupId ?? ""],
+            );
+        });
 
         if (colourIndex === undefined) {
             await this.ctx.auth.adapter.execute("UPDATE tags SET color_index = ? WHERE id = ?",
@@ -256,9 +259,9 @@ export class TagActions {
             return;
         }
 
-        const duplicate = await this.ctx.auth.adapter.query<{ id: number; }>(
-            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, 0) "
-            + "AND name_group_scope = IFNULL(?, 0) AND id != ?",
+        const duplicate = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, '') "
+            + "AND name_group_scope = IFNULL(?, '') AND id != ?",
             [name, tag.ownerUserId, tag.ownerGroupId, tagId],
         );
 
@@ -316,8 +319,8 @@ export class TagActions {
             return;
         }
 
-        if (tag.systemKey !== null) {
-            this.ctx.sendError(res, "System tags cannot be deleted.", 409);
+        if (tag.instrumentId !== null) {
+            this.ctx.sendError(res, "Instrument tags cannot be deleted.", 409);
 
             return;
         }
@@ -364,9 +367,20 @@ export class TagActions {
         const { tag, scoreId, list } = resolved;
 
         // An instrument tag follows the tracks of the score and is maintained by the backend; it is never assigned
-        // by hand, even though its global scope makes it an administrator's tag.
-        if (TagAccess.systemKind(tag) === SystemTagKind.Instrument) {
+        // by hand, even though the Admins group owns it.
+        if (tag.instrumentId !== null) {
             this.ctx.sendError(res, "Instrument tags follow the tracks of a score and cannot be assigned.", 400);
+
+            return;
+        }
+
+        if (DemoScores.isDemoTag(tag.id)) {
+            if (await this.refuseDemoChange(req, res, scoreId)) {
+                return;
+            }
+
+            await DemoScores.publish(this.ctx.auth, scoreId);
+            this.ctx.sendJson(res, { success: true });
 
             return;
         }
@@ -400,9 +414,20 @@ export class TagActions {
 
         const { tag, scoreId, list } = resolved;
 
-        if (TagAccess.systemKind(tag) === SystemTagKind.Instrument
+        if (tag.instrumentId !== null
             && await InstrumentTags.isInUse(this.ctx.auth.adapter, scoreId, tag.id)) {
             this.ctx.sendError(res, `The score still uses the instrument of "${tag.name}".`, 409);
+
+            return;
+        }
+
+        if (DemoScores.isDemoTag(tag.id)) {
+            if (await this.refuseDemoChange(req, res, scoreId)) {
+                return;
+            }
+
+            await DemoScores.withdraw(this.ctx.auth, scoreId);
+            this.ctx.sendJson(res, { success: true });
 
             return;
         }
@@ -467,8 +492,9 @@ export class TagActions {
      *
      * @returns The tag as the client expects it.
      */
-    private static tagJson(tag: ITagRow, rights: ITagRights | undefined, groupNames: Map<number, string>,
-        setListIds: Map<number, number>, usageCount: number): ITagJson {
+    private static tagJson(tag: ITagRow, rights: ITagRights | undefined,
+        groupNames: Map<PortableId, string>, setListIds: Map<PortableId, PortableId>,
+        usageCount: number): ITagJson {
         const groupId = tag.ownerGroupId ?? undefined;
         const editable = rights?.editable === true;
 
@@ -478,8 +504,7 @@ export class TagActions {
             colorIndex: tag.colorIndex,
             groupId,
             groupName: groupId === undefined ? undefined : groupNames.get(groupId),
-            systemKind: TagAccess.systemKind(tag),
-            instrumentTypeId: TagAccess.instrumentTypeId(tag),
+            instrumentId: tag.instrumentId ?? undefined,
             setListId: setListIds.get(tag.id),
             editable,
             assignable: editable,
@@ -492,14 +517,12 @@ export class TagActions {
      *
      * @returns The id, or undefined when the field is missing or not a positive integer.
      */
-    private static optionalId(value: unknown): number | undefined {
+    private static optionalId(value: unknown): PortableId | undefined {
         if (value === undefined || value === null || value === "") {
             return undefined;
         }
 
-        const id = Number(value);
-
-        return Number.isInteger(id) && id > 0 ? id : undefined;
+        return PortableIds.parsePortableId(value);
     }
 
     /**
@@ -508,8 +531,8 @@ export class TagActions {
      * @returns The palette colour a new tag gets when the caller named none. Consecutive ids land on different
      * colours, so the tags of one owner stay tellable apart.
      */
-    private static colourIndexForId(tagId: number): number {
-        return tagId % TagPalette.count;
+    private static colourIndexForId(tagId: PortableId): number {
+        return PortableIds.toDatabaseId(tagId).readUInt8(0) % TagPalette.count;
     }
 
     /**
@@ -556,7 +579,7 @@ export class TagActions {
      * written.
      */
     private async resolveAssignment(req: IncomingMessage, res: ServerResponse): Promise<{
-        scoreId: number; tag: ITagRow; list?: ISetListRow;
+        scoreId: PortableId; tag: ITagRow; list?: ISetListRow;
     } | undefined> {
         const user = this.ctx.getAuthUser(req);
 
@@ -593,7 +616,7 @@ export class TagActions {
             return undefined;
         }
 
-        const scores = await this.ctx.auth.adapter.query<{ id: number; }>(
+        const scores = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM scores WHERE id = ?", [scoreId],
         );
 
@@ -616,6 +639,28 @@ export class TagActions {
         const list = await SetListAccess.forTag(this.ctx.auth.adapter, tag.id);
 
         return { scoreId, tag, list };
+    }
+
+    /**
+     * The `Demo` tag changes who may read a score, so changing it needs the right to change the score's permissions,
+     * on top of the right to edit the tag.
+     *
+     * @param req The incoming HTTP request.
+     * @param res The response to write a refusal to.
+     * @param scoreId The score whose `Demo` tag changes.
+     *
+     * @returns Whether the change was refused and the response is already written.
+     */
+    private async refuseDemoChange(req: IncomingMessage, res: ServerResponse, scoreId: PortableId): Promise<boolean> {
+        const user = this.ctx.getAuthUser(req);
+
+        if (user !== undefined && await DemoScores.mayPublish(this.ctx.auth, user, scoreId)) {
+            return false;
+        }
+
+        this.ctx.sendError(res, "Only the owner of the score or an administrator can change its Demo tag.", 403);
+
+        return true;
     }
 
     /**
@@ -657,10 +702,10 @@ export class TagActions {
      * @returns The readable scores the combination matches, ordered by name.
      */
     private async readableScores(user: ITokenPayload | undefined,
-        groups: readonly ITagFilterGroup[]): Promise<Array<{ id: number; name: string; }>> {
+        groups: readonly ITagFilterGroup[]): Promise<Array<{ id: PortableId; name: string; }>> {
         const condition = TagFilter.scoreCondition(groups);
         const where = condition.sql.length === 0 ? "" : ` WHERE ${condition.sql}`;
-        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
             `SELECT s.id, s.name FROM scores s${where}`, condition.params,
         );
 
@@ -681,8 +726,9 @@ export class TagActions {
      *
      * @returns How many scores the caller can read carry each tag.
      */
-    private async usageCounts(user: ITokenPayload | undefined, tagIds: number[]): Promise<Map<number, number>> {
-        const counts = new Map<number, number>();
+    private async usageCounts(user: ITokenPayload | undefined,
+        tagIds: PortableId[]): Promise<Map<PortableId, number>> {
+        const counts = new Map<PortableId, number>();
 
         if (tagIds.length === 0) {
             return counts;
@@ -695,7 +741,7 @@ export class TagActions {
         const placeholders = tagIds.map(() => {
             return "?";
         }).join(", ");
-        const rows = await this.ctx.auth.adapter.query<{ tagId: number; scoreId: number; }>(
+        const rows = await this.ctx.auth.adapter.query<{ tagId: PortableId; scoreId: PortableId; }>(
             `SELECT tag_id AS tagId, score_id AS scoreId FROM score_tags WHERE tag_id IN (${placeholders})`,
             tagIds,
         );
@@ -719,8 +765,8 @@ export class TagActions {
      * @param scoreId The score that receives the tag.
      * @param tagId The set-list tag.
      */
-    private async assignSetListMember(listId: number, scoreId: number, tagId: number): Promise<void> {
-        const assigned = await this.ctx.auth.adapter.query<{ scoreId: number; }>(
+    private async assignSetListMember(listId: PortableId, scoreId: PortableId, tagId: PortableId): Promise<void> {
+        const assigned = await this.ctx.auth.adapter.query<{ scoreId: PortableId; }>(
             "SELECT score_id AS scoreId FROM score_tags WHERE score_id = ? AND tag_id = ?", [scoreId, tagId],
         );
 
@@ -739,8 +785,9 @@ export class TagActions {
         await this.ctx.auth.adapter.executeTransaction([
             { sql: "INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)", params: [scoreId, tagId] },
             {
-                sql: "INSERT IGNORE INTO set_list_entries (set_list_id, kind, score_id, position) VALUES (?, ?, ?, ?)",
-                params: [listId, SetListEntryKind.Score, scoreId, position],
+                sql:                 "INSERT IGNORE INTO set_list_entries (id, set_list_id, kind, score_id, position) "
+                    + "VALUES (?, ?, ?, ?, ?)",
+                params: [PortableIds.createPortableId(), listId, SetListEntryKind.Score, scoreId, position],
             },
             { sql: "UPDATE set_lists SET revision = revision + 1 WHERE id = ?", params: [listId] },
         ]);
@@ -754,8 +801,8 @@ export class TagActions {
      * @param scoreId The score that loses the tag.
      * @param tagId The set-list tag.
      */
-    private async unassignSetListMember(listId: number, scoreId: number, tagId: number): Promise<void> {
-        const assigned = await this.ctx.auth.adapter.query<{ scoreId: number; }>(
+    private async unassignSetListMember(listId: PortableId, scoreId: PortableId, tagId: PortableId): Promise<void> {
+        const assigned = await this.ctx.auth.adapter.query<{ scoreId: PortableId; }>(
             "SELECT score_id AS scoreId FROM score_tags WHERE score_id = ? AND tag_id = ?", [scoreId, tagId],
         );
 
@@ -789,7 +836,7 @@ export class TagActions {
 
         const tags = await this.ctx.auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags", [],
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId FROM tags", [],
         );
 
         return TagRights.readable(this.ctx.auth, user, tags);
@@ -805,7 +852,7 @@ export class TagActions {
     private async usableTagNamed(user: ITokenPayload | undefined, name: string): Promise<ITagRow | undefined> {
         const rows = await this.ctx.auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags WHERE name = ?", [name],
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId FROM tags WHERE name = ?", [name],
         );
 
         // A set-list tag is never adopted as an ordinary one, so a list never enters the catalogue by its name.
@@ -822,10 +869,10 @@ export class TagActions {
      *
      * @returns The tag, or undefined when there is none with that id.
      */
-    private async tagById(tagId: number): Promise<ITagRow | undefined> {
+    private async tagById(tagId: PortableId): Promise<ITagRow | undefined> {
         const rows = await this.ctx.auth.adapter.query<ITagRow>(
             "SELECT id, name, color_index AS colorIndex, owner_user_id AS ownerUserId, "
-            + "owner_group_id AS ownerGroupId, system_key AS systemKey FROM tags WHERE id = ?", [tagId],
+            + "owner_group_id AS ownerGroupId, instrument_id AS instrumentId FROM tags WHERE id = ?", [tagId],
         );
 
         return rows.length > 0 ? rows[0] : undefined;
@@ -834,13 +881,13 @@ export class TagActions {
     /**
      * @returns The names of all groups, keyed by id, for the owner caption of a tag.
      */
-    private async groupNames(): Promise<Map<number, string>> {
-        const rows = await this.ctx.auth.adapter.query<{ id: number; name: string; }>(
+    private async groupNames(): Promise<Map<PortableId, string>> {
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
             "SELECT id, name FROM `groups`",
         );
 
         return new Map(rows.map((row) => {
-            return [row.id, row.name] as [number, string];
+            return [row.id, row.name] as [PortableId, string];
         }));
     }
 }
