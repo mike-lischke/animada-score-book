@@ -489,14 +489,20 @@ describe("UserGroupEditor", { concurrent: false }, () => {
 
         // Its members administer the installation as a whole, so the form offers only the shared password.
         await waitFor(() => {
-            const labels = Array.from(
-                document.body.querySelectorAll(".popup .form-row-label"),
-                (label) => {
-                    return label.textContent;
-                },
-            );
+            const dialog = document.body.querySelector("#groupEditorDialog");
+
+            expect(dialog).toBeTruthy();
+            expect(dialog!.textContent).toContain("Manage Admins");
+
+            const labels = Array.from(dialog!.querySelectorAll(".dialog-field-label"), (label) => {
+                return label.textContent;
+            });
 
             expect(labels).toEqual(["Password"]);
+
+            // Only the member picker is left as a combo box; nothing names an administrator.
+            expect(dialog!.querySelectorAll(".combo-box").length).toBe(1);
+            expect(dialog!.querySelector("input[aria-label='Admin']")).toBeNull();
         });
     });
 
@@ -710,7 +716,7 @@ describe("UserGroupEditor", { concurrent: false }, () => {
             expect(document.body.querySelector("#userEditorGroups .tag-input-add-button")).toBeTruthy();
         });
 
-        const inputs = document.body.querySelectorAll<HTMLInputElement>("#userEditorDialog .user-editor-input");
+        const inputs = document.body.querySelectorAll<HTMLInputElement>("#userEditorDialog .dialog-field-input");
         fireEvent.input(inputs[0], { target: { value: "newuser@example.com" } });
         fireEvent.input(inputs[1], { target: { value: "New User" } });
 
@@ -771,13 +777,15 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         (addButton as HTMLElement).click();
 
         await waitFor(() => {
-            const popupContent = document.body.querySelector(".popup");
+            const dialog = document.body.querySelector("#groupEditorDialog");
 
-            expect(popupContent).toBeTruthy();
-            expect(popupContent!.textContent).toContain("Name");
-            expect(popupContent!.textContent).toContain("Admin");
-            expect(popupContent!.textContent).toContain("Password");
-            expect(popupContent!.textContent).toContain("Create");
+            expect(dialog).toBeTruthy();
+            expect(dialog!.textContent).toContain("Create Group");
+            expect(dialog!.textContent).toContain("Name");
+            expect(dialog!.textContent).toContain("Admin");
+            expect(dialog!.textContent).toContain("Password");
+            expect(dialog!.textContent).toContain("Members");
+            expect(dialog!.textContent).toContain("Create");
         });
     });
 
@@ -805,10 +813,10 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         addButton.click();
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup")).toBeTruthy();
+            expect(document.body.querySelector("#groupEditorDialog")).toBeTruthy();
         });
 
-        const nameInput = document.body.querySelector<HTMLInputElement>(".popup input")!;
+        const nameInput = document.body.querySelector<HTMLInputElement>("#groupEditorDialog .dialog-field-input")!;
         nameInput.value = "TestGroup";
         nameInput.dispatchEvent(new Event("input", { bubbles: true }));
 
@@ -817,7 +825,7 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         });
 
         const createButton = Array.from(
-            document.body.querySelectorAll<HTMLElement>(".popup button"),
+            document.body.querySelectorAll<HTMLElement>("#groupEditorDialog button"),
         ).find((b) => {
             return b.textContent === "Create";
         })!;
@@ -852,20 +860,20 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         addButton.click();
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup")).toBeTruthy();
+            expect(document.body.querySelector("#groupEditorDialog")).toBeTruthy();
         });
 
         const createButton = Array.from(
-            document.body.querySelectorAll<HTMLElement>(".popup button"),
+            document.body.querySelectorAll<HTMLElement>("#groupEditorDialog button"),
         ).find((b) => {
             return b.textContent === "Create";
         })!;
         createButton.click();
 
         await waitFor(() => {
-            const popupContent = document.body.querySelector(".popup")!;
+            const dialog = document.body.querySelector("#groupEditorDialog")!;
 
-            expect(popupContent.textContent).toContain("Group name is required.");
+            expect(dialog.textContent).toContain("Group name is required.");
         });
     });
 
@@ -893,10 +901,11 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         addButton.click();
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup")).toBeTruthy();
+            expect(document.body.querySelector("#groupEditorDialog")).toBeTruthy();
         });
 
-        const nameInput = document.body.querySelector<HTMLInputElement>(".popup input")!;
+        const fields = document.body.querySelectorAll<HTMLInputElement>("#groupEditorDialog .dialog-field-input");
+        const nameInput = fields[0];
         nameInput.value = "LockedGroup";
         nameInput.dispatchEvent(new Event("input", { bubbles: true }));
 
@@ -904,11 +913,10 @@ describe("UserGroupEditor", { concurrent: false }, () => {
             expect(nameInput.value).toBe("LockedGroup");
         });
 
-        const passwordInput = document.body.querySelectorAll<HTMLInputElement>(".popup input")[1];
-        fireEvent.input(passwordInput, { target: { value: "secret123" } });
+        fireEvent.input(fields[1], { target: { value: "secret123" } });
 
         const createButton = Array.from(
-            document.body.querySelectorAll<HTMLElement>(".popup button"),
+            document.body.querySelectorAll<HTMLElement>("#groupEditorDialog button"),
         ).find((b) => {
             return b.textContent === "Create";
         })!;
@@ -944,10 +952,10 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         addButton.click();
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup")).toBeTruthy();
+            expect(document.body.querySelector("#groupEditorDialog")).toBeTruthy();
         });
 
-        const nameInput = document.body.querySelector<HTMLInputElement>(".popup input")!;
+        const nameInput = document.body.querySelector<HTMLInputElement>("#groupEditorDialog .dialog-field-input")!;
         nameInput.value = "NoAdminGroup";
         nameInput.dispatchEvent(new Event("input", { bubbles: true }));
 
@@ -956,7 +964,7 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         });
 
         const createButton = Array.from(
-            document.body.querySelectorAll<HTMLElement>(".popup button"),
+            document.body.querySelectorAll<HTMLElement>("#groupEditorDialog button"),
         ).find((b) => {
             return b.textContent === "Create";
         })!;

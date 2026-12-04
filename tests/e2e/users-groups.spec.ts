@@ -538,7 +538,7 @@ test.describe("Users & Groups Dialog", () => {
         await openUsersGroupsDialog(page);
         await page.locator("#ug-add-user").click();
 
-        const field = page.locator("#userEditorDialog .user-editor-input").first();
+        const field = page.locator("#userEditorDialog .dialog-field-input").first();
 
         // The dialog puts the focus into its first field, so the frame is measured without it first.
         await field.blur();
@@ -676,46 +676,49 @@ test.describe("Users & Groups Dialog", () => {
         await expect(editor.locator("input[type='password']")).toHaveCount(0);
     });
 
-    test("Escape closes the group form popup and restores focus to its trigger", async ({ page }) => {
+    test("Escape closes the tag picker and leaves its dialog open", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const trigger = page.locator("#ug-add-group");
-        await trigger.click();
+        await page.locator("#ug-add-user").click();
+
+        const editor = page.locator("#userEditorDialog");
+        await editor.locator("#userEditorGroups .tag-input-add-button").click();
 
         const popup = page.locator(".popup");
-        await expect(popup).toBeVisible();
-        await expect(popup.locator("input").first()).toBeFocused();
+        await expect(popup).toContainText("Percussion");
 
         await page.keyboard.press("Escape");
 
         await expect(popup).not.toBeVisible();
-        await expect(trigger).toBeFocused();
+        await expect(editor).toBeVisible();
     });
 
     test("outside click dismisses the popup without dismissing its modal dialog", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        await page.locator("#ug-add-group").click();
-        const popup = page.locator(".popup");
-        await expect(popup).toContainText("Name");
+        await page.locator("#ug-add-user").click();
+        await page.locator("#userEditorGroups .tag-input-add-button").click();
 
-        await page.locator("#userGroupEditorDialog").click({ position: { x: 20, y: 20 } });
+        const popup = page.locator(".popup");
+        await expect(popup).toContainText("Percussion");
+
+        await page.locator("#userEditorDialog").click({ position: { x: 20, y: 20 } });
 
         await expect(popup).not.toBeVisible();
-        await expect(page.locator("#userGroupEditorDialog")).toBeVisible();
+        await expect(page.locator("#userEditorDialog")).toBeVisible();
     });
 
-    test("attaches the popup to the viewport edge when there is not enough room", async ({ page }) => {
+    test("keeps the popup inside the viewport when there is not enough room", async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 360 });
         await page.goto("/");
         await openUsersGroupsDialog(page);
-        await page.locator("#ug-add-group").click();
+        await page.locator("#ug-add-user").click();
+        await page.locator("#userEditorGroups .tag-input-add-button").click();
 
         const popup = page.locator(".popup");
         await expect(popup).toBeVisible();
-        await expect(popup).toHaveClass(/edgeAttached/);
 
         const bounds = await popup.boundingBox();
         expect(bounds).toBeTruthy();
@@ -735,8 +738,8 @@ test.describe("Users & Groups Dialog", () => {
         await expect(editor).toBeVisible();
 
         // Fill the form.
-        await editor.locator(".user-editor-input").nth(0).fill("newuser@example.com");
-        await editor.locator(".user-editor-input").nth(1).fill("New User");
+        await editor.locator(".dialog-field-input").nth(0).fill("newuser@example.com");
+        await editor.locator(".dialog-field-input").nth(1).fill("New User");
 
         // Click Create.
         await editor.locator("button").filter({ hasText: "Create" }).click();
@@ -763,8 +766,8 @@ test.describe("Users & Groups Dialog", () => {
 
         const editor = page.locator("#userEditorDialog");
 
-        await editor.locator(".user-editor-input").nth(0).fill("newuser@example.com");
-        await editor.locator(".user-editor-input").nth(1).fill("New User");
+        await editor.locator(".dialog-field-input").nth(0).fill("newuser@example.com");
+        await editor.locator(".dialog-field-input").nth(1).fill("New User");
         await editor.locator("button").filter({ hasText: "Create" }).click();
 
         await expect(editor).toBeVisible();
@@ -783,7 +786,7 @@ test.describe("Users & Groups Dialog", () => {
 
         await expect(editor).toBeVisible();
 
-        await editor.locator(".user-editor-input").nth(0).fill("ab");
+        await editor.locator(".dialog-field-input").nth(0).fill("ab");
         await editor.locator("button").filter({ hasText: "Create" }).click();
 
         await expect(editor).toContainText("Please enter a valid email address.");
@@ -878,18 +881,22 @@ test.describe("Users & Groups Dialog", () => {
 
     // ---- Create Group ----
 
-    test("opens create-group popup from Add Group button", async ({ page }) => {
+    test("opens the group dialog from Add Group button", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
         await page.locator("#ug-add-group").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#groupEditorDialog");
 
-        await expect(popup).toBeVisible();
-        await expect(popup).toContainText("Name");
-        await expect(popup).toContainText("Password");
-        await expect(popup.locator("button").filter({ hasText: "Create" })).toBeVisible();
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText("Create Group");
+        await expect(editor).toContainText("Create a group and add its members");
+        await expect(editor).toContainText("Name");
+        await expect(editor).toContainText("Admin");
+        await expect(editor).toContainText("Password");
+        await expect(editor).toContainText("Members");
+        await expect(editor.locator("button").filter({ hasText: "Create" })).toBeVisible();
     });
 
     test("creates a new group and shows it in the list", async ({ page }) => {
@@ -898,18 +905,15 @@ test.describe("Users & Groups Dialog", () => {
 
         await page.locator("#ug-add-group").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#groupEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
-        await popup.locator("input").nth(0).fill("Brass");
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator(".dialog-field-input").first().fill("Brass");
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        await expect(popup).not.toBeVisible();
-
-        const dialog = page.locator("#userGroupEditorDialog");
-
-        await expect(dialog).toContainText("Brass");
+        await expect(editor).not.toBeVisible();
+        await expect(page.locator("#userGroupEditorDialog")).toContainText("Brass");
     });
 
     test("shows validation error when group name is empty", async ({ page }) => {
@@ -918,13 +922,13 @@ test.describe("Users & Groups Dialog", () => {
 
         await page.locator("#ug-add-group").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#groupEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        await expect(popup).toContainText("Group name is required");
+        await expect(editor).toContainText("Group name is required");
     });
 
     // ---- Delete Group ----
@@ -1009,9 +1013,9 @@ test.describe("Users & Groups Dialog", () => {
         await expect(editor).not.toBeVisible();
     });
 
-    // ---- Edit Group Password ----
+    // ---- Edit Group ----
 
-    test("opens edit-group popup and saves password", async ({ page }) => {
+    test("opens the group dialog and saves the shared password", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
@@ -1024,14 +1028,80 @@ test.describe("Users & Groups Dialog", () => {
 
         await buttons.nth(count - 2).click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#groupEditorDialog");
 
-        await expect(popup).toBeVisible();
-        await expect(popup).toContainText("Password");
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText("Manage Percussion");
+        await expect(editor).toContainText("Assign a group admin, shared password, and members");
 
-        await popup.locator("input[type='password']").fill("shared-secret");
-        await popup.locator("button").filter({ hasText: "Save" }).click();
+        await editor.locator("input[type='password']").fill("shared-secret");
+        await editor.locator("button").filter({ hasText: "Save" }).click();
 
-        await expect(popup).not.toBeVisible();
+        await expect(editor).not.toBeVisible();
+    });
+
+    test("assigns an administrator from the search field", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const percussionRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "Percussion" });
+
+        await percussionRow.locator("button[title='Edit Group']").click();
+
+        const editor = page.locator("#groupEditorDialog");
+        const status = editor.locator(".dialog-field-head .dialog-badge");
+
+        await expect(status).toContainText("Administrator");
+
+        // The field searches the users, so a typed name narrows the list to the one that matches.
+        await editor.locator("input[aria-label='Admin']").fill("editor");
+
+        const list = page.locator(".combo-box-list");
+        await expect(list).toBeVisible();
+        await expect(list.locator(".combo-box-option")).toHaveCount(1);
+        await expect(list).toContainText("editor@example.com");
+
+        await list.locator(".combo-box-option").click();
+
+        await expect(status).toContainText("Editor");
+        await expect(editor.locator("input[aria-label='Admin']")).toHaveValue("");
+        await expect(page.locator(".combo-box-list")).toHaveCount(0);
+
+        // The clear button of the field lets the group run without an administrator again.
+        await editor.locator(".combo-box-clear").click();
+        await expect(status).toContainText("None assigned");
+    });
+
+    test("adds and removes a member of a group", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const percussionRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "Percussion" });
+
+        await percussionRow.locator("button[title='Edit Group']").click();
+
+        const editor = page.locator("#groupEditorDialog");
+        const members = editor.locator(".group-editor-member");
+
+        await expect(members).toHaveCount(1);
+
+        const count = editor.locator(".group-editor-card-head .dialog-badge");
+
+        await expect(count).toHaveText("1");
+
+        await editor.locator("input[aria-label='Add member']").fill("Elena");
+        await page.locator(".combo-box-list .combo-box-option").filter({ hasText: "Elena Weber" }).click();
+
+        await expect(members).toHaveCount(2);
+        await expect(count).toHaveText("2");
+        await expect(editor).toContainText("elena.weber@example.com");
+
+        await members.filter({ hasText: "Elena Weber" }).locator("button[title^='Remove']").click();
+
+        await expect(members).toHaveCount(1);
+        await expect(count).toHaveText("1");
+        await expect(editor).not.toContainText("elena.weber@example.com");
     });
 });

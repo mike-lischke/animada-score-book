@@ -7,17 +7,16 @@ import { ComponentChild, createRef } from "preact";
 
 import { Button } from "../components/ui/framework/Button.js";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
+import { ComboBox, type IComboBoxOption } from "../components/ui/framework/ComboBox.js";
 import { Container } from "../components/ui/framework/Container.js";
 import { Dialog, DialogResponseClosure } from "../components/ui/framework/Dialog.js";
-import { Dropdown, type IDropdownItem } from "../components/ui/framework/Dropdown.js";
 import { Icon } from "../components/ui/framework/Icon.js";
 import { Input } from "../components/ui/framework/Input.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { TagInput } from "../components/ui/framework/TagInput.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
-import { UIComponent, ComponentPlacement, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
+import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ConfirmDialog } from "../components/ui/composites/ConfirmDialog.js";
-import { Popup } from "../components/ui/framework/Popup.js";
 import { NotificationCenter } from "../components/ui/NotificationCenter/NotificationCenter.js";
 import type { IGroupMember, IGroupRow, IUserRow, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
 import type { PortableId } from "../supplement/PortableIds.js";
@@ -69,12 +68,11 @@ interface IUserGroupEditorState {
     formGroupPassword: string;
     formGroupAdminId?: PortableId;
     formAddMemberId?: PortableId;
-    formMemberFilter: string;
 
     /** Members of the group currently being edited. */
     editingGroupMembers: IGroupMember[];
 
-    /** Error message shown inside the editor popup. */
+    /** Error message shown inside the group form. */
     formErrorMessage: string;
 
     errorMessage: string;
@@ -97,8 +95,10 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
 
     /** The form that creates, edits or resets an account, which is a dialog of its own over the list. */
     private userDialogRef = createRef<Dialog | null>();
+
+    /** The form that creates a group or manages the active one, also a dialog of its own over the list. */
+    private groupDialogRef = createRef<Dialog | null>();
     private confirmDialogRef = createRef<ConfirmDialog | null>();
-    private popupRef = createRef<Popup | null>();
 
     public constructor(props: IUserGroupEditorProperties) {
         super(props);
@@ -113,7 +113,6 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formGroupPassword: "",
             formGroupAdminId: undefined,
             formAddMemberId: undefined,
-            formMemberFilter: "",
             editingGroupMembers: [],
             formErrorMessage: "",
             errorMessage: "",
@@ -135,7 +134,6 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formGroupPassword: "",
             formGroupAdminId: undefined,
             formAddMemberId: undefined,
-            formMemberFilter: "",
             editingGroupMembers: [],
             errorMessage: "",
             formEmail: "",
@@ -150,13 +148,11 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     }
 
     public render(): ComponentChild {
-        const { editorMode, errorMessage, loading } = this.state;
+        const { errorMessage, loading } = this.state;
         const { showUsers } = this.props;
         const isFullAdmin = showUsers !== false;
 
-        // The group forms stay with the button that opened them; the account form is a dialog of its own.
-        const groupEditing = editorMode === EditorMode.ManageGroup || editorMode === EditorMode.CreateGroup;
-
+        // Both editors are dialogs of their own, which the rows and the add buttons open by reference.
         const actions: ComponentChild[] = [
             <Button key="close" caption="Close" onClick={this.handleCloseDialog} />,
         ];
@@ -179,14 +175,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         return (
             <>
                 <ConfirmDialog ref={this.confirmDialogRef} />
-                <Popup
-                    ref={this.popupRef}
-                    showArrow={true}
-                    focusOnOpen
-                    placement={ComponentPlacement.TopCenter}
-                >
-                    {groupEditing && this.renderGroupEditorForm()}
-                </Popup>
+                {this.renderGroupEditor()}
                 <Dialog
                     ref={this.dialogRef}
                     id="userGroupEditorDialog"
@@ -216,7 +205,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
      *
      * @returns Up to two initials of the display name, or of the address when the name has none.
      */
-    private static initialsOf(user: IUserRow): string {
+    /**
+     * @param user The account whose initials a row or an avatar shows.
+     *
+     * @returns The initials of the first two words of the name, or of the address when it has none.
+     */
+    private static initialsOf(user: Pick<IUserRow, "displayName" | "email">): string {
         const words = user.displayName.split(/\s+/).filter((word) => {
             return word.length > 0;
         });
@@ -484,8 +478,8 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         const canEdit = isFullAdmin || group.adminId === dataModel.user?.id;
 
         const editButton = canEdit && group.name !== worldGroupName
-            ? this.renderRowButton("Edit Group", UIIcon.Edit, (trigger) => {
-                void this.handleEditGroupClick(group, trigger);
+            ? this.renderRowButton("Edit Group", UIIcon.Edit, () => {
+                void this.handleEditGroupClick(group);
             })
             : undefined;
 
@@ -571,255 +565,219 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     }
 
     /**
-     * @returns The popup content that creates a group or manages the active one, with its members.
+     * @returns The dialog that creates a group or manages the active one. It stays mounted for the whole life of the
+     * list, so a row opens it by reference and a close resets what it held.
      */
-    private renderGroupEditorForm(): ComponentChild {
-        const { editorMode, formGroupName, formGroupPassword, formGroupAdminId, formMemberFilter, formErrorMessage,
-            users, groups, editingGroupId, editingGroupMembers } = this.state;
+    private renderGroupEditor(): ComponentChild {
+        const { editorMode, formErrorMessage, users, groups, editingGroupId, editingGroupMembers } = this.state;
 
-        if (editorMode === EditorMode.ManageGroup || editorMode === EditorMode.CreateGroup) {
-            const isCreate = editorMode === EditorMode.CreateGroup;
-            const group = groups.find((g) => {
-                return g.id === editingGroupId;
-            });
-            const title = isCreate ? "Create Group" : `Manage ${group?.name ?? "Group"}`;
+        const isCreate = editorMode === EditorMode.CreateGroup;
+        const group = groups.find((candidate) => {
+            return candidate.id === editingGroupId;
+        });
+        const title = isCreate ? "Create Group" : `Manage ${group?.name ?? "Group"}`;
+        const subtitle = isCreate
+            ? "Create a group and add its members"
+            : "Assign a group admin, shared password, and members";
 
-            const adminItems: IDropdownItem[] = [
-                {
-                    label: "None",
-                    onClick: () => {
-                        this.setState({ formGroupAdminId: undefined });
-                    },
-                },
-            ];
+        let mark = UIIcon.Organization;
+        if (group?.name === adminsGroupName) {
+            mark = UIIcon.Shield;
+        } else if (group?.name === worldGroupName) {
+            mark = UIIcon.Globe;
+        }
 
-            for (const u of users) {
-                adminItems.push({
-                    label: `${u.displayName || u.email} <${u.email}>`,
-                    onClick: () => {
-                        this.setState({ formGroupAdminId: u.id });
-                    },
-                });
-            }
+        // A built-in group is administered by its members as a whole, so there is nobody to name here.
+        const offersAdmin = isCreate || group === undefined || !isBuiltInGroup(group.name);
 
-            const selectedAdmin = formGroupAdminId
-                ? users.find((u) => {
-                    return u.id === formGroupAdminId;
-                })
-                : undefined;
-            const adminCaption = selectedAdmin
-                ? `${selectedAdmin.displayName || selectedAdmin.email} <${selectedAdmin.email}>`
-                : "None";
+        let nameField: ComponentChild;
+        if (isCreate) {
+            nameField = this.renderField("Name", UIIcon.Edit,
+                <Input className="dialog-field-input" placeholder="Group name" value={this.state.formGroupName}
+                    style={{ paddingLeft: "34px", paddingRight: "10px" }} onChange={this.handleFormGroupNameChange} />);
+        }
 
-            const existingIds = new Set(editingGroupMembers.map((m) => {
-                return m.id;
-            }));
-            const filter = formMemberFilter.toLowerCase();
-            const availableUsers = users.filter((u) => {
-                if (existingIds.has(u.id)) {
-                    return false;
-                }
+        const settings = (
+            <Container className="dialog-section group-editor-card" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                {nameField}
+                {offersAdmin ? this.renderGroupAdminField() : undefined}
+                {this.renderField("Password", UIIcon.Lock, this.renderGroupPasswordInput(), "Optional shared access")}
+            </Container>
+        );
 
-                if (!filter) {
-                    return true;
-                }
-
-                return u.email.toLowerCase().includes(filter)
-                    || u.displayName.toLowerCase().includes(filter);
-            });
-            const addMemberItems: IDropdownItem[] = availableUsers.map((u) => {
-                return {
-                    label: `${u.displayName || u.email} <${u.email}>`,
-                    onClick: () => {
-                        this.handleAddMember(u.id);
-                    },
-                };
-            });
-            const addCaption = addMemberItems.length > 0 ? "+" : "No users available";
-
-            // A built-in group is administered by its members as a whole, so there is nobody to name here.
-            let adminRow: ComponentChild;
-            if (isCreate || group === undefined || !isBuiltInGroup(group.name)) {
-                adminRow = (
-                    <Container
-                        className="form-row"
-                        orientation={Orientation.LeftToRight}
-                        mainAlignment={ChildAlignment.SpaceBetween}
-                        crossAlignment={ChildAlignment.Center}
-                    >
-                        <Label className="form-row-label" caption="Admin" />
-                        <div style={{ flex: 1 }}>
-                            <Dropdown
-                                caption={adminCaption}
-                                items={adminItems}
-                                selectedItem={adminCaption}
-                                closeOnSelect
-                                style={{ width: "100%" }}
-                            />
-                        </div>
-                    </Container>
-                );
-            }
-
-            return (
-                <>
-                    <Container
-                        className="font-bold text-lg"
-                        orientation={Orientation.LeftToRight}
-                        crossAlignment={ChildAlignment.Center}
-                    >
-                        <Icon src={UIIcon.Organization} style={{ fontSize: "24px", marginRight: "8px" }} />
-                        {title}
-                    </Container>
-
-                    {formErrorMessage && (
-                        <Container className="form-row">
-                            <Label
-                                caption={formErrorMessage}
-                                className="text-error text-sm"
-                            />
-                        </Container>
-                    )}
-
-                    <Container className="form-card" orientation={Orientation.TopDown}>
-                        {isCreate && (
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                mainAlignment={ChildAlignment.SpaceBetween}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Label className="form-row-label" caption="Name" />
-                                <Input
-                                    placeholder="Group name"
-                                    value={formGroupName}
-                                    onChange={this.handleFormGroupNameChange}
-                                />
-                            </Container>
-                        )}
-
-                        {adminRow}
-
-                        <Container
-                            className="form-row"
-                            orientation={Orientation.LeftToRight}
-                            mainAlignment={ChildAlignment.SpaceBetween}
-                            crossAlignment={ChildAlignment.Center}
-                        >
-                            <Label className="form-row-label" caption="Password" />
-                            <Input
-                                placeholder={isCreate ? "Optional shared password" : "Set shared password"}
-                                password
-                                showPasswordToggle
-                                value={formGroupPassword}
-                                onChange={this.handleFormGroupPasswordChange}
-                            />
-                        </Container>
-                    </Container>
-
-                    <Container className="form-card" orientation={Orientation.TopDown}>
-                        <>
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                mainAlignment={ChildAlignment.SpaceBetween}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Label className="form-row-heading" caption="Members" />
-                                {addMemberItems.length > 0 && (
-                                    <Dropdown
-                                        caption={addCaption}
-                                        items={addMemberItems}
-                                        selectedItem={addCaption}
-                                        closeOnSelect
-                                    />
-                                )}
-                            </Container>
-
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Input
-                                    placeholder="Filter users…"
-                                    value={formMemberFilter}
-                                    onChange={this.handleFormMemberFilterChange}
-                                />
-                            </Container>
-
-                            {editingGroupMembers.length === 0 ? (
-                                <Container className="form-row">
-                                    <Label className="text-xs text-base-content/50" caption="No members." />
-                                </Container>
-                            ) : (
-                                editingGroupMembers
-                                    .filter((m) => {
-                                        if (!formMemberFilter) {
-                                            return true;
-                                        }
-
-                                        const f = formMemberFilter.toLowerCase();
-
-                                        return m.email.toLowerCase().includes(f)
-                                            || m.displayName.toLowerCase().includes(f);
-                                    })
-                                    .map((m) => {
-                                        return (
-                                            <Container
-                                                key={m.id}
-                                                className="form-row"
-                                                orientation={Orientation.LeftToRight}
-                                                crossAlignment={ChildAlignment.Center}
-                                            >
-                                                <Container
-                                                    orientation={Orientation.TopDown}
-                                                    style={{ flex: 1, minWidth: 0 }}
-                                                >
-                                                    <Label caption={m.displayName || m.email} />
-                                                    <Label
-                                                        className="text-xs text-base-content/50"
-                                                        caption={m.email}
-                                                    />
-                                                </Container>
-                                                <Button
-                                                    imageOnly
-                                                    className="du-btn-xs du-btn-ghost"
-                                                    title="Remove"
-                                                    onClick={() => {
-                                                        this.handleRemoveMember(m.id);
-                                                    }}
-                                                >
-                                                    <Icon src={UIIcon.Close} style={{ fontSize: "10px" }} />
-                                                </Button>
-                                            </Container>
-                                        );
-                                    })
-                            )}
-                        </>
-                    </Container>
-
-                    <Container
-                        className="form-row"
-                        orientation={Orientation.LeftToRight}
-                        mainAlignment={ChildAlignment.SpaceBetween}
-                        crossAlignment={ChildAlignment.Center}
-                    >
-                        <span></span>
-                        <Container orientation={Orientation.LeftToRight} className="form-row-actions">
-                            <Button
-                                caption={isCreate ? "Create" : "Save"}
-                                onClick={() => {
-                                    void (isCreate ? this.handleCreateGroup() : this.handleSaveGroup());
-                                }}
-                            />
-                        </Container>
-                    </Container>
-                </>
+        let error: ComponentChild;
+        if (formErrorMessage !== "") {
+            error = (
+                <Container className="dialog-alert" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Icon src={UIIcon.Error} />
+                    <Label className="dialog-alert-text" caption={formErrorMessage} wrap={true} />
+                </Container>
             );
         }
 
-        return undefined;
+        const actions: ComponentChild[] = [
+            <Button key="cancel" type="button" caption="Cancel" onClick={this.handleGroupCancel} />,
+            this.renderSubmitButton(isCreate ? "Create" : "Save", () => {
+                void (isCreate ? this.handleCreateGroup() : this.handleSaveGroup());
+            }),
+        ];
+
+        return (
+            <Dialog
+                ref={this.groupDialogRef}
+                id="groupEditorDialog"
+                className="group-editor-dialog"
+                ariaLabel={title}
+                caption={this.renderDialogHeader(mark, title, subtitle, this.handleGroupCancel)}
+                closeOnBackdropClick={true}
+                onClose={this.handleGroupEditorClosed}
+                actions={actions}
+            >
+                <Container className="group-editor-body" orientation={Orientation.TopDown}
+                    crossAlignment={ChildAlignment.Stretch}>
+                    {error}
+                    {settings}
+                    {this.renderMembersCard(users, editingGroupMembers)}
+                </Container>
+            </Dialog>
+        );
+    }
+
+    /**
+     * @returns The field that names the administrator of the group, with the picker that changes it.
+     */
+    private renderGroupAdminField(): ComponentChild {
+        const { users, formGroupAdminId } = this.state;
+
+        const admin = users.find((user) => {
+            return user.id === formGroupAdminId;
+        });
+
+        const status = admin === undefined
+            ? this.renderBadge(UIIcon.AccountOff, "None assigned", false)
+            : this.renderBadge(UIIcon.VerifiedUser, admin.displayName || admin.email, true);
+
+        const options: IComboBoxOption[] = [{
+            id: "", caption: "None (no admin)", icon: UIIcon.AccountOff,
+        }, ...users.map((user) => {
+            return { id: String(user.id), caption: user.displayName || user.email, description: user.email };
+        })];
+
+        return (
+            <Container className="dialog-field" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Label className="dialog-field-label" caption="Admin" />
+                    {status}
+                </Container>
+                <ComboBox label="Admin" placeholder="Search a user to assign as admin…" icon={UIIcon.Search}
+                    options={options} onClear={admin === undefined ? undefined : this.handleClearGroupAdmin}
+                    onSelect={(option) => {
+                        const picked = users.find((user) => {
+                            return String(user.id) === option.id;
+                        });
+
+                        this.setState({ formGroupAdminId: picked?.id });
+                    }} />
+            </Container>
+        );
+    }
+
+    /**
+     * @param users The users the picker offers; those already in the group are left out of it.
+     * @param members The members of the group.
+     *
+     * @returns The card that holds the picker and the list of members.
+     */
+    private renderMembersCard(users: IUserRow[], members: IGroupMember[]): ComponentChild {
+        const memberIds = new Set(members.map((member) => {
+            return String(member.id);
+        }));
+
+        const options: IComboBoxOption[] = users.filter((user) => {
+            return !memberIds.has(String(user.id));
+        }).map((user) => {
+            return { id: String(user.id), caption: user.displayName || user.email, description: user.email };
+        });
+
+        let rows: ComponentChild;
+        if (members.length === 0) {
+            rows = <Label className="group-editor-empty" caption="No members yet." />;
+        } else {
+            rows = members.map((member) => {
+                return this.renderMemberRow(member);
+            });
+        }
+
+        return (
+            <Container className="dialog-section group-editor-card group-editor-members"
+                orientation={Orientation.TopDown} crossAlignment={ChildAlignment.Stretch}>
+                <Container className="group-editor-card-head" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Icon src={UIIcon.Organization} className="group-editor-card-icon" />
+                    <Label className="group-editor-card-title" caption="Members" />
+                    <Container className="dialog-badge" orientation={Orientation.LeftToRight}
+                        mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                        <Label caption={String(members.length)} />
+                    </Container>
+                </Container>
+                <Container className="group-editor-picker" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <ComboBox label="Add member" placeholder="Search a user to add as member…" icon={UIIcon.PersonAdd}
+                        optionIcon={UIIcon.Add} options={options}
+                        onSelect={(option) => {
+                            const picked = users.find((user) => {
+                                return String(user.id) === option.id;
+                            });
+
+                            if (picked !== undefined) {
+                                this.handleAddMember(picked.id);
+                            }
+                        }} />
+                </Container>
+                {rows}
+            </Container>
+        );
+    }
+
+    /**
+     * @param member The member the row shows.
+     *
+     * @returns One member, with their initials, their address and the button that takes them off the group.
+     */
+    private renderMemberRow(member: IGroupMember): ComponentChild {
+        const name = member.displayName || member.email;
+
+        return (
+            <Container key={member.id} className="group-editor-member" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Container className="group-editor-avatar" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    <Label caption={UserGroupEditor.initialsOf(member)} />
+                </Container>
+                <Container className="group-editor-member-text" orientation={Orientation.TopDown}>
+                    <Label className="group-editor-member-name" caption={name} />
+                    <Label className="group-editor-member-address" caption={member.email} />
+                </Container>
+                <Button className="dialog-icon-button dialog-icon-button-danger" imageOnly title={`Remove ${name}`}
+                    onClick={() => {
+                        this.handleRemoveMember(member.id);
+                    }}>
+                    <Icon src={UIIcon.Close} />
+                </Button>
+            </Container>
+        );
+    }
+
+    private renderGroupPasswordInput(): ComponentChild {
+        return (
+            <Input className="dialog-field-input" placeholder="Set shared password" password showPasswordToggle
+                value={this.state.formGroupPassword} style={{ paddingLeft: "34px" }}
+                onChange={this.handleFormGroupPasswordChange} />
+        );
     }
 
     /**
@@ -835,25 +793,28 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         let fields: ComponentChild;
         let submit: ComponentChild;
         if (isReset) {
-            header = this.renderUserEditorHeader(UIIcon.Key, "Reset Password",
-                "Choose a new password for this account");
+            header = this.renderDialogHeader(UIIcon.Key, "Reset Password",
+                "Choose a new password for this account", this.handleUserEditorCancel);
             fields = this.renderField("New Password", UIIcon.Lock, this.renderPasswordInput("Min 6 characters"),
                 "Min 6 characters");
-            submit = this.renderSubmitButton("Set Password");
+            submit = this.renderSubmitButton("Set Password", () => {
+                void this.handleSave();
+            });
         } else {
             const title = isEdit ? "Edit User" : "Add User";
             const subtitle = isEdit
                 ? "Change the account and its group memberships"
                 : "Create an account and assign group memberships";
 
-            header = this.renderUserEditorHeader(isEdit ? UIIcon.Edit : UIIcon.PersonAdd, title, subtitle);
+            header = this.renderDialogHeader(isEdit ? UIIcon.Edit : UIIcon.PersonAdd, title, subtitle,
+                this.handleUserEditorCancel);
 
             const email = this.renderField("Email", UIIcon.Mail,
-                <Input className="user-editor-input" placeholder="name@example.com" value={this.state.formEmail}
+                <Input className="dialog-field-input" placeholder="name@example.com" value={this.state.formEmail}
                     style={{ paddingLeft: "34px", paddingRight: "10px" }} onChange={this.handleFormEmailChange} />);
 
             const name = this.renderField("Display Name", UIIcon.Account,
-                <Input className="user-editor-input" placeholder="Display Name"
+                <Input className="dialog-field-input" placeholder="Display Name"
                     value={this.state.formDisplayName}
                     style={{ paddingLeft: "34px", paddingRight: "10px" }}
                     onChange={this.handleFormDisplayNameChange} />);
@@ -867,7 +828,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                     "Leave empty to keep the current password");
             } else {
                 hint = (
-                    <Label className="user-editor-hint"
+                    <Label className="dialog-field-hint"
                         caption="The invitation mail asks the new user to choose a password." />
                 );
             }
@@ -882,12 +843,13 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 </>
             );
 
-            submit = this.renderSubmitButton(isEdit ? "Save" : "Create");
+            submit = this.renderSubmitButton(isEdit ? "Save" : "Create", () => {
+                void this.handleSave();
+            });
         }
 
         const actions: ComponentChild[] = [
-            <Button key="cancel" type="button" className="user-editor-cancel" caption="Cancel"
-                onClick={this.handleUserEditorCancel} />,
+            <Button key="cancel" type="button" caption="Cancel" onClick={this.handleUserEditorCancel} />,
             submit,
         ];
 
@@ -929,10 +891,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
      * @param icon The glyph the header mark shows.
      * @param title The title of the form.
      * @param subtitle The line below the title, which says what the form is for.
+     * @param onClose What the close button of the header runs.
      *
-     * @returns The header of the account form: mark, title with its subtitle and the close button.
+     * @returns The header of a dialog form: mark, title with its subtitle and the close button.
      */
-    private renderUserEditorHeader(icon: UIIcon, title: string, subtitle: string): ComponentChild {
+    private renderDialogHeader(icon: UIIcon, title: string, subtitle: string,
+        onClose: () => void): ComponentChild {
         return (
             <Container className="dialog-header" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
@@ -946,8 +910,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 </Container>
                 <Container className="dialog-header-close" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button className="dialog-close" imageOnly={true} title="Close"
-                        onClick={this.handleUserEditorCancel}>
+                    <Button className="dialog-close" imageOnly={true} title="Close" onClick={onClose}>
                         <Icon src={UIIcon.Close} />
                     </Button>
                 </Container>
@@ -967,39 +930,60 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         hint?: string): ComponentChild {
         const hintLabel = hint === undefined
             ? undefined
-            : <Label className="user-editor-hint" caption={hint} />;
+            : <Label className="dialog-field-hint" caption={hint} />;
 
         return (
-            <Container className="user-editor-field" orientation={Orientation.TopDown}
+            <Container className="dialog-field" orientation={Orientation.TopDown}
                 crossAlignment={ChildAlignment.Stretch}>
-                <Container className="user-editor-field-head" orientation={Orientation.LeftToRight}
+                <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="user-editor-label" caption={label} />
+                    <Label className="dialog-field-label" caption={label} />
                     {hintLabel}
                 </Container>
-                <Container className="user-editor-control" orientation={Orientation.LeftToRight}
+                <Container className="dialog-field-control" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Icon src={icon} className="user-editor-control-icon" />
+                    <Icon src={icon} className="dialog-field-icon" />
                     {control}
                 </Container>
             </Container>
         );
     }
 
+    /**
+     * @param icon The glyph the badge leads with.
+     * @param caption The state the badge names.
+     * @param accent Whether the badge names a value that is set rather than an empty one.
+     *
+     * @returns The small pill a dialog shows beside the name of a field.
+     */
+    private renderBadge(icon: UIIcon, caption: string, accent: boolean): ComponentChild {
+        return (
+            <Container className={this.generateFinalClassName([
+                "dialog-badge", accent ? "dialog-badge-accent" : undefined,
+            ])} orientation={Orientation.LeftToRight} crossAlignment={ChildAlignment.Center}>
+                <Icon src={icon} />
+                <Label caption={caption} />
+            </Container>
+        );
+    }
+
     private renderPasswordInput(placeholder: string): ComponentChild {
         return (
-            <Input className="user-editor-input" placeholder={placeholder} password showPasswordToggle
+            <Input className="dialog-field-input" placeholder={placeholder} password showPasswordToggle
                 value={this.state.formPassword} style={{ paddingLeft: "34px" }}
                 onChange={this.handleFormPasswordChange} />
         );
     }
 
-    private renderSubmitButton(caption: string): ComponentChild {
+    /**
+     * @param caption The label of the button, which names what it does.
+     * @param action What the click runs.
+     *
+     * @returns The button that submits a dialog form, which is also the one Enter presses.
+     */
+    private renderSubmitButton(caption: string, action: () => void): ComponentChild {
         return (
-            <Button key="submit" type="button" isDefault={true}
-                onClick={() => {
-                    void this.handleSave();
-                }}>
+            <Button key="submit" type="button" isDefault={true} onClick={action}>
                 <Icon src={UIIcon.Check} />
                 <span>{caption}</span>
             </Button>
@@ -1030,12 +1014,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         const count = `${formGroupIds.size} selected`;
 
         return (
-            <Container className="user-editor-field user-editor-membership" orientation={Orientation.TopDown}
+            <Container className="dialog-field user-editor-membership" orientation={Orientation.TopDown}
                 crossAlignment={ChildAlignment.Stretch}>
-                <Container className="user-editor-field-head" orientation={Orientation.LeftToRight}
+                <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="user-editor-label" caption="Group Membership" />
-                    <Label className="user-editor-count" caption={count} />
+                    <Label className="dialog-field-label" caption="Group Membership" />
+                    <Label className="dialog-field-count" caption={count} />
                 </Container>
                 <TagInput
                     id="userEditorGroups"
@@ -1222,7 +1206,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         this.dialogRef.current?.close(true);
     };
 
-    private handleEditGroupClick = async (group: IGroupRow, trigger: HTMLElement): Promise<void> => {
+    private handleEditGroupClick = async (group: IGroupRow): Promise<void> => {
         const { dataModel } = this.props;
         let members: IGroupMember[] = [];
 
@@ -1238,17 +1222,15 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formGroupPassword: "",
             formGroupAdminId: group.adminId ?? undefined,
             formAddMemberId: undefined,
-            formMemberFilter: "",
             editingGroupMembers: members,
             formErrorMessage: "",
             errorMessage: "",
         }, () => {
-            this.openEditorPopup(trigger);
+            this.groupDialogRef.current?.open();
         });
     };
 
-    private handleAddGroupClick = (e: MouseEvent | KeyboardEvent): void => {
-        const trigger = e.currentTarget as HTMLElement;
+    private handleAddGroupClick = (): void => {
         const { dataModel } = this.props;
 
         this.setState({
@@ -1256,12 +1238,35 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formGroupName: "",
             formGroupPassword: "",
             formGroupAdminId: dataModel.user?.id,
-            formMemberFilter: "",
             editingGroupMembers: [],
             formErrorMessage: "",
             errorMessage: "",
         }, () => {
-            this.openEditorPopup(trigger);
+            this.groupDialogRef.current?.open();
+        });
+    };
+
+    private handleGroupCancel = (): void => {
+        this.groupDialogRef.current?.close(true);
+    };
+
+    private handleClearGroupAdmin = (): void => {
+        this.setState({ formGroupAdminId: undefined });
+    };
+
+    /**
+     * Drops what the group form held, however it was left: the Cancel button, Escape, a click beside it or a save.
+     */
+    private handleGroupEditorClosed = (): void => {
+        this.setState({
+            editorMode: EditorMode.None,
+            editingGroupId: undefined,
+            formGroupName: "",
+            formGroupPassword: "",
+            formGroupAdminId: undefined,
+            formAddMemberId: undefined,
+            editingGroupMembers: [],
+            formErrorMessage: "",
         });
     };
 
@@ -1355,10 +1360,6 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         });
     };
 
-    private handleFormMemberFilterChange = (e: Event, props: { value?: string; }): void => {
-        this.setState({ formMemberFilter: props.value ?? "" });
-    };
-
     private async handleCreateGroup(): Promise<void> {
         const { formGroupName, formGroupPassword, formGroupAdminId, editingGroupMembers } = this.state;
         const { dataModel } = this.props;
@@ -1384,8 +1385,14 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             return;
         }
 
-        this.popupRef.current?.close(false);
-        this.setState({ editorMode: EditorMode.None, formGroupName: "", formGroupPassword: "", formErrorMessage: "" });
+        this.groupDialogRef.current?.close(false);
+        this.setState({
+            editorMode: EditorMode.None,
+            formGroupName: "",
+            formGroupPassword: "",
+            formGroupAdminId: undefined,
+            formErrorMessage: "",
+        });
 
         await this.loadGroups();
         void NotificationCenter.showInfo(`Group "${name}" created.`);
@@ -1436,20 +1443,17 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             return;
         }
 
-        this.popupRef.current?.close(false);
+        this.groupDialogRef.current?.close(false);
         this.setState({
             editorMode: EditorMode.None,
             editingGroupId: undefined,
-            formErrorMessage: "",
             formGroupPassword: "",
+            formGroupAdminId: undefined,
+            formErrorMessage: "",
             errorMessage: ""
         });
         await this.loadGroups();
         void NotificationCenter.showInfo(`Group "${group?.name ?? editingGroupId}" updated.`);
-    }
-
-    private openEditorPopup(target: HTMLElement): void {
-        this.popupRef.current?.open(target);
     }
 
     private async handleSave(): Promise<void> {
