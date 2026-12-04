@@ -20,19 +20,28 @@ import { expect, test, type Page } from "@playwright/test";
 const setupUsersGroupsApi = async (page: Page): Promise<{
     getUsers: () => Array<Record<string, unknown>>;
     getGroups: () => Array<Record<string, unknown>>;
+    getResentVerifications: () => number[];
 }> => {
     const users: Array<Record<string, unknown>> = [
         {
-            id: 1, email: "admin@example.com", displayName: "Administrator", isAdmin: true,
+            id: 1, email: "admin@example.com", displayName: "Administrator", isAdmin: true, emailVerified: true,
             lastLogin: "2025-06-01T10:00:00Z", createdAt: "2024-01-01T00:00:00Z",
             updatedAt: "2024-06-01T00:00:00Z"
         },
         {
-            id: 2, email: "editor@example.com", displayName: "Editor", isAdmin: false,
+            id: 2, email: "editor@example.com", displayName: "Editor", isAdmin: false, emailVerified: true,
             lastLogin: "2025-06-02T12:00:00Z", createdAt: "2024-02-01T00:00:00Z",
             updatedAt: "2024-07-01T00:00:00Z"
         },
+        {
+            id: 3, email: "elena.weber@example.com", displayName: "Elena Weber", isAdmin: false,
+            emailVerified: false, lastLogin: null, createdAt: "2024-03-01T00:00:00Z",
+            updatedAt: "2024-03-01T00:00:00Z"
+        },
     ];
+
+    /** The ids whose confirmation link the dialog asked to send again, oldest first. */
+    const resentVerifications: number[] = [];
 
     const groups: Array<Record<string, unknown>> = [
         {
@@ -139,6 +148,17 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
             await route.fulfill({
                 status: 200, contentType: "application/json",
                 body: JSON.stringify({ success: true, id: newUser.id }),
+            });
+
+            return;
+        }
+
+        if (action === "resendVerification") {
+            const body = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
+            resentVerifications.push(Number(body.id));
+
+            await route.fulfill({
+                status: 200, contentType: "application/json", body: JSON.stringify({ success: true }),
             });
 
             return;
@@ -340,6 +360,9 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
         getGroups: () => {
             return groups;
         },
+        getResentVerifications: () => {
+            return resentVerifications;
+        },
     };
 };
 
@@ -373,8 +396,10 @@ const openUsersGroupsDialog = async (page: Page): Promise<void> => {
 // ---------------------------------------------------------------------------------------------------------------------
 
 test.describe("Users & Groups Dialog", () => {
+    let api: Awaited<ReturnType<typeof setupUsersGroupsApi>>;
+
     test.beforeEach(async ({ page }) => {
-        await setupUsersGroupsApi(page);
+        api = await setupUsersGroupsApi(page);
     });
 
     // ---- Rendering ----
@@ -397,6 +422,83 @@ test.describe("Users & Groups Dialog", () => {
         await expect(dialog.locator("#ug-add-group")).toBeVisible();
     });
 
+    test("opens without a keyboard ring on a button", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const focus = await page.evaluate(() => {
+            const active = document.activeElement;
+
+            return {
+                isDialog: active?.getAttribute("role") === "dialog",
+                isButton: active?.tagName === "BUTTON",
+            };
+        });
+
+        // A dialog is not a menu: its first control is a close button, and a ring around it would tell a reader who
+        // just clicked that the keyboard is in charge.
+        expect(focus.isDialog).toBe(true);
+        expect(focus.isButton).toBe(false);
+    });
+
+    test("leaves the header close button without a frame", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const close = page.locator("#userGroupEditorDialog .users-groups-header-close button");
+        await expect(close).toBeVisible();
+
+        const style = await close.evaluate((button) => {
+            const computed = getComputedStyle(button);
+            const icon = button.querySelector("svg");
+
+            return {
+                width: computed.width,
+                height: computed.height,
+                borderWidth: computed.borderTopWidth,
+                background: computed.backgroundColor,
+                color: computed.color,
+                iconColor: icon === null ? "" : getComputedStyle(icon).color,
+            };
+        });
+
+        // The design gives the close button no frame: a quiet 32 px square that only takes a tint on hover.
+        expect(style.width).toBe("32px");
+        expect(style.height).toBe("32px");
+        expect(style.borderWidth).toBe("0px");
+        expect(style.background).toBe("rgba(0, 0, 0, 0)");
+
+        // The icon takes the button's quiet colour, not the accent a caption icon of a plain title wears.
+        expect(style.iconColor).toBe(style.color);
+    });
+
+    test("frames its blocks on the container surface", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const colors = await page.locator("#userGroupEditorDialog").evaluate((dialog) => {
+            const background = (selector: string): string => {
+                const element = dialog.querySelector(selector);
+
+                return element === null ? "" : getComputedStyle(element).backgroundColor;
+            };
+
+            return {
+                frame: getComputedStyle(dialog).backgroundColor,
+                header: background(".dialog-caption"),
+                content: background(".dialog-content"),
+                footer: background(".dialog-actions"),
+                card: background(".users-groups-card"),
+            };
+        });
+
+        // The frame and its content area wear the container surface; header, footer and cards are the lighter one.
+        expect(colors.content).toBe(colors.frame);
+        expect(colors.header).not.toBe(colors.frame);
+        expect(colors.footer).toBe(colors.header);
+        expect(colors.card).toBe(colors.header);
+    });
+
     test("displays existing users with admin badge", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
@@ -405,10 +507,45 @@ test.describe("Users & Groups Dialog", () => {
 
         await expect(dialog).toContainText("Administrator");
         await expect(dialog).toContainText("admin@example.com");
-        await expect(dialog.locator(".text-accent")).toContainText("admin");
+        await expect(dialog.locator(".users-groups-pill-admin")).toContainText("admin");
 
         await expect(dialog).toContainText("Editor");
         await expect(dialog).toContainText("editor@example.com");
+    });
+
+    test("marks an account whose address is not confirmed yet", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const pendingRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "Elena Weber" });
+
+        await expect(pendingRow).toContainText("Pending verification");
+        await expect(pendingRow.locator(".users-groups-avatar-pending")).toHaveCount(1);
+
+        // A pending account cannot sign in, so its row offers the confirmation link again instead of a reset.
+        await expect(pendingRow.locator("button[title='Resend verification email']")).toBeVisible();
+        await expect(pendingRow.locator("button[title='Reset password']")).toHaveCount(0);
+
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "editor@example.com" });
+
+        await expect(editorRow).not.toContainText("Pending verification");
+        await expect(editorRow.locator("button[title='Reset password']")).toBeVisible();
+    });
+
+    test("sends the confirmation link again from a pending row", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+
+        const pendingRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "Elena Weber" });
+
+        await pendingRow.locator("button[title='Resend verification email']").click();
+
+        await expect.poll(() => {
+            return api.getResentVerifications();
+        }).toEqual([3]);
     });
 
     test("displays existing groups with lock icon for password-protected groups", async ({ page }) => {
@@ -421,7 +558,7 @@ test.describe("Users & Groups Dialog", () => {
         await expect(dialog).toContainText("Vocals");
 
         // Percussion has a password → lock icon should be present.
-        const percussionRow = dialog.locator(".form-row").filter({ hasText: "Percussion" });
+        const percussionRow = dialog.locator(".users-groups-row").filter({ hasText: "Percussion" });
 
         await expect(percussionRow.locator("svg.icon[data-icon='Lock']")).toBeVisible();
     });
@@ -611,7 +748,7 @@ test.describe("Users & Groups Dialog", () => {
         await openUsersGroupsDialog(page);
 
         // Find the delete button on the Editor row (second user).
-        const editorRow = page.locator("#userGroupEditorDialog .form-row")
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Editor" });
 
         // Click the trash button (last button in the row).
@@ -629,7 +766,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const editorRow = page.locator("#userGroupEditorDialog .form-row")
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Editor" });
 
         await editorRow.locator("button").last().click();
@@ -705,7 +842,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const vocalsRow = page.locator("#userGroupEditorDialog .form-row")
+        const vocalsRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Vocals" });
 
         await vocalsRow.locator("button").last().click();
@@ -720,7 +857,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const vocalsRow = page.locator("#userGroupEditorDialog .form-row")
+        const vocalsRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Vocals" });
 
         await vocalsRow.locator("button").last().click();
@@ -742,7 +879,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const editorRow = page.locator("#userGroupEditorDialog .form-row")
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Editor" });
 
         // The reset-password button has the key icon (second-to-last button).
@@ -763,7 +900,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const editorRow = page.locator("#userGroupEditorDialog .form-row")
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Editor" });
         const buttons = editorRow.locator("button");
         const count = await buttons.count();
@@ -786,7 +923,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const percussionRow = page.locator("#userGroupEditorDialog .form-row")
+        const percussionRow = page.locator("#userGroupEditorDialog .users-groups-row")
             .filter({ hasText: "Percussion" });
 
         // Edit button is the first action button (second-to-last overall).

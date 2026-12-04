@@ -764,6 +764,12 @@ export interface IUserRow {
     email: string;
     displayName: string;
     isAdmin: boolean;
+
+    /**
+     * Whether the owner of the address confirmed it by opening the link of a confirmation mail. The field is absent
+     * in the answer of a backend that predates the confirmation state.
+     */
+    emailVerified?: boolean;
     lastLogin: string | null;
     createdAt: string;
     updatedAt: string;
@@ -3316,6 +3322,37 @@ export class ScoreBookDataModel {
         if (data.error) {
             throw new Error(data.error);
         }
+    }
+
+    /**
+     * Sends a fresh confirmation link to an account whose address has not been confirmed yet. Admin-only.
+     *
+     * @param id The user id.
+     */
+    public async resendVerification(id: PortableId): Promise<void> {
+        const res = await this.fetchApi("/api?action=resendVerification", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+        }, true, true);
+
+        if (!res) {
+            throw new Error("Backend unreachable.");
+        }
+
+        if (res.ok) {
+            return;
+        }
+
+        let message: string | undefined;
+        try {
+            message = (await res.json() as { error?: string; }).error;
+        } catch {
+            // A non-JSON response still has an HTTP status to report.
+        }
+
+        throw new Error(message ?? `The confirmation mail could not be sent: HTTP ${res.status} ${res.statusText}`
+            .trimEnd());
     }
 
     /**

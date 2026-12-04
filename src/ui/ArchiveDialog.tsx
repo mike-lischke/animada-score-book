@@ -185,7 +185,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         return (
             <Container className="archive-header" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Container className="archive-mark" orientation={Orientation.LeftToRight}
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
                     mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
                     <Icon src={UIIcon.TrayArrowDown} />
                 </Container>
@@ -195,7 +195,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 </Container>
                 <Container className="archive-header-close" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button round={true} imageOnly={true} title="Close"
+                    <Button className="dialog-close" imageOnly={true} title="Close"
                         onClick={this.handleClose}>
                         <Icon src={UIIcon.Close} />
                     </Button>
@@ -241,7 +241,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         return (
             <Container className="archive-card-lead" orientation={Orientation.LeftToRight}
                 crossAlignment={alignment}>
-                <Container className="archive-mark" orientation={Orientation.LeftToRight}
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
                     mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
                     <Icon src={icon} />
                 </Container>

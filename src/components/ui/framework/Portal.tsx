@@ -292,12 +292,17 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
         }
 
         const active = document.activeElement;
+
+        // The layer itself can hold the focus, which is where it starts. Any focus that no Tab press can reach is a
+        // boundary, so both directions have to wrap from there.
+        const atBoundary = active === null || !elements.includes(active as HTMLElement);
+
         if (event.shiftKey) {
-            if (active === first || active === this.host) {
+            if (atBoundary || active === first) {
                 event.preventDefault();
                 last.focus();
             }
-        } else if (active === last || active === this.host) {
+        } else if (atBoundary || active === last) {
             event.preventDefault();
             first.focus();
         }

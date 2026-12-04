@@ -28,7 +28,7 @@ export class AdminRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query(
-            `SELECT u.id, u.email, u.display_name, u.created_at, u.updated_at,
+            `SELECT u.id, u.email, u.display_name, u.created_at, u.updated_at, u.email_verified,
                 (ug.user_id IS NOT NULL) AS is_admin,
                 (SELECT MAX(la.created_at) FROM login_audit la WHERE la.user_id = u.id) AS last_login
          FROM users u
@@ -46,6 +46,7 @@ export class AdminRoutes {
                     email: u.email,
                     displayName: u.display_name,
                     isAdmin: Boolean(u.is_admin),
+                    emailVerified: Boolean(u.email_verified),
                     lastLogin: u.last_login,
                     createdAt: u.created_at,
                     updatedAt: u.updated_at,
@@ -133,6 +134,81 @@ export class AdminRoutes {
         }
 
         this.ctx.sendJson(res, { success: true, id });
+    };
+
+    /**
+     * Mails a fresh confirmation link to an account whose address has not been confirmed yet. The link is the one an
+     * administrator-created account activates itself with; an earlier link stops working, because only the newest
+     * confirmation of an address is kept.
+     *
+     * @param req The incoming HTTP request.
+     * @param res The response to write to.
+     */
+    public async handleResendVerification(req: IncomingMessage, res: ServerResponse) {
+        const authUser = this.ctx.getAuthUser(req);
+
+        if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
+            this.ctx.sendError(res, "Forbidden", 403);
+
+            return;
+        }
+
+        if (!EmailConfirmation.isAvailable(this.ctx)) {
+            this.ctx.sendError(
+                res,
+                "Sending a confirmation mail needs a mail account. Add the mail settings to backend-config.json and "
+                + "restart the backend.",
+                503,
+                "mailMissing",
+            );
+
+            return;
+        }
+
+        const body = await this.ctx.readJsonBody(req);
+        const id = PortableIds.parsePortableId(body.id);
+
+        if (id === undefined) {
+            this.ctx.sendError(res, "id required");
+
+            return;
+        }
+
+        const rows = await this.ctx.auth.adapter.query<{
+            email: string; displayName: string; emailVerified: number;
+        }>(
+            "SELECT email, display_name AS displayName, email_verified AS emailVerified FROM users WHERE id = ?",
+            [id],
+        );
+
+        if (rows.length === 0) {
+            this.ctx.sendError(res, "That account does not exist any more.", 404);
+
+            return;
+        }
+
+        const account = rows[0];
+        if (account.emailVerified !== 0) {
+            this.ctx.sendError(res, "That email address is already confirmed.", 409);
+
+            return;
+        }
+
+        // The account already exists, so the mail speaks of an administrator in general rather than naming the one
+        // who happened to request this link.
+        const sent = await EmailConfirmation.request(this.ctx, req, {
+            email: account.email,
+            purpose: ConfirmationReason.Activation,
+            displayName: account.displayName,
+        });
+
+        if (!sent) {
+            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+
+            return;
+        }
+
+        this.ctx.sendJson(res, { success: true });
     };
 
     public async handleUpdateUser(req: IncomingMessage, res: ServerResponse) {

@@ -198,13 +198,13 @@ Always use these exact commands:
 - `npm run lint` — ESLint
 - `npm run test` — Vitest unit tests
 - `npm run test:e2e` — Playwright end-to-end tests
-- `npm run start` — Start the backend server
+- `npm run start-backend` — Start the backend server
 
 ---
 
 ## Server Restart Reminder
 
-The backend server does NOT auto-reload. Whenever files in `src/server/` change, remind the user to restart the server (`npm run start`). Otherwise say nothing about restarts.
+The backend server does NOT auto-reload. Whenever files in `src/server/` change, remind the user to restart the server (`npm run start-backend`). Otherwise say nothing about restarts.
 
 ---
 

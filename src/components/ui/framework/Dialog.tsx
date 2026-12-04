@@ -87,6 +87,7 @@ export class Dialog extends UIComponent<IDialogProperties> {
         return (
             <Portal
                 ref={this.portalRef}
+                onOpen={this.handlePortalOpen}
                 onClose={this.handlePortalClose}
                 onEnter={this.handleEnter}
             >
@@ -97,6 +98,7 @@ export class Dialog extends UIComponent<IDialogProperties> {
                     role="dialog"
                     aria-modal="true"
                     aria-label={ariaLabel}
+                    tabIndex={-1}
                     onClick={(e: Event) => {
                         e.stopPropagation();
                     }}
@@ -132,6 +134,25 @@ export class Dialog extends UIComponent<IDialogProperties> {
     public close(cancelled: boolean): void {
         this.portalRef.current?.close(cancelled);
     }
+
+    /**
+     * Takes the focus for the dialog itself instead of for its first button. A dialog is not a menu: its first control
+     * is often a close button, and the ring that a scripted focus puts around a button reads as if the keyboard were
+     * in charge to a reader who just clicked. A field the dialog is about still takes the focus, so typing can start
+     * right away; the buttons keep their rings once Tab reaches them.
+     */
+    private handlePortalOpen = (): void => {
+        const dialog = this.dialogRef.current;
+        if (dialog === null) {
+            return;
+        }
+
+        const field = dialog.querySelector<HTMLElement>(
+            "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        );
+
+        (field ?? dialog).focus();
+    };
 
     private handlePortalClose = (cancelled: boolean): void => {
         const { onClose } = this.props;

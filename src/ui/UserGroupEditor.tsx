@@ -151,179 +151,27 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
     }
 
     public render(): ComponentChild {
-        const { users, groups, editorMode, errorMessage, loading } = this.state;
-        const { dataModel, showUsers } = this.props;
+        const { editorMode, errorMessage, loading } = this.state;
+        const { showUsers } = this.props;
         const isFullAdmin = showUsers !== false;
-        const currentUserId = dataModel.user?.id;
 
-        const actions: ComponentChild[] = [];
+        const actions: ComponentChild[] = [
+            <Button key="close" caption="Close" onClick={this.handleCloseDialog} />,
+        ];
+
+        const usersCard = this.renderUsersCard();
+        const groupsCard = this.renderGroupsCard();
+
+        let content: ComponentChild;
         if (loading) {
-            actions.push(<Label key="loading" caption="Loading…" />);
-        }
-
-        let userRows: ComponentChild;
-        if (isFullAdmin) {
-            if (users.length === 0) {
-                userRows = (
-                    <Container className="form-row">
-                        <Label className="text-base-content/50" caption="No users found." />
-                    </Container>
-                );
-            } else {
-                userRows = users.map((u) => {
-                    return (
-                        <Container
-                            key={u.id}
-                            className="form-row"
-                            orientation={Orientation.LeftToRight}
-                            crossAlignment={ChildAlignment.Center}
-                        >
-                            <Container
-                                orientation={Orientation.TopDown}
-                                className="user-group-item-content"
-                            >
-                                <Label caption={u.displayName || u.email} />
-                                <Label
-                                    className="text-xs text-base-content/50"
-                                    caption={u.email}
-                                />
-                            </Container>
-                            {u.isAdmin && (
-                                <Label
-                                    className="text-xs text-accent user-group-admin-label"
-                                    caption="admin"
-                                />
-                            )}
-                            <Button
-                                imageOnly
-                                className="du-btn-xs"
-                                title="Edit"
-                                onClick={(e) => {
-
-                                    const trigger = e.currentTarget as HTMLElement;
-
-                                    void this.handleEditClick(u, trigger);
-                                }}
-                            >
-                                <Icon src={UIIcon.Edit} />
-                            </Button>
-                            <Button
-                                imageOnly
-                                className="du-btn-xs"
-                                title="Reset Password"
-                                onClick={(e) => {
-
-                                    const trigger = e.currentTarget as HTMLElement;
-
-                                    this.handleResetPasswordClick(u, trigger);
-                                }}
-                            >
-                                <Icon src={UIIcon.Key} />
-                            </Button>
-                            <Button
-                                imageOnly
-                                className="du-btn-xs"
-                                title="Delete"
-                                onClick={() => {
-                                    void this.handleDeleteUser(u);
-                                }}
-                            >
-                                <Icon src={UIIcon.Trash} />
-                            </Button>
-                        </Container>
-                    );
-                });
-            }
-        }
-
-        let groupRows: ComponentChild;
-        if (groups.length === 0) {
-            groupRows = (
-                <Container className="form-row">
-                    <Label className="text-base-content/50" caption="No groups found." />
-                </Container>
-            );
+            content = <Label className="users-groups-loading" caption="Loading…" />;
         } else {
-            groupRows = groups.map((group) => {
-                const adminId = group.adminId;
-                const adminName = group.adminName;
-                const isSet = adminName !== undefined && adminId !== null;
-                const badgeColor = isSet ? userBadgeColor(adminId) : "#6b7280";
-                const background = isSet ? badgeColor + "80" : "transparent";
-                const label = isSet ? adminName : "No admin";
-
-                // A group administrator may manage that group without being an administrator of the installation.
-                const canEdit = isFullAdmin || adminId === currentUserId;
-                const showEditButton = canEdit && group.name !== "World";
-
-                const adminBadge = (
-                    <span
-                        className="user-group-admin-badge"
-                        style={{
-                            "--badge-bg": background,
-                            "--badge-color": badgeColor,
-                            "--badge-text": isSet
-                                ? (isLightHex(badgeColor) ? "#1a1a2e" : "#ffffff")
-                                : "var(--color-base-content-300)",
-                            "--badge-opacity": isSet ? "1" : "0.6",
-                        }}
-                    >
-                        <Icon
-                            src={UIIcon.Account}
-                        />
-                        {label}
-                    </span>
-                );
-
-                return (
-                    <Container
-                        key={group.id}
-                        className="form-row"
-                        orientation={Orientation.LeftToRight}
-                        crossAlignment={ChildAlignment.Center}
-                    >
-                        <Container
-                            orientation={Orientation.LeftToRight}
-                            crossAlignment={ChildAlignment.Center}
-                            className="user-group-item-content"
-                        >
-                            <Label caption={group.name} />
-                            {group.hasPassword && (
-                                <Icon
-                                    src={UIIcon.Lock}
-                                    className="user-group-lock-icon"
-                                />
-                            )}
-                            {adminBadge}
-                        </Container>
-                        {showEditButton && (
-                            <Button
-                                imageOnly
-                                className="du-btn-xs"
-                                title="Edit Group"
-                                onClick={(e) => {
-                                    const trigger = e.currentTarget as HTMLElement;
-                                    void this.handleEditGroupClick(group, trigger);
-                                }}
-                            >
-                                <Icon src={UIIcon.Edit} />
-                            </Button>
-                        )}
-                        {isFullAdmin && group.name !== "Admins" && (
-                            <Button
-                                imageOnly
-                                className="du-btn-xs"
-                                title="Delete Group"
-                                onClick={() => {
-                                    void this.handleDeleteGroup(group);
-                                }}
-                            >
-                                <Icon src={UIIcon.Trash} />
-                            </Button>
-                        )}
-                    </Container>
-                );
-            });
+            content = (
+                <>
+                    {usersCard}
+                    {groupsCard}
+                </>
+            );
         }
 
         return (
@@ -340,70 +188,377 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 <Dialog
                     ref={this.dialogRef}
                     id="userGroupEditorDialog"
+                    className="users-groups-dialog"
+                    ariaLabel={isFullAdmin ? "Users & Groups" : "My Groups"}
+                    caption={this.renderHeader()}
                     closeOnBackdropClick={true}
                     onClose={this.handleClose}
-                    actions={actions.length > 0 ? actions : undefined}
+                    actions={actions}
                 >
                     <Container
-                        className="font-bold text-lg"
-                        orientation={Orientation.LeftToRight}
-                        crossAlignment={ChildAlignment.Center}
+                        className="users-groups-body"
+                        orientation={Orientation.TopDown}
+                        crossAlignment={ChildAlignment.Stretch}
                     >
-                        <Icon src={UIIcon.Organization} style={{ fontSize: "24px", marginRight: "8px" }} />
-                        {isFullAdmin ? "Users & Groups" : "My Groups"}
+                        {this.renderError(errorMessage)}
+                        {content}
                     </Container>
-
-                    {errorMessage && (
-                        <Label className="text-error text-sm" caption={errorMessage} />
-                    )}
-
-                    {!loading && isFullAdmin && (
-                        <Container className="form-card" orientation={Orientation.TopDown}>
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                mainAlignment={ChildAlignment.SpaceBetween}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Label className="form-row-heading" caption="Users" />
-                                <Button
-                                    id="ug-add-user"
-                                    className="form-row-add-button"
-                                    caption="+"
-                                    title="Add User"
-                                    onClick={this.handleAddClick}
-                                />
-                            </Container>
-
-                            {userRows}
-                        </Container>
-                    )}
-
-                    {!loading && (
-                        <Container className="form-card" orientation={Orientation.TopDown}>
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                mainAlignment={ChildAlignment.SpaceBetween}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Label className="form-row-heading" caption="Groups" />
-                                {isFullAdmin && (
-                                    <Button
-                                        id="ug-add-group"
-                                        className="form-row-add-button"
-                                        caption="+"
-                                        title="Add Group"
-                                        onClick={this.handleAddGroupClick}
-                                    />
-                                )}
-                            </Container>
-
-                            {groupRows}
-                        </Container>
-                    )}
                 </Dialog>
             </>
+        );
+    }
+
+    /**
+     * @param user The account whose initials the avatar shows.
+     *
+     * @returns Up to two initials of the display name, or of the address when the name has none.
+     */
+    private static initialsOf(user: IUserRow): string {
+        const words = user.displayName.split(/\s+/).filter((word) => {
+            return word.length > 0;
+        });
+
+        if (words.length === 0) {
+            return user.email.slice(0, 2).toUpperCase();
+        }
+
+        return words.slice(0, 2).map((word) => {
+            return word[0];
+        }).join("").toUpperCase();
+    }
+
+    /**
+     * @returns The header of the dialog frame: the mark, the title with its subtitle and the close button.
+     */
+    private renderHeader(): ComponentChild {
+        const { showUsers } = this.props;
+        const isFullAdmin = showUsers !== false;
+        const title = isFullAdmin ? "Users & Groups" : "My Groups";
+        const subtitle = isFullAdmin
+            ? "Manage accounts, roles, and access groups"
+            : "The groups you belong to";
+
+        return (
+            <Container className="users-groups-header" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    <Icon src={UIIcon.Organization} />
+                </Container>
+                <Container className="users-groups-header-text" orientation={Orientation.TopDown}>
+                    <Label className="users-groups-title" caption={title} />
+                    <Label className="users-groups-subtitle" caption={subtitle} />
+                </Container>
+                <Container className="users-groups-header-close" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Button className="dialog-close" imageOnly={true} title="Close" onClick={this.handleCloseDialog}>
+                        <Icon src={UIIcon.Close} />
+                    </Button>
+                </Container>
+            </Container>
+        );
+    }
+
+    /**
+     * @param message The message a failed load left behind.
+     *
+     * @returns The message as the alert a dialog body carries, or nothing while there is no message.
+     */
+    private renderError(message: string): ComponentChild {
+        if (message === "") {
+            return undefined;
+        }
+
+        return (
+            <Container className="users-groups-alert" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Icon src={UIIcon.Error} />
+                <Label className="users-groups-alert-text" caption={message} wrap={true} />
+            </Container>
+        );
+    }
+
+    /**
+     * @returns The card that lists the accounts of the installation, or nothing in the My Groups view, which has no
+     * business with accounts.
+     */
+    private renderUsersCard(): ComponentChild {
+        const { users } = this.state;
+        const { showUsers } = this.props;
+
+        if (showUsers === false) {
+            return undefined;
+        }
+
+        let rows: ComponentChild;
+        if (users.length === 0) {
+            rows = <Label className="users-groups-empty" caption="No users found." />;
+        } else {
+            rows = users.map((user) => {
+                return this.renderUserRow(user);
+            });
+        }
+
+        const addButton = (
+            <Button id="ug-add-user" className="users-groups-add" title="Add user" onClick={this.handleAddClick}>
+                <Icon src={UIIcon.PersonAdd} />
+                <span>Add user</span>
+            </Button>
+        );
+
+        return (
+            <Container className="dialog-section users-groups-card" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                {this.renderCardHeader(UIIcon.Account, "Users", String(users.length), addButton)}
+                {rows}
+            </Container>
+        );
+    }
+
+    /**
+     * @returns The card that lists the groups. It is the whole dialog in the My Groups view.
+     */
+    private renderGroupsCard(): ComponentChild {
+        const { groups } = this.state;
+        const { showUsers } = this.props;
+
+        let rows: ComponentChild;
+        if (groups.length === 0) {
+            rows = <Label className="users-groups-empty" caption="No groups found." />;
+        } else {
+            rows = groups.map((group) => {
+                return this.renderGroupRow(group);
+            });
+        }
+
+        const addButton = showUsers === false
+            ? undefined
+            : (
+                <Button id="ug-add-group" className="users-groups-add users-groups-add-quiet" title="Add group"
+                    onClick={this.handleAddGroupClick}>
+                    <Icon src={UIIcon.GroupAdd} />
+                    <span>Add group</span>
+                </Button>
+            );
+
+        return (
+            <Container className="dialog-section users-groups-card" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                {this.renderCardHeader(UIIcon.Organization, "Groups", String(groups.length), addButton)}
+                {rows}
+            </Container>
+        );
+    }
+
+    /**
+     * @param icon The glyph that names the section.
+     * @param title The name of the section.
+     * @param count How many entries the section lists, as the badge behind its title.
+     * @param action The button that adds an entry, if the caller may add one.
+     *
+     * @returns The header row of a section card.
+     */
+    private renderCardHeader(icon: UIIcon, title: string, count: string, action: ComponentChild): ComponentChild {
+        return (
+            <Container className="users-groups-card-header" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Container className="users-groups-card-heading" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Icon src={icon} className="users-groups-card-icon" />
+                    <Label className="users-groups-card-title" caption={title} />
+                    <Label className="users-groups-count" caption={count} />
+                </Container>
+                {action}
+            </Container>
+        );
+    }
+
+    /**
+     * A pending account shows an open avatar ring, the pending badge instead of nothing, and the way to send its
+     * confirmation link again in place of the password reset a usable account gets.
+     *
+     * @param user The account the row shows.
+     *
+     * @returns The row of one account.
+     */
+    private renderUserRow(user: IUserRow): ComponentChild {
+        // Only an explicit "not confirmed" is pending. A backend from before the state existed answers without the
+        // field, and the row must not invent a pending account from what it does not know.
+        const pending = user.emailVerified === false;
+        const name = user.displayName || user.email;
+
+        const avatar = this.generateFinalClassName(["users-groups-avatar",
+            this.classFromProperty(pending, "users-groups-avatar-pending")]);
+
+        const badges: ComponentChild[] = [];
+        if (pending) {
+            badges.push(this.renderPill("pending", "users-groups-pill-pending", UIIcon.MailUnread,
+                "Pending verification"));
+        }
+
+        if (user.isAdmin) {
+            badges.push(this.renderPill("admin", "users-groups-pill-admin", UIIcon.VerifiedUser, "admin"));
+        }
+
+        let accountAction: ComponentChild;
+        if (pending) {
+            accountAction = this.renderRowButton("Resend verification email", UIIcon.MailResend, () => {
+                void this.handleResendVerification(user);
+            });
+        } else {
+            accountAction = this.renderRowButton("Reset password", UIIcon.Key, (trigger) => {
+                this.handleResetPasswordClick(user, trigger);
+            });
+        }
+
+        const editButton = this.renderRowButton("Edit user", UIIcon.Edit, (trigger) => {
+            void this.handleEditClick(user, trigger);
+        });
+
+        const deleteButton = this.renderRowButton("Delete user", UIIcon.Trash, () => {
+            void this.handleDeleteUser(user);
+        }, true);
+
+        return (
+            <Container key={user.id} className="users-groups-row" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center} data-user-id={user.id}>
+                <Container className="users-groups-lead" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Container className={avatar} orientation={Orientation.LeftToRight}
+                        mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                        <Label caption={UserGroupEditor.initialsOf(user)} />
+                    </Container>
+                    <Container className="users-groups-text" orientation={Orientation.TopDown}>
+                        <Label className="users-groups-name" caption={name} />
+                        <Label className="users-groups-address" caption={user.email} />
+                    </Container>
+                </Container>
+                <Container className="users-groups-row-end" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    {badges}
+                    <Container className="users-groups-row-actions" orientation={Orientation.LeftToRight}
+                        crossAlignment={ChildAlignment.Center}>
+                        {editButton}
+                        {accountAction}
+                        {deleteButton}
+                    </Container>
+                </Container>
+            </Container>
+        );
+    }
+
+    /**
+     * @param group The group the row shows.
+     *
+     * @returns The row of one group, with the administrator it carries and the actions the caller may run on it.
+     */
+    private renderGroupRow(group: IGroupRow): ComponentChild {
+        const { dataModel, showUsers } = this.props;
+        const isFullAdmin = showUsers !== false;
+        const hasAdmin = group.adminName !== undefined && group.adminId !== null;
+
+        let mark: UIIcon = UIIcon.Organization;
+        if (group.name === "Admins") {
+            mark = UIIcon.Shield;
+        } else if (group.name === "World") {
+            mark = UIIcon.Globe;
+        }
+
+        const adminPill = hasAdmin
+            ? this.renderPill("admin", "users-groups-pill-admin", UIIcon.VerifiedUser, group.adminName ?? "")
+            : this.renderPill("admin", "users-groups-pill-quiet", UIIcon.AccountOff, "No admin");
+
+        const lockIcon = group.hasPassword
+            ? <Icon key="password" src={UIIcon.Lock} className="users-groups-lock" title="Shared password set" />
+            : undefined;
+
+        // A group administrator may manage that group without being an administrator of the installation.
+        const canEdit = isFullAdmin || group.adminId === dataModel.user?.id;
+
+        const editButton = canEdit && group.name !== "World"
+            ? this.renderRowButton("Edit Group", UIIcon.Edit, (trigger) => {
+                void this.handleEditGroupClick(group, trigger);
+            })
+            : undefined;
+
+        const deleteButton = isFullAdmin && group.name !== "Admins"
+            ? this.renderRowButton("Delete Group", UIIcon.Trash, () => {
+                void this.handleDeleteGroup(group);
+            }, true)
+            : undefined;
+
+        return (
+            <Container key={group.id} className="users-groups-row" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center} data-group-id={group.id}>
+                <Container className="users-groups-lead" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Container className="dialog-mark users-groups-group-mark" orientation={Orientation.LeftToRight}
+                        mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                        <Icon src={mark} />
+                    </Container>
+                    <Container className="users-groups-group-line" orientation={Orientation.LeftToRight}
+                        crossAlignment={ChildAlignment.Center}>
+                        <Label className="users-groups-name" caption={group.name} />
+                        {lockIcon}
+                    </Container>
+                </Container>
+                <Container className="users-groups-row-end" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    {adminPill}
+                    <Container className="users-groups-row-actions" orientation={Orientation.LeftToRight}
+                        crossAlignment={ChildAlignment.Center}>
+                        {editButton}
+                        {deleteButton}
+                    </Container>
+                </Container>
+            </Container>
+        );
+    }
+
+    /**
+     * @param key The key of the pill inside the row's element list.
+     * @param className The pill's own class, which carries its colours.
+     * @param icon The glyph that leads the pill.
+     * @param caption The text of the pill.
+     *
+     * @returns A status pill as the rows of both cards show them.
+     */
+    private renderPill(key: string, className: string, icon: UIIcon, caption: string): ComponentChild {
+        return (
+            <Container key={key} className={this.generateFinalClassName(["users-groups-pill", className])}
+                orientation={Orientation.LeftToRight} crossAlignment={ChildAlignment.Center}>
+                <Icon src={icon} className="users-groups-pill-icon" />
+                <Label caption={caption} />
+            </Container>
+        );
+    }
+
+    /**
+     * @param title The tooltip, which is also the accessible name of the button.
+     * @param icon The glyph the button shows.
+     * @param action What the click runs; the callback receives the button, which a popup is placed on.
+     * @param danger Whether the button is the one that removes the row's object, which shows in red on hover.
+     *
+     * @returns One of the square icon buttons a row ends with.
+     */
+    private renderRowButton(title: string, icon: UIIcon, action: (trigger: HTMLElement) => void,
+        danger = false): ComponentChild {
+        const className = this.generateFinalClassName(["users-groups-icon-button",
+            this.classFromProperty(danger, "users-groups-icon-button-danger")]);
+
+        return (
+            <Button
+                className={className}
+                plain={true}
+                imageOnly={true}
+                ariaLabel={title}
+                title={title}
+                onClick={(e) => {
+                    action(e.currentTarget as HTMLElement);
+                }}
+            >
+                <Icon src={icon} />
+            </Button>
         );
     }
 
@@ -901,6 +1056,27 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         }, () => {
             this.openEditorPopup(trigger);
         });
+    };
+
+    /**
+     * Mails a fresh confirmation link to an account that has not confirmed its address yet. The link replaces any
+     * earlier one, and the account stays pending until its owner opens it.
+     *
+     * @param user The account to send the link to.
+     */
+    private async handleResendVerification(user: IUserRow): Promise<void> {
+        const { dataModel } = this.props;
+
+        try {
+            await dataModel.resendVerification(user.id);
+            void NotificationCenter.showInfo(`Confirmation email sent to ${user.email}.`);
+        } catch (e) {
+            void NotificationCenter.showError((e as Error).message);
+        }
+    }
+
+    private handleCloseDialog = (): void => {
+        this.dialogRef.current?.close(true);
     };
 
     private handleEditGroupClick = async (group: IGroupRow, trigger: HTMLElement): Promise<void> => {
@@ -1434,35 +1610,3 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         // Nothing special on close.
     };
 }
-
-/**
- * Determines whether a hex color is considered "light" (for choosing contrasting text).
- * Uses relative luminance approximation.
- *
- * @param hex The hex color string (e.g. "#a1b2c3").
- * @returns True if the color is light.
- */
-const isLightHex = (hex: string): boolean => {
-    const raw = hex.replace("#", "");
-    const r = parseInt(raw.substring(0, 2), 16) / 255;
-    const g = parseInt(raw.substring(2, 4), 16) / 255;
-    const b = parseInt(raw.substring(4, 6), 16) / 255;
-    const luminance = (0.2126 * r) + (0.7152 * g) + (0.0722 * b);
-
-    return luminance > 0.5;
-};
-
-const userBadgeColors = [
-    "#e06c75", "#d19a66", "#e5c07b", "#98c379", "#56b6c2",
-    "#61afef", "#c678dd", "#be5046", "#7ec8a0", "#e091ca",
-    "#5cacee", "#a9cce3", "#c39bd3", "#f0b27a", "#82e0aa",
-];
-
-/**
- * @param userId The user's ID.
- *
- * @returns A consistent badge color for the given user.
- */
-const userBadgeColor = (userId: PortableId): string => {
-    return userBadgeColors[userId.charCodeAt(0) % userBadgeColors.length];
-};

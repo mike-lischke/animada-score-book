@@ -314,6 +314,11 @@ export class Router {
 
                         break;
 
+                    case "resendVerification":
+                        await this.adminRoutes.handleResendVerification(req, res);
+
+                        break;
+
                     case "deleteUser":
                         await this.adminRoutes.handleDeleteUser(req, res);
 

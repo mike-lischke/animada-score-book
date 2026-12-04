@@ -23,7 +23,7 @@ If any new columns, tables, or constraints were added:
 ## 2. Restart Reminder
 
 The backend server does NOT auto-reload. **Always remind the user:**
-> Restart the server: `npm run start-debug`
+> Restart the server: `npm run start-backend-debug`
 
 ## 3. Run Server Tests
 
