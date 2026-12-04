@@ -78,41 +78,31 @@ export class RequestContext {
      *
      * @returns The parsed JSON object, or an empty object for an empty body.
      */
-    public readJsonBody(req: IncomingMessage, maxSize = 10 * 1024 * 1024): Promise<Record<string, unknown>> {
-        return new Promise((resolve, reject) => {
-            const chunks: Buffer[] = [];
-            let totalSize = 0;
+    public async readJsonBody(req: IncomingMessage, maxSize = 10 * 1024 * 1024): Promise<Record<string, unknown>> {
+        const raw = await this.readRawBody(req, maxSize);
 
-            req.on("data", (chunk: Buffer) => {
-                totalSize += chunk.length;
+        if (!raw) {
+            return {};
+        }
 
-                if (totalSize > maxSize) {
-                    req.destroy();
+        try {
+            return JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+            throw new Error("Invalid JSON body");
+        }
+    };
 
-                    reject(new Error("Request body too large"));
-
-                    return;
-                }
-
-                chunks.push(chunk);
-            });
-            req.on("end", () => {
-                const raw = Buffer.concat(chunks).toString("utf-8");
-
-                if (!raw) {
-                    resolve({});
-
-                    return;
-                }
-
-                try {
-                    resolve(JSON.parse(raw) as Record<string, unknown>);
-                } catch {
-                    reject(new Error("Invalid JSON body"));
-                }
-            });
-            req.on("error", reject);
-        });
+    /**
+     * Reads a body a browser form sends, which is URL-encoded instead of JSON. A request without a body, such as the
+     * plain opening of a link, yields no fields.
+     *
+     * @param req The incoming HTTP request.
+     * @param maxSize Maximum allowed body size in bytes (default 64 KB).
+     *
+     * @returns The fields of the form.
+     */
+    public async readFormBody(req: IncomingMessage, maxSize = 64 * 1024): Promise<URLSearchParams> {
+        return new URLSearchParams(await this.readRawBody(req, maxSize));
     };
 
     /**
@@ -327,6 +317,37 @@ export class RequestContext {
         const ip = this.getClientIp(req) ?? "unknown";
 
         return `${ip}:${discriminator}`;
+    };
+
+    /**
+     * @param req The incoming HTTP request.
+     * @param maxSize Maximum allowed body size in bytes.
+     *
+     * @returns The body as text, or an empty string when the request carries none.
+     */
+    private readRawBody(req: IncomingMessage, maxSize: number): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const chunks: Buffer[] = [];
+            let totalSize = 0;
+
+            req.on("data", (chunk: Buffer) => {
+                totalSize += chunk.length;
+
+                if (totalSize > maxSize) {
+                    req.destroy();
+
+                    reject(new Error("Request body too large"));
+
+                    return;
+                }
+
+                chunks.push(chunk);
+            });
+            req.on("end", () => {
+                resolve(Buffer.concat(chunks).toString("utf-8"));
+            });
+            req.on("error", reject);
+        });
     };
 
     static {

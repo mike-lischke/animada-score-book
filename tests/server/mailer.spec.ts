@@ -40,6 +40,15 @@ describe("Mailer.composeConfirmation", () => {
         expect(message.html).not.toContain("Maria Souza");
     });
 
+    it("labels the button with what the link asks for", () => {
+        const activation = Mailer.composeConfirmation({ ...baseMail, reason: ConfirmationReason.Activation });
+        const registration = Mailer.composeConfirmation({ ...baseMail, reason: ConfirmationReason.Registration });
+
+        expect(activation.html).toContain("Choose your password");
+        expect(activation.text).toContain("choose your password");
+        expect(registration.html).toContain("Confirm address");
+    });
+
     it("places the illustration it names beside the text", () => {
         const message = Mailer.composeConfirmation({
             ...baseMail,

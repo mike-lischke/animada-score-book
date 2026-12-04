@@ -2261,7 +2261,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
     ])("reports the backend's HTTP %i error without treating it as a disconnect", async (status, error) => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(status, { error }));
 
-        await expect(model.createUser("new@example.com", "password", "New User")).rejects.toThrow(error);
+        await expect(model.createUser("new@example.com", "New User")).rejects.toThrow(error);
         expect(disconnects).toBe(0);
     });
 
@@ -2275,7 +2275,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
         };
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
 
-        await expect(model.createUser("new@example.com", "password", "New User"))
+        await expect(model.createUser("new@example.com", "New User"))
             .rejects.toThrow("Creating the user failed: HTTP 502 Bad Gateway");
         expect(disconnects).toBe(0);
     });
@@ -2283,7 +2283,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
     it("still reports a network failure as a backend disconnect", async () => {
         vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Network error"));
 
-        await expect(model.createUser("new@example.com", "password", "New User"))
+        await expect(model.createUser("new@example.com", "New User"))
             .rejects.toThrow("Backend unreachable.");
         expect(disconnects).toBe(1);
     });
@@ -2291,7 +2291,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
     it("returns the new user ID on success", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(200, { success: true, id: id(1) }));
 
-        await expect(model.createUser("new@example.com", "password", "New User")).resolves.toBe(id(1));
+        await expect(model.createUser("new@example.com", "New User")).resolves.toBe(id(1));
         expect(disconnects).toBe(0);
     });
 });

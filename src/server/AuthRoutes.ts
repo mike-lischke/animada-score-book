@@ -15,6 +15,43 @@ import { type RequestContext } from "./RequestContext.js";
 type IConfirmationOutcome = { payload: ITokenPayload; } | { error: string; };
 
 export class AuthRoutes {
+    /**
+     * The look of the pages a confirmation link answers with. They are served without the application's styles, so
+     * they carry the palette of its default theme themselves: white surfaces on a light container, the VS Code blue
+     * as accent, and the same field and button shapes the app draws. The dark scheme is the app's dark theme.
+     */
+    private static readonly pageStyle = [
+        "<style>",
+        ":root{--surface:#ffffff;--container:#f3f3f3;--outline:#c4c4c4;--content:#000000;",
+        "--muted:color-mix(in srgb,#000000 60%,transparent);--primary:#007acc;--primary-content:#ffffff;",
+        "--error:#a1260d}",
+        "@media (prefers-color-scheme:dark){:root{--surface:#1e1e1e;--container:#252526;",
+        "--outline:#4d4d4d;--content:#d4d4d4;--muted:color-mix(in srgb,#d4d4d4 60%,transparent);",
+        "--primary:#0e639c;--primary-content:#ffffff;--error:#f48771}}",
+        "html{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--container);",
+        "color:var(--content)}",
+        "main{max-width:460px;margin:12vh auto;padding:28px;background:var(--surface);",
+        "border:1px solid var(--outline);border-radius:8px}",
+        "h1{margin:0 0 8px;font-size:22px;line-height:28px}",
+        "p{margin:0 0 16px;font-size:14px;line-height:1.5}",
+        ".link a{display:inline-block;height:34px;padding:0 16px;line-height:34px;font-size:14px;",
+        "font-weight:600;color:var(--primary-content);background:var(--primary);border-radius:6px;",
+        "text-decoration:none}",
+        "label{display:block;margin:0 0 4px;font-size:13px;font-weight:600}",
+        "input{box-sizing:border-box;width:100%;height:34px;margin:0 0 14px;padding:0 10px;",
+        "font:inherit;font-size:14px;color:var(--content);background:var(--surface);",
+        "border:1px solid var(--outline);border-radius:6px}",
+        "input:focus{border-color:var(--primary);outline:2px solid var(--primary);outline-offset:2px}",
+        ".note{margin:-6px 0 16px;font-size:13px;color:var(--muted)}",
+        ".error{margin:0 0 16px;padding:10px 14px;border:1px solid var(--outline);border-radius:8px;",
+        "background:color-mix(in srgb,var(--error) 12%,var(--surface));font-size:13px}",
+        "button{height:34px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;",
+        "color:var(--primary-content);background:var(--primary);border:0;border-radius:6px;",
+        "cursor:pointer}",
+        "button:hover{background:color-mix(in srgb,var(--primary) 85%,#000000)}",
+        "</style>",
+    ].join("");
+
     public constructor(private readonly ctx: RequestContext) { }
 
     public async handleLogin(req: IncomingMessage, res: ServerResponse) {
@@ -37,7 +74,7 @@ export class AuthRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query<{
-            id: PortableId; email: string; passwordHash: string;
+            id: PortableId; email: string; passwordHash: string | null;
             displayName: string; emailVerified: number | boolean;
         }>(
             "SELECT id, email, password_hash AS passwordHash, display_name AS displayName," +
@@ -53,6 +90,20 @@ export class AuthRoutes {
         }
 
         const user = rows[0];
+
+        // An account an administrator created gets its password from the link in the invitation mail, so there is
+        // nothing to compare before that, and the message says where the password comes from.
+        if (!user.passwordHash) {
+            this.ctx.sendError(
+                res,
+                "This account has no password yet. Open the link in the invitation mail to choose one.",
+                403,
+                "noPassword",
+            );
+
+            return;
+        }
+
         const valid = await Auth.verifyPassword(password, user.passwordHash);
 
         if (!valid) {
@@ -227,6 +278,10 @@ export class AuthRoutes {
             displayName: row.displayName ?? undefined,
             groupName: row.groupName ?? undefined,
         };
+
+        if (!await this.askForPassword(req, res, token, pending)) {
+            return;
+        }
 
         const outcome = await this.confirmAccount(pending);
         if ("error" in outcome) {
@@ -728,6 +783,107 @@ export class AuthRoutes {
     }
 
     /**
+     * Asks the person behind an activation link to choose the password of their account, because an administrator
+     * created it without one. A submitted choice is stored on the account, which lets the confirmation go on as
+     * usual.
+     *
+     * @param req The incoming HTTP request, whose body carries the choice once the form was submitted.
+     * @param res The response to write to.
+     * @param token The token of the link, which the form posts back.
+     * @param pending The confirmation the link belongs to.
+     *
+     * @returns Whether the link may go on confirming the address, which is false when the answer was the form.
+     */
+    private async askForPassword(req: IncomingMessage, res: ServerResponse, token: string,
+        pending: IPendingConfirmation): Promise<boolean> {
+        if (pending.purpose !== ConfirmationReason.Activation) {
+            return true;
+        }
+
+        const rows = await this.ctx.auth.adapter.query<{ passwordHash: string | null; }>(
+            "SELECT password_hash AS passwordHash FROM users WHERE email = ?",
+            [pending.email],
+        );
+
+        // A confirmed or already complete account needs no form; a missing one is reported by the confirmation.
+        if (rows.length === 0 || rows[0].passwordHash !== null) {
+            return true;
+        }
+
+        const form = await this.ctx.readFormBody(req);
+        const password = form.get("password") ?? "";
+        const repeated = form.get("passwordAgain") ?? "";
+
+        if (password === "" && repeated === "") {
+            this.sendPasswordPage(res, 200, token, pending.email);
+
+            return false;
+        }
+
+        if (password.length < 6) {
+            this.sendPasswordPage(res, 400, token, pending.email, "Password must be at least 6 characters");
+
+            return false;
+        }
+
+        if (password !== repeated) {
+            this.sendPasswordPage(res, 400, token, pending.email, "The two passwords do not match");
+
+            return false;
+        }
+
+        await this.ctx.auth.adapter.execute(
+            "UPDATE users SET password_hash = ? WHERE email = ?",
+            [await Auth.hashPassword(password), pending.email],
+        );
+
+        return true;
+    }
+
+    /**
+     * Writes the form that asks for the password of an account an administrator created.
+     *
+     * @param res The response to write to.
+     * @param status The HTTP status code.
+     * @param token The token of the confirmation link, posted back with the choice.
+     * @param email The address the account belongs to.
+     * @param problem A note above the form, for a choice that was refused.
+     */
+    private sendPasswordPage(res: ServerResponse, status: number, token: string, email: string,
+        problem?: string): void {
+        const action = `/api?action=confirmRegistration&token=${encodeURIComponent(token)}`;
+        const error = problem === undefined
+            ? ""
+            : `<p class="error">${Mailer.escapeHtml(problem)}</p>`;
+
+        res.writeHead(status, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+        });
+
+        res.end([
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
+            "<title>Animada Score Book</title>",
+            AuthRoutes.pageStyle,
+            "</head><body><main>",
+            "<h1>Choose your password</h1>",
+            `<p>The account for ${Mailer.escapeHtml(email)} is ready. `
+            + "Choose the password you want to sign in with.</p>",
+            error,
+            `<form method="post" action="${Mailer.escapeHtml(action)}">`,
+            "<label for=\"password\">Password</label>",
+            "<input id=\"password\" name=\"password\" type=\"password\" minlength=\"6\" required autofocus>",
+            "<label for=\"passwordAgain\">Repeat the password</label>",
+            "<input id=\"passwordAgain\" name=\"passwordAgain\" type=\"password\" minlength=\"6\" required>",
+            "<p class=\"note\">At least 6 characters.</p>",
+            "<button type=\"submit\">Save password and continue</button>",
+            "</form>",
+            "</main></body></html>",
+        ].join(""));
+    }
+
+    /**
      * Writes the page a confirmation link ends on. On success it carries a redirect to the site the confirmation
      * came from, so the visitor lands in the score book without another click.
      *
@@ -757,13 +913,8 @@ export class AuthRoutes {
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
             redirect,
             "<title>Animada Score Book</title>",
-            "<style>",
-            "html{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f1ea;color:#1f1d1a}",
-            "main{max-width:520px;margin:12vh auto;padding:32px;background:#fffdf8;",
-            "border:1px solid #ded7c8;border-radius:8px}",
-            "h1{margin:0 0 12px;font-size:24px}p{line-height:1.5;margin:0 0 16px}",
-            ".link a{color:#17657f;font-weight:600}",
-            "</style></head><body><main>",
+            AuthRoutes.pageStyle,
+            "</head><body><main>",
             `<h1>${Mailer.escapeHtml(heading)}</h1>`,
             `<p>${Mailer.escapeHtml(message)}</p>`,
             link,

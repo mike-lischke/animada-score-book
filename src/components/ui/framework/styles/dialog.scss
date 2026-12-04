@@ -69,6 +69,14 @@
         padding: 12px 24px;
         border-top: 1px solid var(--color-base-300);
         background-color: var(--color-base-100);
+
+        /* A dialog action is sized by the 32px its content needs and the frame around it, which is thinner than the
+           40px daisyUI gives a button. The border is part of the box, so it counts twice. */
+        .btn {
+            box-sizing: border-box;
+            height: calc(32px + 2 * var(--border));
+            min-height: calc(32px + 2 * var(--border));
+        }
     }
 }
 
@@ -96,6 +104,56 @@
         font-size: 20px;
         color: inherit;
     }
+}
+
+/* The header a dialog composes itself: the mark, the title with its subtitle and the close button. */
+.dialog-header {
+    gap: 12px;
+    width: 100%;
+}
+
+.dialog-header-text {
+    gap: 2px;
+    min-width: 0;
+}
+
+.dialog-header-close {
+    margin-left: auto;
+}
+
+.dialog-title {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.2px;
+}
+
+.dialog-subtitle {
+    font-size: 13px;
+    line-height: 19px;
+    color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+}
+
+/* A message a dialog body carries, for a refusal or a hint about the content below it. */
+.dialog-alert {
+    gap: 12px;
+    padding: 10px 16px;
+    border: 1px solid var(--color-base-300);
+    border-radius: 8px;
+    background-color: color-mix(in srgb, var(--color-error) 12%, var(--color-base-100));
+    color: var(--color-base-content);
+
+    .icon {
+        flex: 0 0 auto;
+        font-size: 20px;
+        color: var(--color-error);
+    }
+}
+
+.dialog-alert-text {
+    font-size: 13px;
+    line-height: 19px;
+    white-space: normal;
 }
 
 /* A mark in the header sits on the info tint, which is what gives the dialog its accent. */

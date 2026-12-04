@@ -21,6 +21,7 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
     getUsers: () => Array<Record<string, unknown>>;
     getGroups: () => Array<Record<string, unknown>>;
     getResentVerifications: () => number[];
+    getPasswordUpdates: () => Array<{ id: number; password: string; }>;
 }> => {
     const users: Array<Record<string, unknown>> = [
         {
@@ -42,6 +43,9 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
 
     /** The ids whose confirmation link the dialog asked to send again, oldest first. */
     const resentVerifications: number[] = [];
+
+    /** The password changes the dialog asked for, in the order they arrived. */
+    const passwordUpdates: Array<{ id: number; password: string; }> = [];
 
     const groups: Array<Record<string, unknown>> = [
         {
@@ -174,6 +178,10 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
             if (user) {
                 if (body.displayName !== undefined) {
                     user.displayName = body.displayName;
+                }
+
+                if (typeof body.password === "string") {
+                    passwordUpdates.push({ id: userId, password: body.password });
                 }
 
                 await route.fulfill({
@@ -363,6 +371,9 @@ const setupUsersGroupsApi = async (page: Page): Promise<{
         getResentVerifications: () => {
             return resentVerifications;
         },
+        getPasswordUpdates: () => {
+            return passwordUpdates;
+        },
     };
 };
 
@@ -499,6 +510,76 @@ test.describe("Users & Groups Dialog", () => {
         expect(colors.card).toBe(colors.header);
     });
 
+    test("sizes the actions of the user dialog by 32px of content", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+        await page.locator("#ug-add-user").click();
+
+        const box = await page.locator("#userEditorDialog .dialog-actions button").filter({ hasText: "Create" })
+            .evaluate((button) => {
+                const computed = getComputedStyle(button);
+
+                return {
+                    height: Number.parseFloat(computed.height),
+                    border: Number.parseFloat(computed.borderTopWidth),
+                    boxSizing: computed.boxSizing,
+                    shadow: computed.boxShadow,
+                };
+            });
+
+        // An action is sized by the 32px its content needs plus its own frame, and it wears no depth.
+        expect(box.boxSizing).toBe("border-box");
+        expect(box.height - (2 * box.border)).toBe(32);
+        expect(/rgba?\((?!0, 0, 0, 0\))/.test(box.shadow)).toBe(false);
+    });
+
+    test("frames a field in the primary colour while it holds the focus", async ({ page }) => {
+        await page.goto("/");
+        await openUsersGroupsDialog(page);
+        await page.locator("#ug-add-user").click();
+
+        const field = page.locator("#userEditorDialog .user-editor-input").first();
+
+        // The dialog puts the focus into its first field, so the frame is measured without it first.
+        await field.blur();
+
+        const resting = await field.evaluate((input) => {
+            const computed = getComputedStyle(input);
+
+            return {
+                borderWidth: computed.borderTopWidth,
+                borderStyle: computed.borderTopStyle,
+                outlineStyle: computed.outlineStyle,
+            };
+        });
+
+        // Every field wears its frame in every state.
+        expect(resting.borderWidth).toBe("1px");
+        expect(resting.borderStyle).toBe("solid");
+        expect(resting.outlineStyle).toBe("none");
+
+        await field.focus();
+
+        const focused = await field.evaluate((input) => {
+            const computed = getComputedStyle(input);
+            const action = input.closest("#userEditorDialog")!.querySelector(".dialog-actions .du-btn-primary")!;
+
+            return {
+                border: computed.borderTopColor,
+                outline: computed.outlineColor,
+                outlineWidth: computed.outlineWidth,
+                outlineOffset: computed.outlineOffset,
+                primary: getComputedStyle(action).backgroundColor,
+            };
+        });
+
+        // The focus keeps the frame and adds a ring of the primary colour outside it.
+        expect(focused.border).toBe(focused.primary);
+        expect(focused.outline).toBe(focused.primary);
+        expect(focused.outlineWidth).toBe("2px");
+        expect(focused.outlineOffset).toBe("2px");
+    });
+
     test("displays existing users with admin badge", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
@@ -577,27 +658,29 @@ test.describe("Users & Groups Dialog", () => {
 
     // ---- Create User ----
 
-    test("opens create-user popup from Add User button", async ({ page }) => {
+    test("opens the user dialog from Add User button", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
         await page.locator("#ug-add-user").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
-        await expect(popup).toContainText("Email");
-        await expect(popup).toContainText("Display Name");
-        await expect(popup).toContainText("Password");
-        await expect(popup).toContainText("Group Membership");
-        await expect(popup.locator("button").filter({ hasText: "Create" })).toBeVisible();
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText("Add User");
+        await expect(editor).toContainText("Email");
+        await expect(editor).toContainText("Display Name");
+        await expect(editor).toContainText("Group Membership");
+        await expect(editor).toContainText("The invitation mail asks the new user to choose a password.");
+        await expect(editor.locator("button").filter({ hasText: "Create" })).toBeVisible();
+        await expect(editor.locator("input[type='password']")).toHaveCount(0);
     });
 
-    test("Escape closes the popup and restores focus to its trigger", async ({ page }) => {
+    test("Escape closes the group form popup and restores focus to its trigger", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        const trigger = page.locator("#ug-add-user");
+        const trigger = page.locator("#ug-add-group");
         await trigger.click();
 
         const popup = page.locator(".popup");
@@ -614,9 +697,9 @@ test.describe("Users & Groups Dialog", () => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        await page.locator("#ug-add-user").click();
+        await page.locator("#ug-add-group").click();
         const popup = page.locator(".popup");
-        await expect(popup).toContainText("Email");
+        await expect(popup).toContainText("Name");
 
         await page.locator("#userGroupEditorDialog").click({ position: { x: 20, y: 20 } });
 
@@ -628,7 +711,7 @@ test.describe("Users & Groups Dialog", () => {
         await page.setViewportSize({ width: 320, height: 360 });
         await page.goto("/");
         await openUsersGroupsDialog(page);
-        await page.locator("#ug-add-user").click();
+        await page.locator("#ug-add-group").click();
 
         const popup = page.locator(".popup");
         await expect(popup).toBeVisible();
@@ -647,20 +730,19 @@ test.describe("Users & Groups Dialog", () => {
 
         await page.locator("#ug-add-user").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
         // Fill the form.
-        await popup.locator("input").nth(0).fill("newuser@example.com");
-        await popup.locator("input").nth(1).fill("New User");
-        await popup.locator("input").nth(2).fill("password123");
+        await editor.locator(".user-editor-input").nth(0).fill("newuser@example.com");
+        await editor.locator(".user-editor-input").nth(1).fill("New User");
 
         // Click Create.
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        // Popup should close.
-        await expect(popup).not.toBeVisible();
+        // The form should close.
+        await expect(editor).not.toBeVisible();
 
         // New user should appear.
         const dialog = page.locator("#userGroupEditorDialog");
@@ -679,15 +761,14 @@ test.describe("Users & Groups Dialog", () => {
         await openUsersGroupsDialog(page);
         await page.locator("#ug-add-user").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await popup.locator("input").nth(0).fill("newuser@example.com");
-        await popup.locator("input").nth(1).fill("New User");
-        await popup.locator("input").nth(2).fill("password123");
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator(".user-editor-input").nth(0).fill("newuser@example.com");
+        await editor.locator(".user-editor-input").nth(1).fill("New User");
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        await expect(popup).toBeVisible();
-        await expect(popup).toContainText(error);
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText(error);
         await expect(page.locator("#backendDisconnectedDialog")).not.toBeVisible();
         await expect(page.locator("#userGroupEditorDialog")).not.toContainText("newuser@example.com");
     });
@@ -698,32 +779,42 @@ test.describe("Users & Groups Dialog", () => {
 
         await page.locator("#ug-add-user").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
-        await popup.locator("input").nth(0).fill("ab");
-        await popup.locator("input").nth(2).fill("password123");
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator(".user-editor-input").nth(0).fill("ab");
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        await expect(popup).toContainText("Please enter a valid email address.");
+        await expect(editor).toContainText("Please enter a valid email address.");
     });
 
-    test("shows validation error when password is too short", async ({ page }) => {
+    test("sets a new password when an existing user is edited", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
-        await page.locator("#ug-add-user").click();
+        const editorRow = page.locator("#userGroupEditorDialog .users-groups-row")
+            .filter({ hasText: "editor@example.com" });
 
-        const popup = page.locator(".popup");
+        await editorRow.locator("button[title='Edit user']").click();
 
-        await expect(popup).toBeVisible();
+        const editor = page.locator("#userEditorDialog");
 
-        await popup.locator("input").nth(0).fill("newuser@example.com");
-        await popup.locator("input").nth(2).fill("12345");
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText("Edit User");
 
-        await expect(popup).toContainText("Password must be at least 6 characters");
+        // A password that is too short is refused; the account keeps its own until a valid one is typed.
+        await editor.locator("input[type='password']").fill("12345");
+        await editor.locator("button").filter({ hasText: "Save" }).click();
+
+        await expect(editor).toContainText("Password must be at least 6 characters");
+        expect(api.getPasswordUpdates()).toHaveLength(0);
+
+        await editor.locator("input[type='password']").fill("newpass123");
+        await editor.locator("button").filter({ hasText: "Save" }).click();
+
+        await expect(editor).not.toBeVisible();
+        expect(api.getPasswordUpdates()).toEqual([{ id: 2, password: "newpass123" }]);
     });
 
     test("shows validation error when the address is empty", async ({ page }) => {
@@ -732,13 +823,13 @@ test.describe("Users & Groups Dialog", () => {
 
         await page.locator("#ug-add-user").click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
-        await popup.locator("button").filter({ hasText: "Create" }).click();
+        await editor.locator("button").filter({ hasText: "Create" }).click();
 
-        await expect(popup).toContainText("Email address is required");
+        await expect(editor).toContainText("Email address is required");
     });
 
     // ---- Delete User ----
@@ -875,7 +966,7 @@ test.describe("Users & Groups Dialog", () => {
 
     // ---- Reset Password ----
 
-    test("opens reset-password popup from key button", async ({ page }) => {
+    test("opens the password dialog from the key button", async ({ page }) => {
         await page.goto("/");
         await openUsersGroupsDialog(page);
 
@@ -889,11 +980,12 @@ test.describe("Users & Groups Dialog", () => {
         // Buttons: Edit, Reset Password (key), Delete (trash).
         await buttons.nth(count - 2).click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
-        await expect(popup).toContainText("New Password");
-        await expect(popup.locator("button").filter({ hasText: "Set Password" })).toBeVisible();
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText("Reset Password");
+        await expect(editor).toContainText("New Password");
+        await expect(editor.locator("button").filter({ hasText: "Set Password" })).toBeVisible();
     });
 
     test("resets a user password and shows success notification", async ({ page }) => {
@@ -907,14 +999,14 @@ test.describe("Users & Groups Dialog", () => {
 
         await buttons.nth(count - 2).click();
 
-        const popup = page.locator(".popup");
+        const editor = page.locator("#userEditorDialog");
 
-        await expect(popup).toBeVisible();
+        await expect(editor).toBeVisible();
 
-        await popup.locator("input").fill("newpass123");
-        await popup.locator("button").filter({ hasText: "Set Password" }).click();
+        await editor.locator("input[type='password']").fill("newpass123");
+        await editor.locator("button").filter({ hasText: "Set Password" }).click();
 
-        await expect(popup).not.toBeVisible();
+        await expect(editor).not.toBeVisible();
     });
 
     // ---- Edit Group Password ----

@@ -20,24 +20,7 @@ import { ConfirmDialog } from "../components/ui/composites/ConfirmDialog.js";
 import { Popup } from "../components/ui/framework/Popup.js";
 import { NotificationCenter } from "../components/ui/NotificationCenter/NotificationCenter.js";
 import type { IGroupMember, IGroupRow, IUserRow, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
-import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
-import { TagPalette } from "../core/TagPalette.js";
-
-const createPendingGroupId = (): PortableId => {
-    const bytes = crypto.getRandomValues(new Uint8Array(12));
-    let binary = "";
-    for (const byte of bytes) {
-        binary += String.fromCharCode(byte);
-    }
-
-    const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
-    const id = PortableIds.parsePortableId(encoded);
-    if (id === undefined) {
-        throw new Error("Could not create a pending group id.");
-    }
-
-    return id;
-};
+import type { PortableId } from "../supplement/PortableIds.js";
 
 enum EditorMode {
     None,
@@ -47,6 +30,19 @@ enum EditorMode {
     ManageGroup,
     CreateGroup,
 }
+
+/** The group every score and instrument is shared with. Nobody administers it and it cannot be edited. */
+const worldGroupName = "World";
+
+/** The group that may manage the installation. Its members hold every right anyway, so it carries no administrator. */
+const adminsGroupName = "Admins";
+
+/** The groups the installation owns itself. Neither carries an administrator, and nobody can give it one. */
+const builtInGroupNames = [adminsGroupName, worldGroupName];
+
+const isBuiltInGroup = (name: string): boolean => {
+    return builtInGroupNames.includes(name);
+};
 
 interface IUserGroupEditorProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
@@ -58,9 +54,6 @@ interface IUserGroupEditorProperties extends ICommonUIProperties {
 interface IUserGroupEditorState {
     users: IUserRow[];
     groups: IGroupRow[];
-
-    /** Groups created locally (not yet in the backend). Persisted on Save. */
-    pendingGroups: IGroupRow[];
 
     /** Which editor mode is active. */
     editorMode: EditorMode;
@@ -92,12 +85,18 @@ interface IUserGroupEditorState {
     formDisplayName: string;
     formPassword: string;
 
-    /** Group IDs the edited/created user should belong to (real + pending). */
+    /** Group IDs the edited/created user should belong to. */
     formGroupIds: Set<PortableId>;
+
+    /** The text the membership field holds beside its group pills, which narrows the picker. */
+    formGroupText: string;
 }
 
 export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUserGroupEditorState> {
     private dialogRef = createRef<Dialog | null>();
+
+    /** The form that creates, edits or resets an account, which is a dialog of its own over the list. */
+    private userDialogRef = createRef<Dialog | null>();
     private confirmDialogRef = createRef<ConfirmDialog | null>();
     private popupRef = createRef<Popup | null>();
 
@@ -107,7 +106,6 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         this.state = {
             users: [],
             groups: [],
-            pendingGroups: [],
             editorMode: EditorMode.None,
             editingUserId: undefined,
             editingGroupId: undefined,
@@ -124,12 +122,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formDisplayName: "",
             formPassword: "",
             formGroupIds: new Set(),
+            formGroupText: "",
         };
     }
 
     public open(): void {
         this.setState({
-            pendingGroups: [],
             editorMode: EditorMode.None,
             editingUserId: undefined,
             editingGroupId: undefined,
@@ -144,6 +142,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formDisplayName: "",
             formPassword: "",
             formGroupIds: new Set(),
+            formGroupText: "",
         }, () => {
             this.dialogRef.current?.open();
             void this.loadData();
@@ -154,6 +153,9 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         const { editorMode, errorMessage, loading } = this.state;
         const { showUsers } = this.props;
         const isFullAdmin = showUsers !== false;
+
+        // The group forms stay with the button that opened them; the account form is a dialog of its own.
+        const groupEditing = editorMode === EditorMode.ManageGroup || editorMode === EditorMode.CreateGroup;
 
         const actions: ComponentChild[] = [
             <Button key="close" caption="Close" onClick={this.handleCloseDialog} />,
@@ -183,7 +185,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                     focusOnOpen
                     placement={ComponentPlacement.TopCenter}
                 >
-                    {editorMode !== EditorMode.None && this.renderEditorForm()}
+                    {groupEditing && this.renderGroupEditorForm()}
                 </Popup>
                 <Dialog
                     ref={this.dialogRef}
@@ -204,6 +206,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                         {content}
                     </Container>
                 </Dialog>
+                {this.renderUserEditor()}
             </>
         );
     }
@@ -406,13 +409,13 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 void this.handleResendVerification(user);
             });
         } else {
-            accountAction = this.renderRowButton("Reset password", UIIcon.Key, (trigger) => {
-                this.handleResetPasswordClick(user, trigger);
+            accountAction = this.renderRowButton("Reset password", UIIcon.Key, () => {
+                this.handleResetPasswordClick(user);
             });
         }
 
-        const editButton = this.renderRowButton("Edit user", UIIcon.Edit, (trigger) => {
-            void this.handleEditClick(user, trigger);
+        const editButton = this.renderRowButton("Edit user", UIIcon.Edit, () => {
+            void this.handleEditClick(user);
         });
 
         const deleteButton = this.renderRowButton("Delete user", UIIcon.Trash, () => {
@@ -458,15 +461,20 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         const hasAdmin = group.adminName !== undefined && group.adminId !== null;
 
         let mark: UIIcon = UIIcon.Organization;
-        if (group.name === "Admins") {
+        if (group.name === adminsGroupName) {
             mark = UIIcon.Shield;
-        } else if (group.name === "World") {
+        } else if (group.name === worldGroupName) {
             mark = UIIcon.Globe;
         }
 
-        const adminPill = hasAdmin
-            ? this.renderPill("admin", "users-groups-pill-admin", UIIcon.VerifiedUser, group.adminName ?? "")
-            : this.renderPill("admin", "users-groups-pill-quiet", UIIcon.AccountOff, "No admin");
+        // The World group belongs to everybody and the Admins group is the administration itself: neither carries an
+        // administrator, and neither can be given one.
+        let adminPill: ComponentChild;
+        if (!isBuiltInGroup(group.name)) {
+            adminPill = hasAdmin
+                ? this.renderPill("admin", "users-groups-pill-admin", UIIcon.VerifiedUser, group.adminName ?? "")
+                : this.renderPill("admin", "users-groups-pill-quiet", UIIcon.AccountOff, "No admin");
+        }
 
         const lockIcon = group.hasPassword
             ? <Icon key="password" src={UIIcon.Lock} className="users-groups-lock" title="Shared password set" />
@@ -475,7 +483,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         // A group administrator may manage that group without being an administrator of the installation.
         const canEdit = isFullAdmin || group.adminId === dataModel.user?.id;
 
-        const editButton = canEdit && group.name !== "World"
+        const editButton = canEdit && group.name !== worldGroupName
             ? this.renderRowButton("Edit Group", UIIcon.Edit, (trigger) => {
                 void this.handleEditGroupClick(group, trigger);
             })
@@ -562,11 +570,12 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         );
     }
 
-    private renderEditorForm(): ComponentChild {
-        const { editorMode, formEmail, formDisplayName, formPassword, formGroupIds, formGroupName,
-            formGroupPassword, formGroupAdminId, formMemberFilter, formErrorMessage, users,
-            groups, editingGroupId, editingGroupMembers, } =
-            this.state;
+    /**
+     * @returns The popup content that creates a group or manages the active one, with its members.
+     */
+    private renderGroupEditorForm(): ComponentChild {
+        const { editorMode, formGroupName, formGroupPassword, formGroupAdminId, formMemberFilter, formErrorMessage,
+            users, groups, editingGroupId, editingGroupMembers } = this.state;
 
         if (editorMode === EditorMode.ManageGroup || editorMode === EditorMode.CreateGroup) {
             const isCreate = editorMode === EditorMode.CreateGroup;
@@ -628,6 +637,30 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             });
             const addCaption = addMemberItems.length > 0 ? "+" : "No users available";
 
+            // A built-in group is administered by its members as a whole, so there is nobody to name here.
+            let adminRow: ComponentChild;
+            if (isCreate || group === undefined || !isBuiltInGroup(group.name)) {
+                adminRow = (
+                    <Container
+                        className="form-row"
+                        orientation={Orientation.LeftToRight}
+                        mainAlignment={ChildAlignment.SpaceBetween}
+                        crossAlignment={ChildAlignment.Center}
+                    >
+                        <Label className="form-row-label" caption="Admin" />
+                        <div style={{ flex: 1 }}>
+                            <Dropdown
+                                caption={adminCaption}
+                                items={adminItems}
+                                selectedItem={adminCaption}
+                                closeOnSelect
+                                style={{ width: "100%" }}
+                            />
+                        </div>
+                    </Container>
+                );
+            }
+
             return (
                 <>
                     <Container
@@ -665,23 +698,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                             </Container>
                         )}
 
-                        <Container
-                            className="form-row"
-                            orientation={Orientation.LeftToRight}
-                            mainAlignment={ChildAlignment.SpaceBetween}
-                            crossAlignment={ChildAlignment.Center}
-                        >
-                            <Label className="form-row-label" caption="Admin" />
-                            <div style={{ flex: 1 }}>
-                                <Dropdown
-                                    caption={adminCaption}
-                                    items={adminItems}
-                                    selectedItem={adminCaption}
-                                    closeOnSelect
-                                    style={{ width: "100%" }}
-                                />
-                            </div>
-                        </Container>
+                        {adminRow}
 
                         <Container
                             className="form-row"
@@ -802,158 +819,279 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             );
         }
 
-        const isCreate = editorMode === EditorMode.Create;
+        return undefined;
+    }
+
+    /**
+     * @returns The dialog that creates, edits or resets an account and assigns its memberships. It stays mounted for
+     * the whole life of the list, so a row opens it by reference and a close resets what it held.
+     */
+    private renderUserEditor(): ComponentChild {
+        const { editorMode, formErrorMessage } = this.state;
         const isReset = editorMode === EditorMode.ResetPassword;
+        const isEdit = editorMode === EditorMode.Edit;
+
+        let header: ComponentChild;
+        let fields: ComponentChild;
+        let submit: ComponentChild;
+        if (isReset) {
+            header = this.renderUserEditorHeader(UIIcon.Key, "Reset Password",
+                "Choose a new password for this account");
+            fields = this.renderField("New Password", UIIcon.Lock, this.renderPasswordInput("Min 6 characters"),
+                "Min 6 characters");
+            submit = this.renderSubmitButton("Set Password");
+        } else {
+            const title = isEdit ? "Edit User" : "Add User";
+            const subtitle = isEdit
+                ? "Change the account and its group memberships"
+                : "Create an account and assign group memberships";
+
+            header = this.renderUserEditorHeader(isEdit ? UIIcon.Edit : UIIcon.PersonAdd, title, subtitle);
+
+            const email = this.renderField("Email", UIIcon.Mail,
+                <Input className="user-editor-input" placeholder="name@example.com" value={this.state.formEmail}
+                    style={{ paddingLeft: "34px", paddingRight: "10px" }} onChange={this.handleFormEmailChange} />);
+
+            const name = this.renderField("Display Name", UIIcon.Account,
+                <Input className="user-editor-input" placeholder="Display Name"
+                    value={this.state.formDisplayName}
+                    style={{ paddingLeft: "34px", paddingRight: "10px" }}
+                    onChange={this.handleFormDisplayNameChange} />);
+
+            // A new account carries no password at all: the invitation mail asks its owner to choose one. An existing
+            // account keeps its password unless a new one is typed here.
+            let password: ComponentChild;
+            let hint: ComponentChild;
+            if (isEdit) {
+                password = this.renderField("New Password", UIIcon.Lock, this.renderPasswordInput("New password"),
+                    "Leave empty to keep the current password");
+            } else {
+                hint = (
+                    <Label className="user-editor-hint"
+                        caption="The invitation mail asks the new user to choose a password." />
+                );
+            }
+
+            fields = (
+                <>
+                    {email}
+                    {name}
+                    {password}
+                    {this.renderMembershipField()}
+                    {hint}
+                </>
+            );
+
+            submit = this.renderSubmitButton(isEdit ? "Save" : "Create");
+        }
+
+        const actions: ComponentChild[] = [
+            <Button key="cancel" type="button" className="user-editor-cancel" caption="Cancel"
+                onClick={this.handleUserEditorCancel} />,
+            submit,
+        ];
+
+        let error: ComponentChild;
+        if (formErrorMessage !== "") {
+            error = (
+                <Container className="dialog-alert" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Icon src={UIIcon.Error} />
+                    <Label className="dialog-alert-text" caption={formErrorMessage} wrap={true} />
+                </Container>
+            );
+        }
 
         return (
-            <Container className="form-card" orientation={Orientation.TopDown}>
-                {formErrorMessage && (
-                    <Container className="form-row">
-                        <Label caption={formErrorMessage} className="text-error text-sm" />
+            <Dialog
+                ref={this.userDialogRef}
+                id="userEditorDialog"
+                className="user-editor-dialog"
+                ariaLabel={isReset ? "Reset Password" : (isEdit ? "Edit User" : "Add User")}
+                caption={header}
+                closeOnBackdropClick={true}
+                onClose={this.handleUserEditorClosed}
+                actions={actions}
+            >
+                <Container className="user-editor-body" orientation={Orientation.TopDown}
+                    crossAlignment={ChildAlignment.Stretch}>
+                    {error}
+                    <Container className="dialog-section user-editor-card" orientation={Orientation.TopDown}
+                        crossAlignment={ChildAlignment.Stretch}>
+                        {fields}
                     </Container>
-                )}
+                </Container>
+            </Dialog>
+        );
+    }
 
-                {isReset ? (
-                    <Container
-                        className="form-row"
-                        orientation={Orientation.LeftToRight}
-                        mainAlignment={ChildAlignment.SpaceBetween}
-                        crossAlignment={ChildAlignment.Center}
-                    >
-                        <Label className="form-row-label" caption="New Password" />
-                        <Input
-                            placeholder="Min 6 characters"
-                            password
-                            showPasswordToggle
-                            value={formPassword}
-
-                            onChange={this.handleFormPasswordChange}
-                        />
-                    </Container>
-                ) : (
-                    <>
-                        <Container
-                            className="form-row"
-                            orientation={Orientation.LeftToRight}
-                            mainAlignment={ChildAlignment.SpaceBetween}
-                            crossAlignment={ChildAlignment.Center}
-                        >
-                            <Label className="form-row-label" caption="Email" />
-                            <Input
-                                placeholder="you@example.com"
-                                autoFocus={isCreate}
-                                value={formEmail}
-
-                                onChange={this.handleFormEmailChange}
-                            />
-                        </Container>
-
-                        <Container
-                            className="form-row"
-                            orientation={Orientation.LeftToRight}
-                            mainAlignment={ChildAlignment.SpaceBetween}
-                            crossAlignment={ChildAlignment.Center}
-                        >
-                            <Label
-                                className="form-row-label"
-                                caption="Display Name"
-
-                            />
-                            <Input
-                                placeholder="Display Name"
-                                value={formDisplayName}
-
-                                onChange={this.handleFormDisplayNameChange}
-                            />
-                        </Container>
-
-                        {isCreate && (
-                            <Container
-                                className="form-row"
-                                orientation={Orientation.LeftToRight}
-                                mainAlignment={ChildAlignment.SpaceBetween}
-                                crossAlignment={ChildAlignment.Center}
-                            >
-                                <Label
-                                    className="form-row-label"
-                                    caption="Password"
-
-                                />
-                                <Input
-                                    placeholder="Min 6 characters"
-                                    password
-                                    showPasswordToggle
-                                    value={formPassword}
-
-                                    onChange={this.handleFormPasswordChange}
-                                />
-                            </Container>
-                        )}
-
-                        <Container
-                            className="form-row form-row-stacked"
-                            orientation={Orientation.TopDown}
-                        >
-                            <Label className="form-row-label" caption="Group Membership" />
-                            <TagInput
-                                tags={this.getAllGroups()
-                                    .filter((g) => {
-                                        return formGroupIds.has(g.id);
-                                    })
-                                    .map((g) => {
-                                        return { id: g.id, caption: g.name, colorIndex: g.colorIndex };
-                                    })}
-                                completions={this.getAllGroups()
-                                    .filter((g) => {
-                                        return !formGroupIds.has(g.id);
-                                    })
-                                    .map((g) => {
-                                        return { caption: g.name, tagId: g.id };
-                                    })}
-                                allowNew
-                                removable
-                                onAdd={(completion) => {
-                                    this.handleTagAdd(completion.caption);
-                                }}
-                                onRemove={(id) => {
-                                    const next = new Set(formGroupIds);
-                                    next.delete(id);
-
-                                    // Also remove from pending if it was a pending group.
-                                    const { pendingGroups } = this.state;
-                                    const filtered = pendingGroups.filter((g) => {
-                                        return g.id !== id;
-                                    });
-
-                                    this.setState({ formGroupIds: next, pendingGroups: filtered });
-                                }}
-                                onBadgeColourChange={(id, colorIndex) => {
-                                    void this.handleGroupColourChange(id, colorIndex);
-                                }}
-                            />
-                        </Container>
-                    </>
-                )}
-
-                <Container
-                    className="form-row"
-                    orientation={Orientation.LeftToRight}
-                    mainAlignment={ChildAlignment.SpaceBetween}
-                    crossAlignment={ChildAlignment.Center}
-                >
-                    <span></span>
-                    <Container orientation={Orientation.LeftToRight} className="form-row-actions">
-                        <Button
-                            caption={isCreate ? "Create" : (isReset ? "Set Password" : "Save")}
-                            onClick={() => {
-                                void this.handleSave();
-                            }}
-                        />
-                    </Container>
+    /**
+     * @param icon The glyph the header mark shows.
+     * @param title The title of the form.
+     * @param subtitle The line below the title, which says what the form is for.
+     *
+     * @returns The header of the account form: mark, title with its subtitle and the close button.
+     */
+    private renderUserEditorHeader(icon: UIIcon, title: string, subtitle: string): ComponentChild {
+        return (
+            <Container className="dialog-header" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    <Icon src={icon} />
+                </Container>
+                <Container className="dialog-header-text" orientation={Orientation.TopDown}>
+                    <Label className="dialog-title" caption={title} />
+                    <Label className="dialog-subtitle" caption={subtitle} />
+                </Container>
+                <Container className="dialog-header-close" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Button className="dialog-close" imageOnly={true} title="Close"
+                        onClick={this.handleUserEditorCancel}>
+                        <Icon src={UIIcon.Close} />
+                    </Button>
                 </Container>
             </Container>
         );
     }
+
+    /**
+     * @param label The name of the field.
+     * @param icon The glyph that leads the control.
+     * @param control The input the field carries.
+     * @param hint A note beside the label, which explains a rule the input enforces.
+     *
+     * @returns One labelled field of the form, with its glyph inside the control.
+     */
+    private renderField(label: string, icon: UIIcon, control: ComponentChild,
+        hint?: string): ComponentChild {
+        const hintLabel = hint === undefined
+            ? undefined
+            : <Label className="user-editor-hint" caption={hint} />;
+
+        return (
+            <Container className="user-editor-field" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                <Container className="user-editor-field-head" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Label className="user-editor-label" caption={label} />
+                    {hintLabel}
+                </Container>
+                <Container className="user-editor-control" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Icon src={icon} className="user-editor-control-icon" />
+                    {control}
+                </Container>
+            </Container>
+        );
+    }
+
+    private renderPasswordInput(placeholder: string): ComponentChild {
+        return (
+            <Input className="user-editor-input" placeholder={placeholder} password showPasswordToggle
+                value={this.state.formPassword} style={{ paddingLeft: "34px" }}
+                onChange={this.handleFormPasswordChange} />
+        );
+    }
+
+    private renderSubmitButton(caption: string): ComponentChild {
+        return (
+            <Button key="submit" type="button" isDefault={true}
+                onClick={() => {
+                    void this.handleSave();
+                }}>
+                <Icon src={UIIcon.Check} />
+                <span>{caption}</span>
+            </Button>
+        );
+    }
+
+    /**
+     * @returns The membership section: the groups the account carries as pills, a field that narrows the picker and
+     * the picker itself, as the score filter offers its tags.
+     */
+    private renderMembershipField(): ComponentChild {
+        const { groups, formGroupIds, formGroupText } = this.state;
+
+        const selected = groups.filter((group) => {
+            return formGroupIds.has(group.id);
+        });
+
+        const tags = selected.map((group) => {
+            return { id: group.id, caption: group.name, colorIndex: group.colorIndex };
+        });
+
+        const completions = groups.filter((group) => {
+            return !formGroupIds.has(group.id);
+        }).map((group) => {
+            return { caption: group.name, tagId: group.id };
+        });
+
+        const count = `${formGroupIds.size} selected`;
+
+        return (
+            <Container className="user-editor-field user-editor-membership" orientation={Orientation.TopDown}
+                crossAlignment={ChildAlignment.Stretch}>
+                <Container className="user-editor-field-head" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    <Label className="user-editor-label" caption="Group Membership" />
+                    <Label className="user-editor-count" caption={count} />
+                </Container>
+                <TagInput
+                    id="userEditorGroups"
+                    className="user-editor-groups"
+                    tags={tags}
+                    completions={completions}
+                    removable
+                    picker
+                    inline
+                    searchText={formGroupText}
+                    placeholder="Find a group"
+                    onAdd={(completion) => {
+                        const tagId = completion.tagId;
+                        if (tagId === undefined) {
+                            return;
+                        }
+
+                        // The text only narrows the picker, so it goes once the group joined the field.
+                        const next = new Set(formGroupIds);
+                        next.add(tagId);
+                        this.setState({ formGroupIds: next, formGroupText: "" });
+                    }}
+                    onRemove={(tagId) => {
+                        const next = new Set(formGroupIds);
+                        next.delete(tagId);
+                        this.setState({ formGroupIds: next });
+                    }}
+                    onSearchTextChange={this.handleFormGroupTextChange}
+                />
+            </Container>
+        );
+    }
+
+    private handleFormGroupTextChange = (text: string): void => {
+        this.setState({ formGroupText: text });
+    };
+
+    private handleUserEditorCancel = (): void => {
+        this.userDialogRef.current?.close(true);
+    };
+
+    /**
+     * Drops what the form held, however it was left: the Cancel button, Escape, a click beside it or a finished save.
+     */
+    private handleUserEditorClosed = (): void => {
+        this.setState({
+            editorMode: EditorMode.None,
+            editingUserId: undefined,
+            formEmail: "",
+            formDisplayName: "",
+            formPassword: "",
+            formGroupIds: new Set(),
+            formGroupText: "",
+            formErrorMessage: "",
+        });
+    };
 
     private async loadData(): Promise<void> {
         this.setState({ loading: true, errorMessage: "" });
@@ -1014,24 +1152,23 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         return groupIds;
     }
 
-    private handleAddClick = (e: MouseEvent | KeyboardEvent): void => {
-        const trigger = e.currentTarget as HTMLElement;
-
+    private handleAddClick = (): void => {
         this.setState({
-            pendingGroups: [],
             editorMode: EditorMode.Create,
             editingUserId: undefined,
             formEmail: "",
             formDisplayName: "",
             formPassword: "",
             formGroupIds: new Set(),
+            formGroupText: "",
+            formErrorMessage: "",
             errorMessage: "",
         }, () => {
-            this.openEditorPopup(trigger);
+            this.userDialogRef.current?.open();
         });
     };
 
-    private handleEditClick = async (user: IUserRow, trigger: HTMLElement): Promise<void> => {
+    private handleEditClick = async (user: IUserRow): Promise<void> => {
         const groupIds = await this.loadUserGroupIds(user.id);
 
         this.setState({
@@ -1041,20 +1178,26 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
             formDisplayName: user.displayName,
             formPassword: "",
             formGroupIds: groupIds,
+            formGroupText: "",
+            formErrorMessage: "",
             errorMessage: "",
         }, () => {
-            this.openEditorPopup(trigger);
+            this.userDialogRef.current?.open();
         });
     };
 
-    private handleResetPasswordClick = (user: IUserRow, trigger: HTMLElement): void => {
+    private handleResetPasswordClick = (user: IUserRow): void => {
         this.setState({
             editorMode: EditorMode.ResetPassword,
             editingUserId: user.id,
+            formEmail: user.email,
+            formDisplayName: user.displayName,
             formPassword: "",
+            formGroupText: "",
+            formErrorMessage: "",
             errorMessage: "",
         }, () => {
-            this.openEditorPopup(trigger);
+            this.userDialogRef.current?.open();
         });
     };
 
@@ -1309,100 +1452,6 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         this.popupRef.current?.open(target);
     }
 
-    /**
-     * Returns all groups — both persisted and pending.
-     *
-     * @returns The merged group list.
-     */
-    private getAllGroups(): IGroupRow[] {
-        const { groups, pendingGroups } = this.state;
-
-        return [...groups, ...pendingGroups];
-    }
-
-    /**
-     * Handles adding a tag (existing group or new pending group).
-     *
-     * @param caption The group name typed by the user.
-     */
-    private handleTagAdd(caption: string): void {
-        const { groups, pendingGroups, formGroupIds } = this.state;
-
-        // Check if it matches an existing group.
-        const existing = groups.find((g) => {
-            return g.name === caption;
-        });
-
-        if (existing) {
-            const next = new Set(formGroupIds);
-            next.add(existing.id);
-            this.setState({ formGroupIds: next });
-
-            return;
-        }
-
-        // Check if it already exists as a pending group.
-        const pending = pendingGroups.find((g) => {
-            return g.name === caption;
-        });
-
-        if (pending) {
-            const next = new Set(formGroupIds);
-            next.add(pending.id);
-            this.setState({ formGroupIds: next });
-
-            return;
-        }
-
-        // Consecutive pending groups start on different palette colours.
-        const id = createPendingGroupId();
-
-        const newGroup: IGroupRow = {
-            id,
-            name: caption,
-            description: "",
-            colorIndex: id.charCodeAt(0) % TagPalette.count,
-            adminId: null,
-            hasPassword: false,
-            lastLogin: null,
-            createdAt: "",
-        };
-
-        const next = new Set(formGroupIds);
-        next.add(id);
-        this.setState({
-            pendingGroups: [...pendingGroups, newGroup],
-            formGroupIds: next,
-        });
-    }
-
-    private async handleGroupColourChange(groupId: PortableId, colorIndex: number): Promise<void> {
-        const { pendingGroups } = this.state;
-
-        // Pending groups live only in the form, so their colour changes locally.
-        const pendingIndex = pendingGroups.findIndex((g) => {
-            return g.id === groupId;
-        });
-
-        if (pendingIndex >= 0) {
-            const updated = [...pendingGroups];
-            updated[pendingIndex] = { ...updated[pendingIndex], colorIndex };
-            this.setState({ pendingGroups: updated });
-
-            return;
-        }
-
-        // For real groups, persist via the backend.
-        const { dataModel } = this.props;
-
-        try {
-            await dataModel.updateGroup(groupId, { colorIndex });
-            await this.loadGroups();
-        } catch (e) {
-            this.setState({ errorMessage: (e as Error).message });
-        }
-    }
-
     private async handleSave(): Promise<void> {
         const {
             users, editorMode, editingUserId, formEmail, formDisplayName, formPassword, formGroupIds
@@ -1428,12 +1477,11 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
 
             try {
                 await dataModel.updateUser(editingUserId, { password: formPassword });
-                this.popupRef.current?.close(false);
-                this.setState({ editorMode: EditorMode.None, editingUserId: undefined, formErrorMessage: "" });
                 const targetUser = users.find((u) => {
                     return u.id === editingUserId;
                 });
                 void NotificationCenter.showInfo(`Password reset for ${targetUser?.email ?? editingUserId}.`);
+                this.userDialogRef.current?.close(false);
             } catch (e) {
                 this.setState({ formErrorMessage: (e as Error).message });
             }
@@ -1454,27 +1502,15 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
         }
 
         if (editorMode === EditorMode.Create) {
-            if (!formPassword || formPassword.length < 6) {
-                this.setState({ formErrorMessage: "Password must be at least 6 characters." });
-
-                return;
-            }
-
             try {
-                // Persist pending groups first, resolve temporary IDs → real IDs.
-                const idMap = await this.persistPendingGroups();
-
-                const newId = await dataModel.createUser(
-                    email, formPassword, displayName || email,
-                );
+                const newId = await dataModel.createUser(email, displayName || email);
 
                 for (const groupId of formGroupIds) {
-                    const realId = idMap.get(groupId) ?? groupId;
-
-                    await dataModel.addUserToGroup(newId, realId);
+                    await dataModel.addUserToGroup(newId, groupId);
                 }
 
                 void NotificationCenter.showInfo(`Activation email sent to ${email}.`);
+                this.userDialogRef.current?.close(false);
             } catch (e) {
                 this.setState({ formErrorMessage: (e as Error).message });
 
@@ -1487,12 +1523,17 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 return;
             }
 
-            try {
-                // Persist pending groups first, resolve temporary IDs → real IDs.
-                const idMap = await this.persistPendingGroups();
+            // An empty field keeps the password the account already has.
+            if (formPassword !== "" && formPassword.length < 6) {
+                this.setState({ formErrorMessage: "Password must be at least 6 characters." });
 
+                return;
+            }
+
+            try {
                 await dataModel.updateUser(editingUserId, {
                     displayName: displayName || email,
+                    password: formPassword === "" ? undefined : formPassword,
                 });
 
                 const currentIds = await this.loadUserGroupIds(editingUserId);
@@ -1504,45 +1545,22 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 }
 
                 for (const gid of formGroupIds) {
-                    const realId = idMap.get(gid) ?? gid;
-
-                    if (!currentIds.has(realId)) {
-                        await dataModel.addUserToGroup(editingUserId, realId);
+                    if (!currentIds.has(gid)) {
+                        await dataModel.addUserToGroup(editingUserId, gid);
                     }
                 }
 
                 void NotificationCenter.showInfo(`User "${displayName || email}" updated.`);
+                this.userDialogRef.current?.close(false);
             } catch (e) {
-                this.setState({ errorMessage: (e as Error).message });
+                this.setState({ formErrorMessage: (e as Error).message });
 
                 return;
             }
         }
 
-        this.popupRef.current?.close(false);
-        this.setState({ pendingGroups: [], editorMode: EditorMode.None, editingUserId: undefined, errorMessage: "" });
         await this.loadUsers();
         await this.loadGroups();
-    }
-
-    /**
-     * Creates all pending groups in the backend and returns a map from
-     * temporary IDs to the real IDs assigned by the database.
-     *
-     * @returns A map of temporary ID → real ID.
-     */
-    private async persistPendingGroups(): Promise<Map<PortableId, PortableId>> {
-        const { pendingGroups } = this.state;
-        const { dataModel } = this.props;
-        const idMap = new Map<PortableId, PortableId>();
-
-        for (const pg of pendingGroups) {
-            const result = await dataModel.createGroup(pg.name, pg.description, pg.colorIndex);
-
-            idMap.set(pg.id, result.id);
-        }
-
-        return idMap;
     }
 
     private async handleDeleteUser(user: IUserRow): Promise<void> {

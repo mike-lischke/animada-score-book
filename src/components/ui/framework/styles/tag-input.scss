@@ -67,8 +67,12 @@
         background-color: var(--color-base-100);
         cursor: text;
 
+        /* The focus frames the whole field: its border turns primary and a ring of the same colour follows outside,
+           as the fields of the framework do. */
         &:focus-within {
             border-color: var(--color-primary);
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
         }
     }
 

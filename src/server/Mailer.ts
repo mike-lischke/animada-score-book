@@ -55,6 +55,9 @@ interface IMailWording {
     subject: string;
     headline: string;
     introduction: string;
+
+    /** The caption of the button that opens the link. */
+    button: string;
 }
 
 /**
@@ -130,6 +133,7 @@ export class Mailer {
                     headline: "Finish the installation",
                     introduction: "An administrator account for Animada Score Book is waiting for this address. "
                         + "Open the link below to create it and finish the installation.",
+                    button: "Finish the installation",
                 };
             }
 
@@ -138,7 +142,8 @@ export class Mailer {
                     subject: "Activate your Animada Score Book account",
                     headline: "Activate your account",
                     introduction: `${Mailer.creatorOf(message)} created an Animada Score Book account for this `
-                        + "address. Open the link below to activate it.",
+                        + "address. Open the link below to choose your password and activate the account.",
+                    button: "Choose your password",
                 };
             }
 
@@ -148,6 +153,7 @@ export class Mailer {
                     headline: "Confirm your account",
                     introduction: "Welcome to Animada Score Book. Open the link below to confirm this address "
                         + "and finish your registration.",
+                    button: "Confirm address",
                 };
             }
         }
@@ -177,7 +183,7 @@ export class Mailer {
      * two columns side by side in every mail client.
      */
     private static contentRow(message: IConfirmationMail): string {
-        const { headline, introduction } = Mailer.wording(message);
+        const { headline, introduction, button } = Mailer.wording(message);
         const link = Mailer.escapeHtml(message.link);
         const illustrationUrl = message.illustrationUrl?.trim();
 
@@ -185,7 +191,7 @@ export class Mailer {
             + `<p style="margin:0 0 16px;line-height:1.5;">${Mailer.escapeHtml(introduction)}</p>`
             + "<p style=\"margin:0;\">"
             + `<a href="${link}" style="display:inline-block;padding:10px 18px;background:#17657f;color:#fff;`
-            + "text-decoration:none;border-radius:6px;font-weight:600;\">Confirm address</a></p>";
+            + `text-decoration:none;border-radius:6px;font-weight:600;">${Mailer.escapeHtml(button)}</a></p>`;
 
         const figure = illustrationUrl === undefined || illustrationUrl === ""
             ? ""

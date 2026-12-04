@@ -765,11 +765,9 @@ export interface IUserRow {
     displayName: string;
     isAdmin: boolean;
 
-    /**
-     * Whether the owner of the address confirmed it by opening the link of a confirmation mail. The field is absent
-     * in the answer of a backend that predates the confirmation state.
-     */
+    /** Whether the owner of the address confirmed it by opening the link of a confirmation mail. */
     emailVerified?: boolean;
+
     lastLogin: string | null;
     createdAt: string;
     updatedAt: string;
@@ -3218,20 +3216,19 @@ export class ScoreBookDataModel {
     }
 
     /**
-     * Creates a new user. Admin-only. The account stays unusable until its owner opens the confirmation link the
-     * backend mails to the address.
+     * Creates a new user. Admin-only. The account carries no password: its owner chooses one when they open the
+     * confirmation link the backend mails to the address, so nobody else ever knows it.
      *
      * @param email       The email address of the account.
-     * @param password    The password (min 6 chars).
      * @param displayName The display name.
      * @returns The new user's id.
      */
-    public async createUser(email: string, password: string, displayName: string,
+    public async createUser(email: string, displayName: string,
     ): Promise<PortableId> {
         const res = await this.fetchApi("/api?action=createUser", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password, displayName }),
+            body: JSON.stringify({ email, displayName }),
         }, true, true);
 
         if (!res) {

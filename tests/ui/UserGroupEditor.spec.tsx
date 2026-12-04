@@ -425,6 +425,81 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         });
     });
 
+    it("leaves the built-in groups without an administrator", async () => {
+        const builtInGroups: IGroupRow[] = [
+            {
+                id: id(3), name: "Admins", description: "", colorIndex: 0, adminId: null,
+                hasPassword: false, lastLogin: null, createdAt: "2024-01-01",
+            },
+            {
+                id: id(4), name: "World", description: "", colorIndex: 4, adminId: null,
+                hasPassword: false, lastLogin: null, createdAt: "2024-01-01",
+            },
+        ];
+        const dataModel = createMockDataModel({
+            listUsers: vi.fn().mockResolvedValue([]),
+            listGroups: vi.fn().mockResolvedValue(builtInGroups),
+        });
+        const ref = createRef<UserGroupEditor>();
+        const Wrapper: FunctionComponent = () => {
+            return <UserGroupEditor ref={ref} dataModel={dataModel} />;
+        };
+
+        renderResult = render(<Wrapper />);
+        requireCurrent(ref).open();
+
+        // One belongs to everybody, the other is the administration itself: neither carries an administrator.
+        await waitFor(() => {
+            const rows = Array.from(document.body.querySelectorAll(".users-groups-row"));
+            const rowOf = (name: string): Element | undefined => {
+                return rows.find((candidate) => {
+                    return candidate.textContent.includes(name);
+                });
+            };
+
+            expect(rows).toHaveLength(2);
+            expect(rowOf("Admins")!.querySelector(".users-groups-pill")).toBeNull();
+            expect(rowOf("World")!.querySelector(".users-groups-pill")).toBeNull();
+            expect(rowOf("World")!.querySelector("button[title='Edit Group']")).toBeNull();
+        });
+    });
+
+    it("leaves the admin field out of the form of a built-in group", async () => {
+        const adminsGroup: IGroupRow = {
+            id: id(3), name: "Admins", description: "", colorIndex: 0, adminId: null,
+            hasPassword: false, lastLogin: null, createdAt: "2024-01-01",
+        };
+        const dataModel = createMockDataModel({
+            listUsers: vi.fn().mockResolvedValue(sampleUsers),
+            listGroups: vi.fn().mockResolvedValue([adminsGroup]),
+        });
+        const ref = createRef<UserGroupEditor>();
+        const Wrapper: FunctionComponent = () => {
+            return <UserGroupEditor ref={ref} dataModel={dataModel} />;
+        };
+
+        renderResult = render(<Wrapper />);
+        requireCurrent(ref).open();
+
+        await waitFor(() => {
+            expect(document.body.querySelector("button[title='Edit Group']")).toBeTruthy();
+        });
+
+        document.body.querySelector<HTMLElement>("button[title='Edit Group']")!.click();
+
+        // Its members administer the installation as a whole, so the form offers only the shared password.
+        await waitFor(() => {
+            const labels = Array.from(
+                document.body.querySelectorAll(".popup .form-row-label"),
+                (label) => {
+                    return label.textContent;
+                },
+            );
+
+            expect(labels).toEqual(["Password"]);
+        });
+    });
+
     // ---- My Groups for non-admin users ----
 
     it("lists the memberships of the signed-in user in My Groups", async () => {
@@ -526,7 +601,7 @@ describe("UserGroupEditor", { concurrent: false }, () => {
 
     // ---- Editor form rendering ----
 
-    it("opens the editor popup in Create mode when Add User is clicked", async () => {
+    it("opens the editor dialog in Create mode when Add User is clicked", async () => {
         const dataModel = createMockDataModel({
             listUsers: vi.fn().mockResolvedValue(sampleUsers),
             listGroups: vi.fn().mockResolvedValue([]),
@@ -547,18 +622,20 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         (addButton as HTMLElement).click();
 
         await waitFor(() => {
-            const popupContent = document.body.querySelector(".popup");
+            const dialog = document.body.querySelector("#userEditorDialog");
 
-            expect(popupContent).toBeTruthy();
-            expect(popupContent!.textContent).toContain("Email");
-            expect(popupContent!.textContent).toContain("Display Name");
-            expect(popupContent!.textContent).toContain("Password");
-            expect(popupContent!.textContent).toContain("Group Membership");
-            expect(popupContent!.textContent).toContain("Create");
+            expect(dialog).toBeTruthy();
+            expect(dialog!.textContent).toContain("Add User");
+            expect(dialog!.textContent).toContain("Email");
+            expect(dialog!.textContent).toContain("Display Name");
+            expect(dialog!.textContent).toContain("Group Membership");
+            expect(dialog!.textContent).toContain("The invitation mail asks the new user to choose a password.");
+            expect(dialog!.textContent).toContain("Create");
+            expect(dialog!.querySelector("input[type='password']")).toBeNull();
         });
     });
 
-    it("adds a group membership from the completions and one the editor creates on the fly", async () => {
+    it("adds a group membership from the picker of the field", async () => {
         const dataModel = createMockDataModel({
             listUsers: vi.fn().mockResolvedValue([]),
             listGroups: vi.fn().mockResolvedValue(sampleGroups),
@@ -578,24 +655,98 @@ describe("UserGroupEditor", { concurrent: false }, () => {
         document.body.querySelector<HTMLElement>("#ug-add-user")!.click();
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup .tag-input-field")).toBeTruthy();
+            expect(document.body.querySelector("#userEditorGroups .tag-input-add-button")).toBeTruthy();
         });
 
-        const input = document.body.querySelector<HTMLInputElement>(".popup .tag-input-field")!;
+        document.body.querySelector<HTMLElement>("#userEditorGroups .tag-input-add-button")!.click();
 
-        // An existing group is taken from the completion list, a typed name creates a pending group.
-        fireEvent.input(input, { target: { value: "Vocals" } });
-        fireEvent.keyDown(input, { key: "Enter" });
-
+        let pills: HTMLElement[] = [];
         await waitFor(() => {
-            expect(document.body.querySelector(".popup .tag-input")!.textContent).toContain("Vocals");
+            pills = Array.from(document.body.querySelectorAll<HTMLElement>(".tag-input-picker-pill"));
+
+            expect(pills).toHaveLength(2);
         });
 
-        fireEvent.input(input, { target: { value: "New Band" } });
-        fireEvent.keyDown(input, { key: "Enter" });
+        expect(pills.map((pill) => {
+            return pill.textContent;
+        })).toEqual(["Percussion", "Vocals"]);
+
+        pills[1].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
 
         await waitFor(() => {
-            expect(document.body.querySelector(".popup .tag-input")!.textContent).toContain("New Band");
+            const field = document.body.querySelector("#userEditorGroups")!;
+
+            expect(field.querySelector(".tag-input-tag")).toBeTruthy();
+            expect(field.textContent).toContain("Vocals");
+        });
+
+        expect(document.body.querySelector("#userEditorDialog")!.textContent).toContain("1 selected");
+    });
+
+    it("assigns the chosen groups when the new account is created", async () => {
+        const createUserMock = vi.fn().mockResolvedValue(id(50));
+        const addUserToGroupMock = vi.fn().mockResolvedValue(undefined);
+        const dataModel = createMockDataModel({
+            listUsers: vi.fn().mockResolvedValue([]),
+            listGroups: vi.fn().mockResolvedValue(sampleGroups),
+            createUser: createUserMock,
+            addUserToGroup: addUserToGroupMock,
+        });
+        const ref = createRef<UserGroupEditor>();
+        const Wrapper: FunctionComponent = () => {
+            return <UserGroupEditor ref={ref} dataModel={dataModel} />;
+        };
+
+        renderResult = render(<Wrapper />);
+        requireCurrent(ref).open();
+
+        await waitFor(() => {
+            expect(document.body.querySelector("#ug-add-user")).toBeTruthy();
+        });
+
+        document.body.querySelector<HTMLElement>("#ug-add-user")!.click();
+
+        await waitFor(() => {
+            expect(document.body.querySelector("#userEditorGroups .tag-input-add-button")).toBeTruthy();
+        });
+
+        const inputs = document.body.querySelectorAll<HTMLInputElement>("#userEditorDialog .user-editor-input");
+        fireEvent.input(inputs[0], { target: { value: "newuser@example.com" } });
+        fireEvent.input(inputs[1], { target: { value: "New User" } });
+
+        document.body.querySelector<HTMLElement>("#userEditorGroups .tag-input-add-button")!.click();
+
+        let pill: HTMLElement | undefined;
+        await waitFor(() => {
+            pill = Array.from(document.body.querySelectorAll<HTMLElement>(".tag-input-picker-pill")).find((entry) => {
+                return entry.textContent === "Percussion";
+            });
+
+            expect(pill).toBeTruthy();
+        });
+
+        pill!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+
+        await waitFor(() => {
+            expect(document.body.querySelector("#userEditorGroups .tag-input-tag")).toBeTruthy();
+        });
+
+        const createButton = Array.from(
+            document.body.querySelectorAll<HTMLElement>("#userEditorDialog button"),
+        ).find((button) => {
+            return button.textContent === "Create";
+        });
+
+        createButton!.click();
+
+        // The account carries no password, and the memberships of the field are added to the returned id.
+        await waitFor(() => {
+            expect(createUserMock).toHaveBeenCalledWith("newuser@example.com", "New User");
+            expect(addUserToGroupMock).toHaveBeenCalledWith(id(50), id(1));
+        });
+
+        await waitFor(() => {
+            expect(document.body.querySelector("#userEditorDialog")).toBeNull();
         });
     });
 

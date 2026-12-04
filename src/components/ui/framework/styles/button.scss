@@ -3,6 +3,20 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+/* daisyUI gives a button a depth shadow in its own colour: two soft bands below it and a light line inside its top
+   edge. The design wants flat buttons, so the two parts are emptied instead of replacing box-shadow, which would
+   also drop whatever daisyUI draws there for its other states. */
+.btn {
+    --btn-shadow: 0 0 0 0 transparent;
+    --btn-inset: 0 0 0 0 transparent;
+}
+
+/* A glyph follows the foreground of the button that carries it. The icon style states a content colour of its own,
+   which would leave a filled button with a dark glyph on its primary face. */
+.btn .icon {
+    color: inherit;
+}
+
 .btn.imageOnly {
     padding: 2px 2px;
     margin: 2px;

@@ -1,0 +1,33 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+/* Every field of the app wears its frame in each state, the way the design draws it, and the focus adds a second
+   frame around it: the border turns primary and a ring of the same colour follows outside, which is the geometry
+   daisyUI uses for its own fields. The class names are the framework's own field and the daisyUI ones, the element
+   selectors are the fields the app writes itself, which are text fields and never the controls that draw their own
+   face (checkbox, radio, range, file). */
+.input,
+.du-input,
+.du-textarea,
+.du-select,
+textarea,
+select,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"] {
+    box-sizing: border-box;
+    border: var(--border) solid var(--color-base-300);
+    border-radius: var(--radius-field);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+
+    &:focus,
+    &:focus-within {
+        border-color: var(--color-primary);
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+}

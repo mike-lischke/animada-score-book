@@ -324,13 +324,17 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
      * @returns The popup with the pill list of every tag the field can still take, or undefined without a picker.
      */
     private renderPicker(): ComponentChild {
-        const { picker = false } = this.props;
+        const { picker = false, inline = false, searchText = "" } = this.props;
 
         if (!picker) {
             return undefined;
         }
 
-        const available = this.availableCompletions();
+        // The text of the inline field narrows the pills, so a long list stays usable while typing.
+        const filter = inline ? searchText.trim().toLowerCase() : "";
+        const available = this.availableCompletions().filter((completion) => {
+            return filter.length === 0 || completion.caption.toLowerCase().includes(filter);
+        });
         const pills = available.map((completion) => {
             const key = `${completion.tagId ?? "new"}-${completion.caption}-${completion.owner ?? ""}`;
 

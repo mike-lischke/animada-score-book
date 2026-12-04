@@ -85,17 +85,10 @@ export class AdminRoutes {
 
         const body = await this.ctx.readJsonBody(req);
         const email = Auth.normalizeEmail(String(body.email ?? ""));
-        const password = String(body.password ?? "");
         const displayName = String(body.displayName ?? "").trim() || email;
 
         if (!Auth.isValidEmail(email)) {
             this.ctx.sendError(res, "Please enter a valid email address.");
-
-            return;
-        }
-
-        if (password.length < 6) {
-            this.ctx.sendError(res, "Password must be at least 6 characters");
 
             return;
         }
@@ -111,10 +104,12 @@ export class AdminRoutes {
             return;
         }
 
+        // The account starts without a password: the link in its mail asks the person to choose one, so the
+        // administrator never has to know it.
         const { id } = await PortableIds.withGeneratedIdRetry(async (userId) => {
             await this.ctx.auth.adapter.execute(
-                "INSERT INTO users (id, email, password_hash, display_name) VALUES (?, ?, ?, ?)",
-                [userId, email, await Auth.hashPassword(password), displayName],
+                "INSERT INTO users (id, email, password_hash, display_name) VALUES (?, ?, NULL, ?)",
+                [userId, email, displayName],
             );
         });
 
@@ -238,10 +233,16 @@ export class AdminRoutes {
         }
 
         if (body.password) {
-            const passwordHash = await Auth.hashPassword(String(body.password));
+            const password = String(body.password);
+
+            if (password.length < 6) {
+                this.ctx.sendError(res, "Password must be at least 6 characters");
+
+                return;
+            }
 
             updates.push("password_hash = ?");
-            params.push(passwordHash);
+            params.push(await Auth.hashPassword(password));
         }
 
         if (updates.length === 0) {
