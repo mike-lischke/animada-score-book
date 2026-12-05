@@ -69,6 +69,9 @@ interface IBananaDrumSubdivision {
     actual: number;
     normal: number;
     parentSubdivisionId?: number;
+
+    /** The slot of the parent subdivision the subdivision starts at, when the share link states its parent. */
+    parentSlot?: number;
     isTuplet: boolean;
 }
 
@@ -134,8 +137,8 @@ class BananaDrumPolyrhythm {
 
     public constructor(
         public readonly id: number,
-        public readonly start: BananaDrumNote,
-        public readonly end: BananaDrumNote,
+        public start: BananaDrumNote,
+        public end: BananaDrumNote,
         public readonly length: number,
     ) {
         this.notes = Array.from({ length }, (_, i) => {
@@ -145,6 +148,19 @@ class BananaDrumPolyrhythm {
         for (const note of this.notes) {
             note.polyrhythm = this;
         }
+    }
+
+    /**
+     * @returns True if the polyrhythm starts at the first note of the polyrhythm it was laid over and does not
+     *          end inside it before its last note, i.e. it hides that polyrhythm completely.
+     */
+    public get replacesParent(): boolean {
+        const parent = this.start.polyrhythm;
+        if (parent?.notes[0] !== this.start) {
+            return false;
+        }
+
+        return this.end.polyrhythm !== parent || this.end === parent.notes.at(-1);
     }
 }
 
@@ -207,6 +223,31 @@ class BananaDrumTrack {
 
         return polyrhythm;
     }
+
+    /**
+     * Lets every polyrhythm that hides another one completely take that one's place. BananaDrum changes the
+     * note count of a polyrhythm by laying a new one over its notes, so the hidden polyrhythm is no part of
+     * the rhythm: the new one covers the steps of the hidden one directly.
+     */
+    public resolveReplacedPolyrhythms(): void {
+        let replacing = this.polyrhythms.find((polyrhythm) => {
+            return polyrhythm.replacesParent;
+        });
+
+        while (replacing !== undefined) {
+            const replaced = replacing.start.polyrhythm!;
+            replacing.start = replaced.start;
+            if (replacing.end.polyrhythm === replaced) {
+                replacing.end = replaced.end;
+            }
+
+            this.polyrhythms.splice(this.polyrhythms.indexOf(replaced), 1);
+
+            replacing = this.polyrhythms.find((polyrhythm) => {
+                return polyrhythm.replacesParent;
+            });
+        }
+    }
 }
 
 /** Re-implementation of the original BananaDrum `Arrangement` runtime model. */
@@ -237,6 +278,8 @@ class BananaDrumArrangement {
 
                 track.addPolyrhythm(start, end, polySnapshot.length, polySnapshot.id, i);
             }
+
+            track.resolveReplacedPolyrhythms();
 
             let noteIndex = 0;
             for (const note of track.getNoteIterator()) {
@@ -699,9 +742,14 @@ export class BananaDrumMigrator {
             let normal: number;
             let notesInMeasure: number;
             let hasMore: boolean;
+            let parentSubdivisionId: number | undefined;
+            let parentSlot: number | undefined;
 
             if (isNested) {
-                normal = 1;
+                const parent = pr.start.polyrhythm!;
+                parentSubdivisionId = parent.id;
+                parentSlot = parent.notes.indexOf(pr.start);
+                normal = pr.end.polyrhythm === parent ? parent.notes.indexOf(pr.end) - parentSlot + 1 : 1;
                 notesInMeasure = pr.length;
                 hasMore = false;
             } else {
@@ -738,7 +786,8 @@ export class BananaDrumMigrator {
                 actual: notesInMeasure,
                 normal,
                 isTuplet: false,
-                parentSubdivisionId: undefined, // Derived locally per measure below
+                parentSubdivisionId,
+                parentSlot,
             });
 
             if (!hasMore && notesInMeasure === 0) {
@@ -760,21 +809,27 @@ export class BananaDrumMigrator {
      * Derives parent-child relationships for subdivisions within a single
      * measure, based on their positions in the steps array.  A subdivision B
      * is a child of A when B occupies one or more of A's slots, i.e.
-     * B.startStep falls within A's slot range.
+     * B.startStep falls within A's slot range. A parent the share link states
+     * is kept when it lies in the same measure.
      *
      * @param subdivisions The subdivisions of a single measure to update in-place.
      */
     private static deriveLocalParents(subdivisions: IBananaDrumSubdivision[]): void {
-        if (subdivisions.length < 2) {
-            return;
-        }
-
         // Sort by startStep so smaller-range candidates are considered first.
         const sorted = [...subdivisions].sort((a, b) => {
             return a.startStep - b.startStep || (b.actual - a.actual);
         });
 
         for (const sub of subdivisions) {
+            const statedParent = subdivisions.some((candidate) => {
+                return candidate.id === sub.parentSubdivisionId;
+            });
+
+            if (statedParent) {
+                continue;
+            }
+
+            sub.parentSlot = undefined;
             let parent: IBananaDrumSubdivision | undefined;
 
             for (const candidate of sorted) {
@@ -1014,7 +1069,8 @@ export class BananaDrumMigrator {
             }
         }
 
-        const events = BananaDrumMigrator.decomposeFinalRests(final, subdivisionFinalIndices, stepsPerBar);
+        const events = BananaDrumMigrator.decomposeFinalRests(final, subdivisionFinalIndices, stepsPerBar,
+            pulseFraction);
 
         const subdivisions: ISubdivision[] = subdivisionRecords.map((record) => {
             const start = serialized[record.firstSerializedIndex].start;
@@ -1041,16 +1097,18 @@ export class BananaDrumMigrator {
     /**
      * Decomposes every non-subdivision rest into standard note values, so the staff view can render
      * each rest with a single glyph. The split starts from the event before each rest; the first rest
-     * of a measure starts from a sixteenth. Subdivision slot events stay untouched.
+     * of a measure starts from a sixteenth. Subdivision slot events stay untouched and do not set the
+     * starting length of a grid rest at the next pulse boundary.
      *
      * @param events The synthesised measure events.
      * @param subdivisionIndices Indices into {@link events} that are subdivision slot events.
      * @param stepResolution The measure's step resolution.
+     * @param pulse The pulse length as a fraction of the measure.
      *
      * @returns The events with standard-value rests.
      */
     private static decomposeFinalRests(events: IMeasureEvent[], subdivisionIndices: Set<number>,
-        stepResolution: number): IMeasureEvent[] {
+        stepResolution: number, pulse: IFraction): IMeasureEvent[] {
         const result: IMeasureEvent[] = [];
         let previousLength: IFraction = { numerator: 1, denominator: 16 };
 
@@ -1074,8 +1132,11 @@ export class BananaDrumMigrator {
                 continue;
             }
 
+            const startsAtPulse = (event.start.numerator * pulse.denominator)
+                % (event.start.denominator * pulse.numerator) === 0;
+            const startLength = startsAtPulse && subdivisionIndices.has(index - 1) ? undefined : previousLength;
             let position = { ...event.start };
-            for (const part of decomposeRestSpan(event.duration, previousLength)) {
+            for (const part of decomposeRestSpan(event.duration, startLength)) {
                 result.push({ start: position, duration: { ...part } });
                 position = addFractions(position, part);
                 previousLength = part;
@@ -1159,7 +1220,7 @@ export class BananaDrumMigrator {
                 continue;
             }
 
-            const relativeSlot = sub.startStep - parent.startStep;
+            const relativeSlot = sub.parentSlot ?? sub.startStep - parent.startStep;
             let slotMap = childrenByParentId.get(sub.parentSubdivisionId);
             if (!slotMap) {
                 slotMap = new Map();

@@ -195,6 +195,49 @@ const bdInstruments = bateriaInstruments.map((meta) => {
 });
 
 describe("ArrangementMigrator - BananaDrum URL migration", () => {
+    it("imports the Repique Intro without extra thirty-second rests and replaced subdivisions", () => {
+        /* cspell:disable */
+        const url = "https://bananadrum.net/?t=Repique%20Intro%20da%20Mangueira%20(RIM)" +
+            "&a2=4-4.130.4.1-4.16.3ee8000ee800000808080ee8000808080eee8avau00000000" +
+            "-5KrvpYvjIofJnsGtIQ4g3U3pUrORA4Glr1rW.3ee8000ee8000o0o0o0ee8000o0o0o0eee8avau00000000" +
+            "-5myWZ4bFmMQUCATPq87D5g4iABfHhQFaIqjF";
+        /* cspell:enable */
+        const { arrangement } = ArrangementMigrator.migrateToArrangement(url, bdInstruments);
+        const measure = arrangement.tracks[0].measures[0];
+
+        const thirtySecondRests = measure.events.filter(({ noteStyleId, duration }) => {
+            return noteStyleId === undefined && duration.numerator * 32 === duration.denominator;
+        });
+        expect(thirtySecondRests.map(({ start }) => {
+            return start.numerator * 32 / start.denominator;
+        })).toEqual([5, 6, 7, 21, 22, 23]);
+
+        const secondPulse = measure.events.filter(({ start }) => {
+            return start.numerator * 4 >= start.denominator && start.numerator * 2 < start.denominator;
+        });
+        expect(secondPulse).toEqual([{
+            start: { numerator: 1, denominator: 4 },
+            duration: { numerator: 1, denominator: 4 },
+        }]);
+
+        // Bar 2 of the first track holds a 6:4 subdivision that a subdivision of 8 notes replaced, so both
+        // tracks share the same structure there.
+        const timingOf = (trackIndex: number) => {
+            return arrangement.tracks[trackIndex].measures[1].events.map(({ start, duration }) => {
+                return { start, duration };
+            });
+        };
+
+        const expectedSubdivisions = [
+            { startIndex: 0, actual: 16, normal: 8, isTuplet: false },
+            { startIndex: 16, actual: 8, normal: 4, isTuplet: false },
+            { startIndex: 24, actual: 8, normal: 4, isTuplet: false },
+        ];
+        expect(arrangement.tracks[0].measures[1].subdivisions).toEqual(expectedSubdivisions);
+        expect(arrangement.tracks[1].measures[1].subdivisions).toEqual(expectedSubdivisions);
+        expect(timingOf(0)).toEqual(timingOf(1));
+    });
+
     it("migrates the provided BananaDrum song to the expected structure", () => {
         const params = new URLSearchParams(
             "a2=4-4.100.4.1-4.16.ancT9sB~3cD5eiVZCPtZ8-g0q8s2zbqX1uH.1wkTlpVed1IXUvNs1E"
