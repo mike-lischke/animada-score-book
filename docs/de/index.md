@@ -1,6 +1,6 @@
 # Handbuch zu Animada Score Book
 
-Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 2.1.0.
+Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 3.0.0.
 
 Dies ist die deutsche Ausgabe. Maßgeblich bleibt das [englische Handbuch](../en/index.md): Es wird zuerst aktualisiert, und die Anwendung selbst ist durchgehend englisch, sodass Fachbegriffe wie score, track, grid view, staff view und note style auch hier englisch bleiben; übersetzt sind nur die beiden Wörter Takt (englisch: bar) und Partitur. Alle Beschriftungen, Tooltips und Meldungen der Oberfläche werden unverändert zitiert.
 
@@ -23,7 +23,7 @@ Wähle den Weg, der zu deiner Rolle passt:
 
 | Kapitel                                                     | Inhalt                                                                                                                                   |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Die Score Library](using/score-library.md)                 | Den Baum der Bibliothek durchsuchen, Ordner und Partituren anlegen, importieren, öffnen, teilen und Berechtigungen                       |
+| [Die Score Library](using/score-library.md)                 | Partiturkarten, Tag- und Titelfilter, Set-Listen und Ablauf, Anlegen, Importieren, Teilen und Berechtigungen |
 | [Eine Partitur lesen](using/presentation.md)                | grid view und staff view, Musikfonts, Farbschemata, Zoom, der Partiturnavigator, Zen mode, Telefone und Tablets, das notification center |
 | [Bearbeiten in der staff view](using/staff-editing.md)      | Noteneingabe, Notenwerte, Pausen, note styles, articulations, subdivisions und tuplets, Auswahl, Clipboard, Undo und Redo                |
 | [Bearbeiten in der grid view](using/grid-editing.md)        | Das Rastermodell, Noteneingabe, note styles, Auswahlen und die Unterschiede zum Bearbeiten in der staff view                             |
@@ -52,7 +52,7 @@ Wähle den Weg, der zu deiner Rolle passt:
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | [Tastaturkürzel](reference/keyboard-shortcuts.md)                 | Globale Kürzel, Tasten der Noteneingabe, Modifikatoren der Auswahl und Tasten in Dialogen |
 | [Glossar](reference/glossary.md)                                  | Begriffe der Anwendung, Musikbegriffe und die Instrumente einer bateria                   |
-| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 2.1.0 dokumentierten Einschränkungen       |
+| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 3.0.0 dokumentierten Einschränkungen       |
 
 ## Entwicklung
 

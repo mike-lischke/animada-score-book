@@ -22,12 +22,6 @@
         "from": "Animada Score Book <no-reply@example.com>",
         "publicUrl": ""
     },
-    "demo": {
-        "scoreIds": [
-            10005,
-            10004
-        ]
-    },
     "allowedOrigins": [],
     "trustProxy": false
 }

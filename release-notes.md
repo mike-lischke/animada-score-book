@@ -1,6 +1,33 @@
 # Animada Score Book Release Notes
 
-Version history, newest first. The current release is **2.1.0**.
+Version history, newest first. The current release is **3.0.0**.
+
+## 3.0.0
+
+- Score collection: replace the folder drawer with a responsive `Scores and Repertoires` dialog, score cards,
+  instrument lineups, title search and OR-of-AND tag filters. Instrument tags follow instrumentation automatically.
+- Set lists: organize tag-defined membership into a shared running order, with per-score descriptions and icons,
+  pauses and announcements. Owners and administrators edit lists; group sharing is read-only and never grants
+  score access. Drafts offer save, discard or continued editing, and stale updates are refused.
+- Accounts: use email addresses for login and require confirmation mail for public registration, initial setup and
+  administrator-created accounts. New invited users choose their password on the backend's confirmation page.
+  SMTP is configured through `mail` or `MAIL_*`; public registration remains opt-in.
+- Administration: redesign Users & Groups and the user and group forms, show pending accounts and resend verification,
+  and provide searchable administrator and member pickers.
+- Backup & Restore: export portable content archives and preview dependencies, conflicts and destination bindings
+  before a transactional restore. Archives exclude accounts, memberships, credentials, sessions and uploaded files.
+- Identity and database: use stable 96-bit IDs for portable objects and snapshot schema 8 while retaining readable
+  arrangement snapshots from schemas 5–7. Support MySQL and MariaDB only; PostgreSQL support is removed.
+- Demo catalog: the built-in `Demo` tag publishes through an explicit World read grant. Removing it withdraws
+  that grant. The old `demo.scoreIds` and `DEMO_SCORE_IDS` configuration is no longer used.
+- Fixes: refresh the collection after imports, deletions and archive restores without changing the loaded score's
+  identity; resolve replaced BananaDrum subdivisions and preserve rest lengths after subdivisions; select notes, cells
+  and bars again at zoom levels other than 100 %.
+- Installation baseline: no deployed pre-3.0.0 installations are assumed. Earlier schema work is consolidated largely
+  into the SQL baseline. Users of older repository versions must completely empty the application database before
+  starting 3.0.0; there is no in-place conversion. Regular upgrades start from 3.0.0 or newer.
+- Documentation: revise the English handbook and German translation for the collection, set lists, confirmation
+  mail, content archives and the 3.0.0 upgrade policy, with new and recaptured screenshots.
 
 ## 2.1.0
 

@@ -7,7 +7,8 @@ An installation consists of two parts: a Node.js backend with a database, and th
 | Component        | Requirement                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------- |
 | Node.js          | 24.15 or 26, as stated in the `engines` field of `package.json`                     |
-| Database         | MySQL/MariaDB or PostgreSQL, reachable from the server                              |
+| Database         | MySQL or MariaDB, reachable from the server                                        |
+| Mail             | SMTP delivery for initial setup, registration and administrator-created accounts   |
 | Database account | A user who may create tables, indexes, and foreign keys in the application database |
 | Host name        | A name or IP address users can reach                                                |
 | Disk space       | The package itself and the uploaded files below `public/uploads`                    |
@@ -27,7 +28,7 @@ The package is built from the repository with `npm run package`. It writes `dist
 | `dist/`                                        | The built browser application                                   |
 | `server.js`                                    | The backend, bundled with all of its dependencies into one file |
 | `public/`                                      | Music fonts, sound samples, logos, and uploaded files           |
-| `build/seed.sql`                               | Initial folders and scores, imported into an empty database     |
+| `build/seed.sql`                               | Initial scores, instruments and tags for an empty database      |
 | `migrations/`                                  | The schema and its migrations                                   |
 | `package.json`                                 | A manifest with a single `start` script and no dependencies     |
 | `backend-config.example.json`                  | Template for the configuration file                             |
@@ -45,7 +46,9 @@ tar -xzf animada-score-book-<version>.tar.gz
 cd animada-score-book-<version>
 ```
 
-There is no installation step: `server.js` carries the backend together with `mysql2`, `pg`, `jsonwebtoken`, and `mime-types`, and `dist/` carries the built browser application. The package needs Node.js, and nothing else.
+There is no dependency installation step: `server.js` carries the backend and its dependencies, including `mysql2`,
+`jsonwebtoken`, `mime-types` and `nodemailer`. `dist/` carries the browser application. The server still needs the
+database and SMTP services described above.
 
 ## Running the Backend on a Server
 
@@ -82,7 +85,7 @@ Create the file from the template:
 cp backend-config.example.json backend-config.json
 ```
 
-Then edit at least the database block. A minimal MySQL configuration looks like this:
+Then edit the database and mail blocks. An example MySQL configuration with SMTP looks like this:
 
 ```json
 {
@@ -95,11 +98,21 @@ Then edit at least the database block. A minimal MySQL configuration looks like 
         "database": "animada",
         "user": "animada",
         "password": "secret"
+    },
+    "mail": {
+        "host": "smtp.example.org",
+        "port": 587,
+        "secure": false,
+        "user": "smtp-account",
+        "password": "<SMTP password>",
+        "from": "Animada Score Book <no-reply@example.org>",
+        "publicUrl": "https://scores.example.org"
     }
 }
 ```
 
-For PostgreSQL, set `"engine": "postgres"` and the matching port. Every key and every environment variable that overrides it is described in [Configuring the Backend](configuration.md).
+For MariaDB use `"engine": "mariadb"` with the appropriate port. PostgreSQL is not supported.
+Every key and its environment override is described in [Configuring the Backend](configuration.md).
 
 The backend also needs the `JWT_SECRET` environment variable and refuses to start without it. Keep it out of the configuration file and provide it through the service manager, for example:
 
@@ -117,14 +130,6 @@ MySQL or MariaDB:
 CREATE DATABASE animada CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'animada'@'localhost' IDENTIFIED BY 'secret';
 GRANT ALL PRIVILEGES ON animada.* TO 'animada'@'localhost';
-```
-
-PostgreSQL:
-
-```sql
-CREATE DATABASE animada;
-CREATE USER animada WITH PASSWORD 'secret';
-GRANT ALL PRIVILEGES ON DATABASE animada TO animada;
 ```
 
 ## The First Start
@@ -145,12 +150,22 @@ The first part of the line is the address you can use on the server itself; the 
 
 Open the address in a browser. The backend has already created the tables and imported the demo data, so the application asks for the first administrator:
 
-1. The `Finish Installation` dialog asks for the `Admin User` (`Username`, `Password`, `Confirm`, `Display Name`) and an `Initial Group` (`Group Name`).
+1. `Finish Installation` asks for `Admin User` (`Email`, `Password`, `Confirm`, `Display Name`) and an
+   `Initial Group` (`Group Name`).
 
-![The Finish Installation dialog](../../images/en/administration/first-run.png)
+   ![The Finish Installation dialog](../../images/en/administration/first-run.png)
 
-*`Finish Installation` creates the first administrator and one group in a single step; `Finish Installation` at the bottom submits both.*
-2. Afterwards the `Sign In` dialog appears. Log in with the administrator account you just created.
+   *`Finish Installation` collects the first administrator and one group; the button at the bottom submits both.*
+
+2. Submitting sends a confirmation email and opens a waiting panel. Open the link within 24 hours to finish creating
+   the administrator and initial group. `Resend link` requests a fresh link and invalidates the previous one.
+3. Choose `Reload page` in the waiting panel to continue. If login is requested, use the confirmed email and password.
+
+![The waiting panel after the setup: recipient address, next steps and the Reload page button](../../images/en/administration/email-confirmation.png)
+
+*`Check your inbox` names the recipient address. `Open mail app`, `Resend link` and `Reload page` sit at the bottom.*
+
+Without mail configuration the request is refused, not completed offline. Correct SMTP settings and restart.
 
 `Backend Setup` appears instead when no usable configuration exists or the backend cannot reach the database. It shows the engine, host, port, and database name from the configuration and offers `Initialize Database`, which applies the pending migrations, and `Reset Database`, which drops every table and rebuilds the schema.
 
@@ -164,12 +179,12 @@ When the dialog reports `Backend configuration is missing or invalid.`, the back
 
 ## Upgrading an Existing Installation
 
-1. Stop the backend.
-2. Unpack the new version into a new directory.
-3. Copy your `backend-config.json` and the `public/uploads` directory from the old installation.
-4. Start the backend with `node server.js`. The pending migrations run on start, before the process begins listening.
+Regular upgrades start from **3.0.0 or newer**. No pre-3.0.0 deployment is assumed: if you ran an older repository
+version, completely empty the application database before starting 3.0.0 and perform fresh setup.
+There is no conversion of the old schema or accounts. Take a separate backup before this destructive step.
 
-A migration file that was edited after it ran fails the checksum check and blocks the start; the database then has to be rebuilt from a backup. [Backup, Restore and Upgrades](backup-restore-upgrades.md) explains the recovery path.
+[Backup, Restore and Upgrades](backup-restore-upgrades.md) explains the baseline policy, backups and the regular
+upgrade procedure from 3.0.0 onward.
 
 ## Related Chapters
 

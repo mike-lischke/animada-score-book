@@ -142,7 +142,7 @@ The layout adapts to the available width:
 
 - On narrow screens the playback bar folds loop, metronome, count-in, and volume into the `More playback controls` menu,
   and the footer folds zoom and the version button into a menu of their own.
-- The Score Library opens as a drawer over the score instead of beside it.
+- The Score Library opens as a responsive modal collection over the score.
 - The score area keeps the same views, so both grid and staff remain usable.
 
 ![The staff view on a phone](../../images/en/presentation/mobile-staff.png)

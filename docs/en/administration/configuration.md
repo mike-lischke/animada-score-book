@@ -8,9 +8,9 @@ The backend reads one file, `backend-config.json`, from the directory it is star
 | ---------------------- | --------------- | ---------------------------------------------------------------------------------- |
 | `host`                 | `0.0.0.0`       | Interface the process listens on                                                   |
 | `port`                 | `3100`          | Port it listens on                                                                 |
-| `database.engine`      | `mysql`         | One of `mysql`, `mariadb`, `postgres`                                              |
+| `database.engine`      | `mysql`         | `mysql` or `mariadb`; other values make the configuration invalid                   |
 | `database.host`        | empty           | Database server                                                                    |
-| `database.port`        | `0`             | Database port; set it explicitly (`3306` for MySQL/MariaDB, `5432` for PostgreSQL) |
+| `database.port`        | `0`             | Database port; set it explicitly, usually `3306`                                   |
 | `database.database`    | empty           | Database name                                                                      |
 | `database.user`        | empty           | Database account                                                                   |
 | `database.password`    | empty           | Password of that account                                                           |
@@ -18,8 +18,16 @@ The backend reads one file, `backend-config.json`, from the directory it is star
 | `allowedOrigins`       | none            | Origins that receive CORS headers                                                  |
 | `trustProxy`           | `false`         | Whether forwarded headers from a proxy are trusted                                 |
 | `registration.enabled` | `false`         | Whether `?action=register` may create accounts                                     |
-| `demo.scoreIds`        | empty           | Scores a demo may open without a session, in the order the header lists them       |
-The example file `backend-config.example.json` in the package lists all of them with these defaults. Copy it and adjust the database block; the [installation chapter](installation.md) shows a minimal configuration.
+| `mail.host`            | empty           | SMTP server; required for account creation                                        |
+| `mail.port`            | `587`           | SMTP port                                                                         |
+| `mail.secure`          | `false`         | Implicit TLS when true (usually port 465), otherwise STARTTLS                       |
+| `mail.user`            | empty           | SMTP account                                                                      |
+| `mail.password`        | empty           | SMTP password                                                                     |
+| `mail.from`            | empty           | Sender address; required for account creation                                     |
+| `mail.publicUrl`       | unset           | Public base URL for confirmation links; otherwise derived from the request         |
+
+Copy `backend-config.example.json` and adjust the database and mail blocks. The template includes an example sender
+address, which must be replaced with your own. The [installation chapter](installation.md) shows a configuration.
 
 The installation dialog in the browser only displays these values. Changing them means editing the file and restarting the process.
 
@@ -33,29 +41,50 @@ All values except `soundLibPath` can be overridden from the environment. The env
 | `PORT`                 | `port`                 | Port, as a number                                      |
 | `ALLOWED_ORIGINS`      | `allowedOrigins`       | Comma-separated list, surrounding spaces are trimmed   |
 | `TRUST_PROXY`          | `trustProxy`           | Only the value `true` enables it                       |
-| `DB_ENGINE`            | `database.engine`      | Ignored when it is not one of the three known engines  |
+| `DB_ENGINE`            | `database.engine`      | Only `mysql` or `mariadb`; an unknown engine is an error |
 | `DB_HOST`              | `database.host`        |                                                        |
 | `DB_PORT`              | `database.port`        | As a number                                            |
 | `DB_NAME`              | `database.database`    |                                                        |
 | `DB_USER`              | `database.user`        |                                                        |
 | `DB_PASSWORD`          | `database.password`    |                                                        |
 | `REGISTRATION_ENABLED` | `registration.enabled` | Only the value `true` opens the registration           |
-| `DEMO_SCORE_IDS`       | `demo.scoreIds`        | Comma-separated score ids; invalid entries are dropped |
+| `MAIL_HOST`            | `mail.host`            | SMTP server                                            |
+| `MAIL_PORT`            | `mail.port`            | Numeric SMTP port                                      |
+| `MAIL_SECURE`          | `mail.secure`          | Only `true` enables implicit TLS                       |
+| `MAIL_USER`            | `mail.user`            | SMTP account                                           |
+| `MAIL_PASSWORD`        | `mail.password`        | SMTP password                                          |
+| `MAIL_FROM`            | `mail.from`            | Sender address                                         |
+| `MAIL_PUBLIC_URL`      | `mail.publicUrl`       | Public base URL of confirmation links                   |
 | `JWT_SECRET`           | —                      | Required; see below                                    |
 
 ## Registration and the Demo Catalog
 
-Two opt-in settings decide what a visitor without a session may do:
+`registration.enabled` permits public registration with an email address and password. It defaults to `false`.
+Registration sends a confirmation link; the account is created only when the address is confirmed.
+SMTP must be configured even when public registration is disabled: the first administrator and accounts created by
+administrators also need confirmation mail.
 
-- `registration.enabled` opens the public `register` action, which creates an account from a username and a password. It is `false` by default, and only the value `true` enables it. The example configuration of a combined deployment turns it on; an installation of the application alone stays closed until its operator opts in.
-- `demo.scoreIds` lists the scores a demo may open, in the order the header dropdown shows them. The first entry is what a first demo start opens. An empty list disables the catalog, and a demo then starts on a blank one-bar sheet.
-
-A demo offers only these scores: assigning the built-in `Demo Score` tag publishes a score by granting the `World`
+A demo offers only these scores: assigning the built-in `Demo` tag publishes a score by granting the `World`
 group read access, `listDemoScores` publishes the ids and names of those scores, and `getScore` checks the ordinary
 permission rows like for every other score. Removing the tag withdraws the `World` grant again. Every score outside
 the catalog stays where the permissions put it, which for a caller without a session means the `World` grants.
 
-The server names a catalog it cannot serve: an empty list logs a startup hint, and configured ids without a matching score are reported as missing.
+The demo catalog is managed by tags, not by configuration IDs. `demo.scoreIds` and `DEMO_SCORE_IDS` are no longer
+used. Without usable demo scores, the application opens a blank one-bar sheet.
+
+## Confirmation Mail
+
+Configure `mail.host`, `mail.from` and any SMTP credentials required by your provider. Use port 587 with
+`secure: false` for STARTTLS, or the provider's implicit TLS port with `secure: true`.
+Set `mail.publicUrl` to the externally reachable application URL if the request-derived address is unsuitable.
+Links must be reachable by the recipient, not just from the backend machine.
+
+Confirmation links expire after 24 hours and are single-use. An administrator-created account receives a page
+asking its owner to choose a password. Registration and initial setup already supply a password.
+The confirmation page is served by the application backend and needs no separate website.
+
+Missing mail configuration refuses account creation with status 503. A delivery failure is reported with status 502;
+it is not treated as a successful registration.
 
 ## The JWT Secret
 
@@ -65,7 +94,7 @@ Replacing the secret invalidates all tokens that were issued with the old one, s
 
 ## Database Settings
 
-- `engine` selects the adapter. `mysql` and `mariadb` share one adapter; `postgres` uses the other.
+- `mysql` and `mariadb` share one adapter and one SQL dialect. PostgreSQL is not supported.
 - `host`, `port`, `database`, `user`, and `password` are passed to that adapter unchanged, so the database must already exist, together with an account that may create tables, indexes, and foreign keys in it.
 - On start the backend tests the connection. When it succeeds, it applies the pending migrations from `migrations/`, seeds an empty database, and logs `Backend initialised: <engine> @ <host>:<port>/<database>`. When the connection fails, it logs `Could not auto-connect: …` and `Waiting for setup from frontend…`, keeps listening, and the browser reports that the database is unreachable.
 - The account therefore needs the right to create tables, indexes, and foreign keys. Without that right the migrations fail and the schema stays as it is, which is how an administrator holds back an upgrade.

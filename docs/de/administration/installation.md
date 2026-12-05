@@ -7,7 +7,8 @@ Eine Installation besteht aus zwei Teilen: einem Node.js-Backend mit einer Daten
 | Komponente     | Anforderung                                                                                    |
 | -------------- | ---------------------------------------------------------------------------------------------- |
 | Node.js        | 24.15 oder 26, wie im Feld `engines` von `package.json` angegeben                              |
-| Datenbank      | MySQL/MariaDB oder PostgreSQL, vom Server aus erreichbar                                       |
+| Datenbank      | MySQL oder MariaDB, vom Server aus erreichbar                                                 |
+| Mail           | SMTP für Ersteinrichtung, Registrierung und von Administratoren angelegte Konten              |
 | Datenbankkonto | Ein Benutzer, der Tabellen, Indizes und Fremdschlüssel in der Anwendungsdatenbank anlegen darf |
 | Hostname       | Ein Name oder eine IP-Adresse, die Benutzer erreichen können                                   |
 | Speicherplatz  | Das Paket selbst und die hochgeladenen Dateien unterhalb von `public/uploads`                  |
@@ -27,7 +28,7 @@ Das Paket wird im Repository mit `npm run package` gebaut. Es schreibt `dist-pac
 | `dist/`                                        | Die gebaute Browser-Anwendung                                                           |
 | `server.js`                                    | Das Backend, mit allen Abhängigkeiten in eine Datei gebündelt                           |
 | `public/`                                      | Musikfonts, Klangsamples, Logos und hochgeladene Dateien                                |
-| `build/seed.sql`                               | Anfängliche Ordner und Partituren (englisch: score), in eine leere Datenbank importiert |
+| `build/seed.sql`                               | Anfängliche Partituren, Instrumente und Tags für eine leere Datenbank                  |
 | `migrations/`                                  | Das Schema und seine Migrationen                                                        |
 | `package.json`                                 | Ein Manifest mit einem einzigen `start`-Skript und keinen Abhängigkeiten                |
 | `backend-config.example.json`                  | Vorlage für die Konfigurationsdatei                                                     |
@@ -45,7 +46,9 @@ tar -xzf animada-score-book-<version>.tar.gz
 cd animada-score-book-<version>
 ```
 
-Es gibt keinen Installationsschritt: `server.js` enthält das Backend zusammen mit `mysql2`, `pg`, `jsonwebtoken` und `mime-types`, und `dist/` enthält die gebaute Browser-Anwendung. Das Paket braucht Node.js und sonst nichts.
+Abhängigkeiten müssen nicht installiert werden: `server.js` bündelt das Backend einschließlich `mysql2`,
+`jsonwebtoken`, `mime-types` und `nodemailer`. `dist/` enthält die Browser-Anwendung.
+Datenbank und SMTP-Dienst sind dennoch erforderlich.
 
 ## Das Backend auf einem Server betreiben
 
@@ -86,7 +89,7 @@ Lege die Datei aus der Vorlage an:
 cp backend-config.example.json backend-config.json
 ```
 
-Danach bearbeite mindestens den Datenbankblock. Eine minimale MySQL-Konfiguration sieht so aus:
+Bearbeite Datenbank und Mail-Konfiguration. Eine MySQL-Konfiguration mit SMTP sieht beispielsweise so aus:
 
 ```json
 {
@@ -99,11 +102,21 @@ Danach bearbeite mindestens den Datenbankblock. Eine minimale MySQL-Konfiguratio
         "database": "animada",
         "user": "animada",
         "password": "secret"
+    },
+    "mail": {
+        "host": "smtp.example.org",
+        "port": 587,
+        "secure": false,
+        "user": "smtp-account",
+        "password": "<SMTP password>",
+        "from": "Animada Score Book <no-reply@example.org>",
+        "publicUrl": "https://scores.example.org"
     }
 }
 ```
 
-Für PostgreSQL setze `"engine": "postgres"` und den passenden Port. Jeder Schlüssel und jede Umgebungsvariable, die ihn überschreibt, ist in [Das Backend konfigurieren](configuration.md) beschrieben.
+Für MariaDB nutze `"engine": "mariadb"` und den passenden Port. PostgreSQL wird nicht unterstützt.
+[Das Backend konfigurieren](configuration.md) beschreibt Schlüssel und Umgebungsvariablen.
 
 Das Backend braucht außerdem die Umgebungsvariable `JWT_SECRET` und startet ohne sie nicht. Halte sie aus der Konfigurationsdatei heraus und stelle sie über den Dienstmanager bereit, zum Beispiel:
 
@@ -121,14 +134,6 @@ MySQL oder MariaDB:
 CREATE DATABASE animada CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'animada'@'localhost' IDENTIFIED BY 'secret';
 GRANT ALL PRIVILEGES ON animada.* TO 'animada'@'localhost';
-```
-
-PostgreSQL:
-
-```sql
-CREATE DATABASE animada;
-CREATE USER animada WITH PASSWORD 'secret';
-GRANT ALL PRIVILEGES ON DATABASE animada TO animada;
 ```
 
 ## Der erste Start
@@ -149,14 +154,24 @@ Der erste Teil der Zeile ist die Adresse, die du auf dem Server selbst verwenden
 
 Öffne die Adresse in einem Browser. Das Backend hat die Tabellen bereits angelegt und die Demodaten importiert, die Anwendung fragt also nach dem ersten Administrator:
 
-1. Der Dialog `Finish Installation` fragt nach dem `Admin User` (`Username`, `Password`, `Confirm`, `Display Name`) und
-   einer `Initial Group` (`Group Name`).
+1. `Finish Installation` fragt nach `Admin User` (`Email`, `Password`, `Confirm`, `Display Name`) und
+   `Initial Group` (`Group Name`).
 
-![Der Dialog Finish Installation](../../images/en/administration/first-run.png)
+   ![Der Dialog Finish Installation](../../images/en/administration/first-run.png)
 
-*`Finish Installation` legt den ersten Administrator und eine Gruppe in einem Schritt an; `Finish Installation` unten übermittelt beides.*
+   *`Finish Installation` erfasst den ersten Administrator und eine Gruppe; die Schaltfläche unten sendet beides ab.*
 
-2. Anschließend erscheint der `Sign In`-Dialog. Melde dich mit dem gerade angelegten Administratorkonto an.
+2. Das Absenden schickt eine Bestätigungsmail und öffnet einen Wartebereich. Öffne den Link innerhalb von 24 Stunden,
+   um Administrator und Anfangsgruppe anzulegen. `Resend link` fordert einen neuen Link an und macht den alten
+   ungültig.
+3. Wähle im Wartebereich `Reload page`. Wird eine Anmeldung verlangt, verwende die bestätigte Adresse und das Passwort.
+
+![Der Wartebereich nach der Einrichtung: Empfängeradresse, nächste Schritte und die Schaltfläche Reload page](../../images/en/administration/email-confirmation.png)
+
+*`Check your inbox` nennt die Empfängeradresse. Unten stehen `Open mail app`, `Resend link` und `Reload page`.*
+
+Ohne Mail-Konfiguration wird die Anfrage verweigert, nicht offline abgeschlossen.
+Korrigiere die SMTP-Einstellungen und starte das Backend neu.
 
 Stattdessen erscheint `Backend Setup`, wenn keine brauchbare Konfiguration existiert oder das Backend die Datenbank nicht erreicht. Der Dialog zeigt Engine, Host, Port und Datenbankname aus der Konfiguration und bietet `Initialize Database`, was die ausstehenden Migrationen anwendet, sowie `Reset Database`, was jede Tabelle löscht und das Schema neu aufbaut.
 
@@ -170,12 +185,12 @@ Meldet der Dialog `Backend configuration is missing or invalid.`, konnte das Bac
 
 ## Eine bestehende Installation aktualisieren
 
-1. Stoppe das Backend.
-2. Entpacke die neue Version in ein neues Verzeichnis.
-3. Kopiere deine `backend-config.json` und das Verzeichnis `public/uploads` aus der alten Installation.
-4. Starte das Backend mit `node server.js`. Die ausstehenden Migrationen laufen beim Start, bevor der Prozess zu lauschen beginnt.
+Reguläre Upgrades beginnen bei **3.0.0 oder neuer**. Installationen vor 3.0.0 werden nicht vorausgesetzt.
+Wer eine ältere Repository-Version betrieben hat, muss die gesamte Anwendungsdatenbank vor dem Start von 3.0.0
+leeren und die Ersteinrichtung wiederholen. Altes Schema und Konten werden nicht konvertiert.
+Sichere vor diesem destruktiven Schritt ein separates Backup.
 
-Eine Migrationsdatei, die nach ihrem Lauf bearbeitet wurde, scheitert an der Prüfung der Checksumme und blockiert den Start; die Datenbank muss dann aus einem Backup neu aufgebaut werden. [Backup, Restore und Upgrades](backup-restore-upgrades.md) erklärt den Weg zurück.
+[Backup, Restore und Upgrades](backup-restore-upgrades.md) erklärt Baseline, Backups und den regulären Ablauf ab 3.0.0.
 
 ## Verwandte Kapitel
 

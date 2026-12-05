@@ -39,9 +39,12 @@ Playback schedules audio against the `AudioContext` clock with a look-ahead loop
 ## The Backend
 
 - `backend.ts` loads the configuration, runs migrations, initializes the adapters, and starts the HTTP server.
-- `Router.ts` dispatches on a flat `?action=` parameter and forwards to `AuthRoutes`, `ScoreRoutes`, `AdminRoutes`, or `StaticRoutes`.
+- `Router.ts` dispatches on `?action=` to auth, score, tag, set-list, archive, admin and static-file handlers.
 - `Auth.ts` holds the permission model and the token handling; `RequestContext.ts` provides request parsing, CORS, proxy trust, rate limiting, and the refresh cookie.
-- `mysql-adapter.ts` and `postgres-adapter.ts` implement one adapter interface. The schema itself lives in `migrations/`, not in the adapters.
+- `mysql-adapter.ts` serves MySQL and MariaDB using one SQL dialect. `migrations/` owns the schema.
+- Portable objects use stable 96-bit IDs, stored as `BINARY(12)` and exposed as canonical Base64url strings.
+  Arrangement snapshots are version 8; versions 5–7 remain readable without reattaching old numeric server IDs.
+- Archive handlers validate dependencies and conflicts before applying a confirmed plan transactionally.
 
 ## Decisions
 
@@ -53,6 +56,9 @@ The [index of decision records](../../adr/readme.md) lists every accepted decisi
 - [ADR-0009](../../adr/0009-measure-widths-and-staff-window.md) — measure widths and the rendered window
 - [ADR-0014](../../adr/0014-smulf-font-for-standard-score-symbols.md) — SMuFL fonts for score symbols
 - [ADR-0020](../../adr/0020-single-mutation-and-measure-layout-signals.md) — one mutation signal per edit
+- [ADR-0022](../../adr/0022-single-database-dialect.md) — one MySQL/MariaDB dialect
+- [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stable portable identities
+- [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo publication through World read grants
 
 Two design contracts document agreements rather than decisions:
 

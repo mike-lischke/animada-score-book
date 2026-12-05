@@ -10,9 +10,7 @@ import {
 } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { bateriaInstrumentKeys, instrumentIdOf } from "../instrument-ids.js";
-import {
-    clickScoreElement, readStoredCurrentScore, routeApi,
-} from "./e2e-test-helpers.js";
+import { readStoredCurrentScore, routeApi } from "./e2e-test-helpers.js";
 
 /** A one-bar arrangement with a note spanning two steps, so cells inside one note are distinguishable. */
 const twoStepSnapshot = {
@@ -90,17 +88,16 @@ test("selects the clicked cell at a zoom other than 100 percent", async ({ page 
             throw new Error("The target cell has no bounding box.");
         }
 
-        // A plain locator click cannot reach the cell here: it would use the rect the element reports, which
-        // the viewer divides by its zoom, and land beside the cell.
-        await clickScoreElement(page, targetCell);
+        // The click lands where the cell is drawn: score elements report their rects in viewport coordinates
+        // at every zoom level, which the hit test compares the pointer with.
+        await targetCell.click();
 
         const overlayBox = await page.locator(".selection-overlay").boundingBox();
         if (!overlayBox) {
             throw new Error(`No selection overlay at ${zoomLevel} percent zoom.`);
         }
 
-        // The overlay covers the cell it was drawn for, and cell and overlay report their rects in the same
-        // space, so the comparison holds at every zoom level.
+        // The overlay covers the cell it was drawn for.
         expect(overlayBox.x, `overlay left at ${zoomLevel} percent`).toBeLessThanOrEqual(cellBox.x + 1);
         expect(overlayBox.x + overlayBox.width, `overlay right at ${zoomLevel} percent`)
             .toBeGreaterThanOrEqual(cellBox.x + cellBox.width - 1);

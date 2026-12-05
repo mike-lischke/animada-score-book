@@ -16,7 +16,7 @@ The application listens to a small set of keys, and each of them belongs to a co
 | `Ctrl`/`Cmd`+`Z`         | Undo                                                                     | Outside Zen mode                   |
 | `Ctrl`/`Cmd`+`Shift`+`Z` | Redo                                                                     | Outside Zen mode                   |
 | `Ctrl`+`Y`               | Redo on Windows                                                          | Outside Zen mode                   |
-| `Escape`                 | Close the topmost dialog, menu, or drawer; otherwise clear the selection | Outside Zen mode for the selection |
+| `Escape`                 | Close the topmost dialog or menu; otherwise clear the selection          | Outside Zen mode for the selection |
 
 `G` and `S` only react to the bare key, without `Ctrl`, `Cmd`, `Alt`, or `Shift`, so they do not clash with browser shortcuts. `Ctrl`+`Y` is deliberately not accepted with `Cmd`: Safari and Chrome attach their own meaning to it.
 

@@ -16,7 +16,7 @@ Die Anwendung hört auf einen kleinen Satz von Tasten, und jede gehört zu einem
 | `Ctrl`/`Cmd`+`Z`         | Rückgängig                                                                                           | Außerhalb des Zen mode                 |
 | `Ctrl`/`Cmd`+`Shift`+`Z` | Wiederholen                                                                                          | Außerhalb des Zen mode                 |
 | `Ctrl`+`Y`               | Wiederholen unter Windows                                                                            | Außerhalb des Zen mode                 |
-| `Escape`                 | Den obersten Dialog, das oberste Menü oder den obersten Drawer schließen; sonst die Auswahl aufheben | Außerhalb des Zen mode für die Auswahl |
+| `Escape`                 | Den obersten Dialog oder das oberste Menü schließen; sonst die Auswahl aufheben | Außerhalb des Zen mode für die Auswahl |
 
 `G` und `S` reagieren nur auf die nackte Taste, ohne `Ctrl`, `Cmd`, `Alt` oder `Shift`, sodass sie nicht mit Browser-Kürzeln kollidieren. `Ctrl`+`Y` wird bewusst nicht mit `Cmd` akzeptiert: Safari und Chrome verbinden eine eigene Bedeutung damit.
 

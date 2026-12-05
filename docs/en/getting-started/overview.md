@@ -72,7 +72,7 @@ Hosting follows from this split: an administrator installs the backend once, and
 | MP3     | MP3 export additionally needs the browser's MP3 encoding support; it is tested in Chromium.                                            |
 | Screen  | Desktop, tablet, and phone layouts are supported. Zoom is manual, from 50 % to 150 %.                                                  |
 | Network | The browser must reach the backend. HTTPS is required for sessions to refresh, see [Security Notes](../administration/security.md).    |
-| Server  | Node.js and MySQL/MariaDB or PostgreSQL, installed as described in [Installing Animada Score Book](../administration/installation.md). |
+| Server  | Node.js, MySQL or MariaDB, and SMTP for account setup; see [Installing Animada Score Book](../administration/installation.md). |
 
 ## Demo Mode
 

@@ -8,7 +8,11 @@ Instrument names stay as the instruments are called in a bateria; [Instrument an
 
 | Term                        | Meaning                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Score Library**           | The drawer that holds every score a user can reach, organized in folders                               |
+| **Score Library**           | The modal collection of readable scores, organized with tags and set lists                            |
+| **tag**                     | Metadata with its own ownership and visibility; an assignment does not grant score access              |
+| **set list**                | A tag-defined score collection with a shared running order and optional intervening elements           |
+| **content archive**         | A portable backup of musical content and relationships, excluding accounts and uploaded files          |
+| **portable ID**             | A stable 96-bit object identity carried as 16 case-sensitive Base64url characters                       |
 | **score**                   | One piece of music with its title, meter, tempo, bars, and tracks                                      |
 | **track**                   | One row of the score, played by a single instrument                                                    |
 | **bar**                     | One column of the score; bars are counted from 1                                                       |
@@ -32,13 +36,13 @@ Instrument names stay as the instruments are called in a bateria; [Instrument an
 | **color theme**             | The palette of the interface                                                                           |
 | **score navigator**         | The strip in the footer that shows and moves the visible range                                         |
 | **notification center**     | The message history behind the bell button in the footer                                               |
-| **Group Access**            | The editor that grants read and write access to a folder or score                                      |
+| **Group Access**            | The editor for read and write group grants on a score                                                |
 | **read** / **write**        | The two permission levels; `write` always includes `read`                                              |
 | **Admins**                  | The group whose members may administer the installation                                                |
 | **World**                   | The group every user and every visitor without a session belongs to; a grant for it is read-only       |
 | **demo mode**               | The state the application starts in without a session: curated catalog, one local score, no settings   |
 | **backend**                 | The Node.js process with the database that serves the application                                      |
-| **database**                | MySQL/MariaDB or PostgreSQL, holding library, accounts, and permissions                                |
+| **database**                | MySQL or MariaDB, holding library, accounts and permissions                                           |
 | **deployment package**      | The archive an administrator unpacks and starts with `node server.js`                                  |
 
 ## Music Terms

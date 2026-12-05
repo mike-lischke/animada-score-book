@@ -1,6 +1,6 @@
 # Troubleshooting and Known Limitations
 
-This chapter lists the problems that occur in practice, with their cause and remedy, and collects what the 2.1.0 release documents instead of fixing.
+This chapter lists common problems and the known limitations of 3.0.0.
 
 ## The Backend Is Unreachable
 
@@ -65,6 +65,13 @@ When a view fails while rendering, the application replaces the whole interface 
 
 ## Login Failures and Lockout
 
+- Personal login uses an email address, not a user name.
+- An unconfirmed account cannot sign in. Open its confirmation email; administrator-created accounts also choose
+  their password there. An administrator can resend verification for a pending account.
+- If setup or account creation reports missing mail configuration, configure SMTP and restart the backend.
+  A delivery failure means the mail was not sent; retry after correcting the SMTP problem.
+- Verification links expire after 24 hours and cannot be reused. Request a fresh link rather than changing the URL.
+
 - `Invalid group name or password` is returned both for an unknown group and for a wrong password. Check the group name first, then the shared password.
 - After seven failed attempts for the same client address and account, the backend answers `Too many attempts. Try again later.` for 15 minutes. A restart clears the counters; a successful login clears them too.
 - Behind a proxy that is not configured with `trustProxy`, every user shares the proxy's address, so one lockout affects everyone. See [Configuring the Backend](administration/configuration.md).
@@ -114,18 +121,20 @@ Compare these settings:
 | Instruments      | Defined in code; there is no instrument administration and no per-install sound library interface              |
 | Auditing         | `login_audit` is written but no view reads it                                                                  |
 | Accounts         | No self-service password change and no session or device management                                            |
-| Backups          | No backup or restore tooling in the application; `build/dump-seed.ts` covers folders and scores only           |
-| Database engines | No migration path from MySQL to PostgreSQL or back                                                             |
+| Backups          | Content archives omit accounts, memberships, sessions and uploaded files; keep database and file backups too |
+| Database engines | MySQL and MariaDB only; no PostgreSQL support                                                                  |
 | Score history    | Scores are stored as one block per save; no version history, and concurrent saves are last-write-wins          |
 | Sessions         | Undo history and playback position are session-only                                                            |
 | PDF              | No in-app PDF generation                                                                                       |
 | MP3              | Needs browser MP3 encoding; no loop and no range export                                                        |
 | Group login      | Group logins share the `anonymous` account, and a new group login ends the previous group session              |
 | Score locks      | 30 minutes, no heartbeat, released only on save or leaving edit mode                                           |
-| Demo mode        | Only the scores in `demo.scoreIds`; every other score is reachable only through a `World` grant                |
+| Demo mode        | Catalog uses the `Demo` tag and World read grants; other public scores need their direct link                  |
 | Lists            | User and group lists are not paginated                                                                         |
 | HTTPS            | The backend itself serves HTTP; the refresh cookie requires TLS in front of it                                 |
 | Migration files  | A migration file changed after it ran blocks the start; there are no down migrations                           |
+| Older versions   | Pre-3.0.0 repository databases must be completely emptied; no in-place upgrade is provided                      |
+| Tags             | Ordinary tag creation is administrator-only through the API; card pickers assign existing tags                |
 
 ## Related Chapters
 

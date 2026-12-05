@@ -20,24 +20,27 @@ Ist das Backend nicht erreichbar, zeigt die Anwendung anstelle der Partitur eine
 
 Dieser Dialog hat zwei Tabs und zwei Aktionen:
 
-- **User** erwartet einen `Username` und ein `Password` für ein persönliches Konto.
+- **User** erwartet `Email` und `Password` für ein bestätigtes persönliches Konto.
 - **Group** erwartet eine Gruppe aus einer Auswahlliste und das Passwort dieser Gruppe. Nutze diesen Weg, wenn sich mehrere Personen ein Login teilen.
 - **`Log In`** bestätigt beide Formulare.
 - **`Demo`** schließt den Dialog und setzt die Demo ohne eigene Sitzung fort. Ein Pflichtdialog, den eine Installation ohne eine solche Seite nach dem Ende einer Sitzung zeigt, bietet nur `Log In` an.
+
+![Der Sign In-Dialog im Tab User](../../images/en/getting-started/login.png)
+
+*Der Dialog `Sign In`: die Tabs `User` und `Group`, `Email` und `Password` sowie `Demo` neben `Log In`.*
 
 Deine Sitzung bleibt während der Arbeit offen, und das Backend erneuert sie im Hintergrund. Diese Erneuerung nutzt ein sicheres Cookie, weshalb die Installation über HTTPS erreichbar sein muss; siehe [Sicherheitshinweise](../administration/security.md).
 
 Um die Sitzung zu beenden, öffne das Benutzermenü im Header und wähle `Sign Out`.
 
-![Der Sign In-Dialog im Tab User](../../images/en/getting-started/login.png)
-
-*Der `Sign In`-Dialog: die Tabs `User` und `Group`, die beiden Felder und `Demo` neben `Log In`.*
+Neue Konten müssen vor der Anmeldung ihre E-Mail-Adresse bestätigen. Ein von einem Administrator angelegtes Konto
+wählt sein Passwort auf der Einladungsseite. Bei abgelaufenem Link kann der Administrator die Bestätigung erneut senden.
 
 ## Eine Partitur öffnen
 
-1. Klicke auf die Schaltfläche `Score Library` im Header. Die Bibliothek öffnet sich als Drawer über dem Partiturbereich.
-2. Öffne einen Ordner und wähle eine Partitur. Das Zeilenmenü bietet `Load Score`, `Copy Score URL`, `Remove Score` und
-   `Group Access`.
+1. Drücke `Score Library` im Header, um `Scores and Repertoires` zu öffnen.
+2. Wähle `All Scores` oder eine Set-Liste, filtere die Karten mit Tags oder Titeltext und klicke auf einen Partiturtitel.
+   Kartenaktionen bieten, soweit erlaubt, `Copy Score URL`, `Remove Score` und `Group Access`.
 3. Der Header zeigt den Pfad (`Score Library › <title>`) zusammen mit dem Namen der Partitur und deren
    Aufführungsstatistik.
 
@@ -107,6 +110,6 @@ Wenn du versuchst, die Seite mit ungespeicherten Änderungen zu verlassen, fragt
 
 ## Nächste Schritte
 
-- [Die Score Library](../using/score-library.md) erklärt Ordner, neue Partituren, Importe und Freigaben.
+- [Die Score Library](../using/score-library.md) erklärt Tags, Set-Listen, neue Partituren, Importe und Freigaben.
 - [Eine Partitur lesen](../using/presentation.md) erklärt die beiden Ansichten, Musikfonts und Themes.
 - [Bearbeiten in der staff view](../using/staff-editing.md) beginnt mit der Noteneingabe.

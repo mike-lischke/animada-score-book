@@ -142,9 +142,9 @@ The bar action strip above the bars offers, per bar:
 
 Repeat barlines change the order playback uses, not the written order of the score; see [Playback and Practice](playback.md).
 
-![The bar action icons in the mode bar](../../images/en/staff-editing/bar-actions.png)
+![The bar action strip above a bar](../../images/en/staff-editing/bar-actions.png)
 
-*Between the mode switches and the tools: insert, clear, delete, duplicate, and the two repeat barlines, all for the selected bar.*
+*The strip above the selected bar, shown here between the mode switches and the tools: insert left, clear, delete, duplicate, the two repeat barlines, and insert right.*
 
 ## Track Actions
 

@@ -9,6 +9,29 @@
 
 ## Capture Conventions
 
+### 3.0.0 refresh (done)
+
+All captures for 3.0.0 were taken from the final 3.0.0 build against a throwaway database with synthetic fixture
+data (`example.com` addresses, a local SMTP sink); the shared backend was not touched.
+
+| Topic | Result | Files under `docs/images/en/` |
+| --- | --- | --- |
+| Collection | New; replaces the folder tree | `library/collection.png`, `library/tag-filter.png`, `library/mobile-collection.png` |
+| Set lists | New | `library/set-list.png`, `library/set-list-editor.png`, `library/set-list-save-prompt.png` |
+| Library dialogs | Recaptured | `library/new-score.png`, `library/import-score.png`, `library/group-access.png` |
+| Login and setup | Recaptured; waiting panel new | `getting-started/login.png`, `administration/first-run.png`, `administration/email-confirmation.png`, `administration/group-login.png` |
+| Users & Groups | Recaptured; user form and invitation page new | `administration/users.png`, `administration/groups.png`, `administration/user-form.png`, `administration/invitation.png` |
+| Backup & Restore | New | `administration/backup-restore.png`, `administration/backup-restore-preview.png`, `administration/backup-restore-result.png` |
+| Version-dependent | Recaptured with the 3.0.0 header and footer | `presentation/` (footer, grid-view, staff-view, zen-mode, release-notes, tablet-grid, mobile-staff), `settings/*`, `playback/*`, `staff-editing/*`, `grid-editing/simile.png`, `print/mp3-export.png`, `troubleshooting/connection-lost.png` |
+
+Kept unchanged because their UI did not change since 2.1.0: `grid-editing/grid-cells.png`,
+`grid-editing/tuplets.png`, `print/print-preview.png`, `print/preview-controls.png`, `print/printed-page.png`,
+`presentation/notification-center.png`, `presentation/themes.png`, `presentation/music-fonts.png`,
+`troubleshooting/error-page.png`, and the notation crops.
+
+No longer referenced by the handbook: `library/library-tree.png`, `library/mobile-library.png`,
+`library/score-menu.png`, `presentation/tablet-zen-grid.png`, `presentation/tablet-zen-mode.png`.
+
 | Aspect         | Convention                                                                                                                          |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Browser        | Chromium, same version as the Playwright suite                                                                                      |
