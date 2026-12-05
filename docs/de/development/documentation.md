@@ -21,6 +21,9 @@ Das Handbuch wird in diesem Repository bearbeitet und nirgendwo sonst. Dieses Ka
 
 Weitere Sprachverzeichnisse wie `docs/pt/` sind für Übersetzungen reserviert und entstehen erst, wenn eine Übersetzung existiert.
 
+Aktualisiere zuerst die maßgebliche englische Ausgabe und übersetze danach die betroffenen Kapitel.
+Das Deployment-Paket enthält nur Englisch; beide Ausgaben behalten die englischen UI-Beschriftungen.
+
 ## Konventionen für Seiten
 
 - Eine H1 pro Seite, entnommen aus dem Titel der Seite in `docs/en/index.md`.
@@ -66,7 +69,7 @@ Ausgeliefert wird nur die englische Ausgabe: Das deployment package enthält `do
 2. Aktualisiere die betroffenen Seiten und nimm die Screenshots neu auf, die geänderte Oberflächenteile zeigen.
 3. Nimm die versionsabhängigen Bilder für ein Major- oder Minor-Release neu auf: Jedes Capture, dessen Bild den Footer
    zeigt, trägt die Version der Anwendung in den Pixeln, und der Release-Notes-Dialog zeigt den neuesten Eintrag. Die
-   Liste ist die Tabelle im [Storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#version-dependent-captures).
+   Ausstehende Aufnahmen stehen im [Storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#300-refresh-pending).
    Ein Patch-Release behält die vorhandenen Captures, bis zum nächsten Major- oder Minor-Release zeigen sie also die
    Version, die jenes Release trug.
 4. Suche in `readme.md`, `docs/` und `release-notes.md` nach der vorherigen Versionsnummer; Text, der sie zitiert, muss

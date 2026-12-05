@@ -20,24 +20,27 @@ If the backend cannot be reached, the application shows a connection dialog with
 
 That dialog has two tabs and two actions:
 
-- **User** takes a `Username` and a `Password` for a personal account.
+- **User** takes an `Email` address and a `Password` for a confirmed personal account.
 - **Group** takes a group from a dropdown and that group's password. Use it when several people share one login.
 - **`Log In`** confirms either form.
 - **`Demo`** closes the dialog and continues in the demo, without a session of its own. A mandatory dialog, which an installation without a site shows after a session ended, offers only `Log In`.
+
+![The Sign In dialog on the User tab](../../images/en/getting-started/login.png)
+
+*The `Sign In` dialog: the `User` and `Group` tabs, `Email` and `Password`, and `Demo` beside `Log In`.*
 
 Your session stays open while you work, and the backend renews it in the background. This renewal uses a secure cookie, which is why the installation has to be reachable over HTTPS; see [Security Notes](../administration/security.md).
 
 To end the session, open the user menu in the header and choose `Sign Out`.
 
-![The Sign In dialog on the User tab](../../images/en/getting-started/login.png)
-
-*The `Sign In` dialog: the `User` and `Group` tabs, the two fields, and `Demo` beside `Log In`.*
+New accounts must confirm their email address before signing in. An administrator-created account chooses its
+password on the invitation page. If a link has expired, ask the administrator to send verification again.
 
 ## Opening a Score
 
-1. Press the `Score Library` button in the header. The library opens as a drawer over the score area.
-2. Open a folder and choose a score. The row menu offers `Load Score`, `Copy Score URL`, `Remove Score`, and `Group
-   Access`.
+1. Press `Score Library` in the header to open `Scores and Repertoires`.
+2. Choose `All Scores` or a set list, narrow the cards by tags or title text, then click a score title to open it.
+   Card actions include `Copy Score URL`, `Remove Score` and `Group Access` where permitted.
 3. The header shows the path (`Score Library › <title>`) together with the score's name and performance statistics.
 
 A demo has no library. The same place in the header holds the `Demo Scores` dropdown with the curated catalog, and picking a song there replaces the current demo score.
@@ -105,6 +108,6 @@ If you try to leave the page with unsaved changes, the application asks whether 
 
 ## Next Steps
 
-- [The Score Library](../using/score-library.md) explains folders, new scores, imports, and sharing.
+- [The Score Library](../using/score-library.md) explains tags, set lists, new scores, imports and sharing.
 - [Reading a Score](../using/presentation.md) explains the two views, music fonts, and themes.
 - [Editing in the Staff View](../using/staff-editing.md) starts with note entry.

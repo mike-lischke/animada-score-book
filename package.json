@@ -11,9 +11,11 @@
     "engines": {
         "node": "^24.15.0 || ^26.0.0"
     },
-    "version": "2.1.0",
+    "version": "3.0.0",
     "scripts": {
-        "dev": "vite --host",
+        "dev-server": "vite --host",
+        "start-backend": "tsx src/server/backend.ts",
+        "start-backend-debug": "JWT_SECRET=\"for-debugging\" tsx src/server/backend.ts",
         "build": "npm run generate:fonts && npm run verify:fonts && npm run generate-themes && vite build",
         "check": "tsc --noEmit && tsc -p tests/tsconfig.json --noEmit",
         "lint": "eslint 'src/**/*.{ts,tsx}' 'tests/**/*.{ts,tsx}' 'build/**/*.{ts,mjs}'",
@@ -27,9 +29,8 @@
         "playwright:install": "playwright install chromium",
         "generate-themes": "tsx build/generate-daisyui-themes.ts",
         "generate:fonts": "tsx build/generate-smufl-metrics.ts",
+        "generate:mail-assets": "tsx build/generate-mail-assets.ts",
         "verify:fonts": "tsx build/verify-smufl-fonts.ts",
-        "start": "tsx src/server/backend.ts",
-        "start-debug": "JWT_SECRET=\"for-debugging\" tsx src/server/backend.ts",
         "db:cleanup": "tsx build/db-cleanup.ts",
         "package": "tsx build/package.ts"
     },
@@ -37,7 +38,7 @@
         "jsonwebtoken": "9.0.3",
         "mime-types": "3.0.2",
         "mysql2": "3.24.6",
-        "pg": "8.23.1"
+        "nodemailer": "10.5.0"
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",
@@ -51,7 +52,7 @@
         "@types/jsonwebtoken": "9.0.10",
         "@types/mime-types": "3.0.1",
         "@types/node": "26.6.5",
-        "@types/pg": "8.23.1",
+        "@types/nodemailer": "8.0.2",
         "@types/tabulator-tables": "6.3.6",
         "@typescript-eslint/parser": "8.72.0",
         "classnames": "2.5.1",

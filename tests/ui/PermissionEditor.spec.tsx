@@ -11,6 +11,9 @@ import type { IGroupRow, ISbDmScore, ScoreBookDataModel, } from "../../src/core/
 import { SbDmEntityType } from "../../src/core/ScoreBookDataModel.js";
 import { ConfirmDialog } from "../../src/components/ui/composites/ConfirmDialog.js";
 import { PermissionEditor } from "../../src/ui/PermissionEditor.js";
+import { testPortableId } from "../portable-id.js";
+
+const id = testPortableId;
 
 interface IMockDataModel {
     getPermissions: ReturnType<typeof vi.fn>;
@@ -31,35 +34,35 @@ const createMockDataModel = (overrides?: Partial<IMockDataModel>): ScoreBookData
 
 const sampleGroups: IGroupRow[] = [
     {
-        id: 1, name: "World", description: "Public access", color: "#808080",
+        id: id(1), name: "World", description: "Public access", colorIndex: 0,
         adminId: null, hasPassword: false, lastLogin: null, createdAt: "2024-01-01"
     },
     {
-        id: 2, name: "Admins", description: "System administrators", color: "#ff0000",
-        adminId: 1, hasPassword: true, lastLogin: null, createdAt: "2024-01-01"
+        id: id(2), name: "Admins", description: "System administrators", colorIndex: 1,
+        adminId: id(1), hasPassword: true, lastLogin: null, createdAt: "2024-01-01"
     },
     {
-        id: 3, name: "Percussion", description: "", color: "#00ff00",
-        adminId: 1, hasPassword: false, lastLogin: null, createdAt: "2024-02-01"
+        id: id(3), name: "Percussion", description: "", colorIndex: 2,
+        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "2024-02-01"
     },
     {
-        id: 4, name: "Vocals", description: "", color: "#0000ff",
+        id: id(4), name: "Vocals", description: "", colorIndex: 3,
         adminId: null, hasPassword: false, lastLogin: null, createdAt: "2024-03-01"
     },
 ];
 
 const sampleUsers = [
     {
-        id: 1, username: "admin", displayName: "Administrator", isAdmin: true,
+        id: id(1), email: "admin@example.com", displayName: "Administrator", isAdmin: true,
         lastLogin: null, createdAt: "", updatedAt: ""
     },
 ];
 
 const createScoreEntry = (overrides?: Partial<ISbDmScore>): ISbDmScore => {
     return {
-        type: SbDmEntityType.Score, id: 100, name: "Test Score", content: "{}",
+        type: SbDmEntityType.Score, id: id(100), name: "Test Score", content: "{}", tagIds: [],
         state: { initialized: true, isLeaf: true, expanded: true, expandedOnce: true },
-        perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [1, 3] },
+        perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [id(1), id(3)] },
         ...overrides,
     };
 };
@@ -86,7 +89,7 @@ const openWithScore = async (overrides?: {
     const onSaved = vi.fn();
     const dataModel = createMockDataModel({
         getPermissions: overrides?.getPermissions ?? vi.fn().mockResolvedValue({
-            entityType: "score", entityId: 100, ownerId: 1, groups: [],
+            entityType: "score", entityId: id(100), ownerId: id(1), groups: [],
         }),
         listUsers: vi.fn().mockResolvedValue(sampleUsers),
         listGroups: vi.fn().mockResolvedValue(sampleGroups),
@@ -135,8 +138,8 @@ describe("PermissionEditor", () => {
     it("opens with a score entry and shows group chips", async () => {
         const { renderResult: rr } = await openWithScore({
             getPermissions: vi.fn().mockResolvedValue({
-                entityType: "score", entityId: 100, ownerId: 1,
-                groups: [{ groupId: 1, writable: false }, { groupId: 3, writable: true }],
+                entityType: "score", entityId: id(100), ownerId: id(1),
+                groups: [{ groupId: id(1), writable: false }, { groupId: id(3), writable: true }],
             }),
         });
 
@@ -151,6 +154,22 @@ describe("PermissionEditor", () => {
         });
 
         expect(adminChip).toBeUndefined();
+    });
+
+    it("opens left of its anchor so the arrow points right at the button", async () => {
+        const { renderResult: rr } = await openWithScore();
+
+        renderResult = rr;
+
+        const popup = await waitFor(() => {
+            const element = document.querySelector<HTMLElement>("#permissionEditor");
+            expect(element).toBeTruthy();
+
+            return element!;
+        });
+
+        expect(popup.classList.contains("left")).toBe(true);
+        expect(popup.classList.contains("noArrow")).toBe(false);
     });
 
     it("shows owner name in the header", async () => {
@@ -169,8 +188,8 @@ describe("PermissionEditor", () => {
     it("excludes World group from write group IDs on open", async () => {
         const { renderResult: rr } = await openWithScore({
             getPermissions: vi.fn().mockResolvedValue({
-                entityType: "score", entityId: 100, ownerId: 1,
-                groups: [{ groupId: 1, writable: true }, { groupId: 3, writable: true }],
+                entityType: "score", entityId: id(100), ownerId: id(1),
+                groups: [{ groupId: id(1), writable: true }, { groupId: id(3), writable: true }],
             }),
         });
 

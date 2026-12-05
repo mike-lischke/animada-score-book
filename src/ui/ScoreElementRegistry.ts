@@ -60,25 +60,20 @@ export class ScoreElementRegistry {
     private readonly recordsByStep = new Map<string, Set<IScoreElementRecord>>();
 
     /**
-     * Rects the score elements report are divided by the viewer's CSS zoom, so a rect taken from them has to be
-     * scaled by this factor to reach viewport coordinates, as pointer events and documents shells use them.
+     * Rects of score elements come in viewport coordinates like pointer events, but the scroll offsets of a zoomed
+     * element count its own CSS pixels. This factor converts between the two. It is measured instead of read from
+     * the CSS zoom, which leaves it correct however the browser composes nested zoom levels.
      *
      * @param element An element the score is drawn with, or any element inside it.
      *
-     * @returns The zoom the element is drawn under, or 1 when it is not zoomed.
+     * @returns The viewport pixels one CSS pixel of the element takes, or 1 when the element has no layout box.
      */
     public static zoomScaleOf(element?: HTMLElement | null): number {
-        let current: HTMLElement | null | undefined = element;
-        while (current && !current.style.zoom) {
-            current = current.parentElement;
-        }
-
-        if (!current) {
+        if (!element || element.offsetWidth === 0) {
             return 1;
         }
 
-        const zoom = current.style.zoom.trim();
-        const scale = zoom.endsWith("%") ? (Number.parseFloat(zoom) / 100) : Number.parseFloat(zoom);
+        const scale = element.getBoundingClientRect().width / element.offsetWidth;
 
         return Number.isFinite(scale) && scale > 0 ? scale : 1;
     }

@@ -239,7 +239,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         // here. A score the user opens or creates states its own position, which the load handler covers.
         const stored = AppStorage.loadUISettings()?.currentScoreScroll;
         const arrangement = dataModel.arrangement;
-        if (arrangement !== undefined && stored?.scoreId === arrangement.id) {
+        if (arrangement !== undefined && stored !== undefined && stored.scoreId === arrangement.scoreId) {
             this.stageViewport({ x: stored.x, y: stored.y });
         }
 
@@ -909,7 +909,12 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
             // The measure count comes from the arrangement itself: the player beside it is still the previous
             // score's while a load is being handled, and its count would lay out the measures that are gone.
             this.updateStaffGeometry(arrangement.timeParams.length);
-            this.staffGeometryDirty = true;
+            for (const track of arrangement.tracks) {
+                this.staffRowGeometries.set(track.id, StaffRowGeometry.ofTrack(track, arrangement, 1,
+                    this.staffDisplayWidths));
+            }
+
+            this.staffGeometryDirty = false;
         }
 
         this.forceUpdate();
@@ -952,7 +957,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         const { dataModel } = this.props;
         const arrangement = dataModel.arrangement;
         const stored = AppStorage.loadUISettings()?.currentScoreScroll;
-        const target = arrangement !== undefined && stored?.scoreId === arrangement.id
+        const target = arrangement?.scoreId !== undefined && stored?.scoreId === arrangement.scoreId
             ? { x: stored.x, y: stored.y }
             : { x: 0, y: 0 };
 
@@ -994,7 +999,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         }
 
         AppStorage.saveSetting("currentScoreScroll", {
-            scoreId: arrangement.id,
+            scoreId: arrangement.scoreId,
             x: viewer.scrollLeft,
             y: this.verticalScrollHost()?.scrollTop ?? 0,
         });

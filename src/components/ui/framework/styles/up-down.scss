@@ -10,9 +10,17 @@
     flex: 1 1 auto;
 
     .input {
-        border: none;
+        /* The spin box stands in a grid that gives it its edges anyway, so its field reserves the border but paints it
+           only while it holds the focus. The ring every other field gains would reach into the arrows beside it, so
+           the border alone carries the focus here. */
+        border-color: transparent;
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
+
+        &:focus {
+            border-color: var(--color-primary);
+            outline: none;
+        }
     }
 
     .btn {

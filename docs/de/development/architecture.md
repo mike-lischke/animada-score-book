@@ -45,12 +45,14 @@ Die Wiedergabe plant Audio gegen die Uhr des `AudioContext` mit einer Look-ahead
 ## Das Backend
 
 - `backend.ts` lädt die Konfiguration, führt Migrationen aus, initialisiert die Adapter und startet den HTTP-Server.
-- `Router.ts` verteilt anhand eines flachen `?action=`-Parameters und leitet an `AuthRoutes`, `ScoreRoutes`,
-  `AdminRoutes` oder `StaticRoutes` weiter.
+- `Router.ts` verteilt anhand von `?action=` an Auth-, Partitur-, Tag-, Set-Listen-, Archiv-, Admin- und Datei-Handler.
 - `Auth.ts` enthält das Berechtigungsmodell und die Token-Behandlung; `RequestContext.ts` stellt Anfrage-Parsing, CORS,
   Proxy Trust, Rate Limiting und das Refresh-Cookie bereit.
-- `mysql-adapter.ts` und `postgres-adapter.ts` implementieren ein Adapter-Interface. Das Schema selbst liegt in
-  `migrations/`, nicht in den Adaptern.
+- `mysql-adapter.ts` bedient MySQL und MariaDB mit einem SQL-Dialekt. `migrations/` enthält das Schema.
+- Portable Objekte nutzen stabile 96-Bit-IDs, gespeichert als `BINARY(12)` und übertragen als kanonische
+  Base64url-Strings. Arrangement-Snapshots verwenden Version 8; Versionen 5–7 bleiben lesbar, ohne alte numerische
+  Server-IDs wieder zuzuordnen.
+- Archiv-Handler prüfen Abhängigkeiten und Konflikte, bevor sie einen bestätigten Plan transaktional anwenden.
 
 ## Entscheidungen
 
@@ -62,6 +64,9 @@ Der [Index der Decision Records](../../adr/readme.md) listet jede akzeptierte En
 - [ADR-0009](../../adr/0009-measure-widths-and-staff-window.md) — measure widths und das gerenderte Fenster
 - [ADR-0014](../../adr/0014-smulf-font-for-standard-score-symbols.md) — SMuFL-Fonts für Partitursymbole
 - [ADR-0020](../../adr/0020-single-mutation-and-measure-layout-signals.md) — ein Mutationssignal pro Änderung
+- [ADR-0022](../../adr/0022-single-database-dialect.md) — ein MySQL/MariaDB-Dialekt
+- [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stabile portable Identitäten
+- [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo-Veröffentlichung über World-Lesefreigaben
 
 Zwei Design Contracts dokumentieren Vereinbarungen statt Entscheidungen:
 

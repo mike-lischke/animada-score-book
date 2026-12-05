@@ -6,7 +6,11 @@
 import { createPool } from "mysql2/promise";
 import type { ExecuteValues, Pool, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 
-import type { DbRow, IDatabaseAdapter, IDatabaseConfig, IDbExecuteResult, ITestConnectionResult } from "./database.js";
+import type {
+    DbRead, DbRow, IDatabaseAdapter, IDatabaseConfig, IDbExecuteResult, IDbStatement, IDbTransaction,
+    ITestConnectionResult,
+} from "./database.js";
+import { PortableIds } from "../supplement/PortableIds.js";
 
 export class MySqlAdapter implements IDatabaseAdapter {
     private pool: Pool | undefined;
@@ -49,6 +53,9 @@ export class MySqlAdapter implements IDatabaseAdapter {
             database: config.database,
             user: config.user,
             password: config.password,
+            // State the connection charset instead of relying on the driver default: a tag name travels as
+            // characters, and a 4-byte instrument symbol must fit without the connection mangling it.
+            charset: "utf8mb4_unicode_ci",
             waitForConnections: true,
             connectionLimit: 10,
             connectTimeout: 10000,
@@ -95,14 +102,97 @@ export class MySqlAdapter implements IDatabaseAdapter {
 
     public async query<T extends DbRow = DbRow>(sql: string, params?: unknown[]): Promise<T[]> {
         const pool = this.getPoolOrThrow();
-        const [rows] = await pool.execute<RowDataPacket[]>(sql, params as ExecuteValues[] | undefined);
+        const encodedParams = PortableIds.encodeDatabaseIds(sql, params);
+        const [rows] = await pool.execute<RowDataPacket[]>(sql, encodedParams as ExecuteValues[] | undefined);
 
-        return rows as T[];
+        return rows.map((row) => {
+            return MySqlAdapter.mapRow(row);
+        }) as T[];
+    }
+
+    public async withConsistentRead<T>(work: (read: DbRead) => Promise<T>): Promise<T> {
+        const pool = this.getPoolOrThrow();
+        const connection = await pool.getConnection();
+
+        try {
+            // The snapshot is only defined for repeatable reads, which makes every statement of the transaction see
+            // the state the transaction started with.
+            await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT");
+
+            const read: DbRead = async <R extends DbRow = DbRow>(sql: string, params?: unknown[]) => {
+                const encodedParams = PortableIds.encodeDatabaseIds(sql, params);
+                const [rows] = await connection.execute<RowDataPacket[]>(
+                    sql, encodedParams as ExecuteValues[] | undefined,
+                );
+
+                return rows.map((row) => {
+                    return MySqlAdapter.mapRow(row);
+                }) as R[];
+            };
+
+            const result = await work(read);
+
+            await connection.query("COMMIT");
+
+            return result;
+        } catch (e) {
+            await connection.query("ROLLBACK");
+
+            throw e;
+        } finally {
+            connection.release();
+        }
+    }
+
+    public async withTransaction<T>(work: (transaction: IDbTransaction) => Promise<T>): Promise<T> {
+        const pool = this.getPoolOrThrow();
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            const query: DbRead = async <R extends DbRow = DbRow>(sql: string, params?: unknown[]) => {
+                const encodedParams = PortableIds.encodeDatabaseIds(sql, params);
+                const [rows] = await connection.execute<RowDataPacket[]>(
+                    sql, encodedParams as ExecuteValues[] | undefined,
+                );
+
+                return rows.map((row) => {
+                    return MySqlAdapter.mapRow(row);
+                }) as R[];
+            };
+
+            const transaction: IDbTransaction = {
+                query,
+                execute: async (sql: string, params?: unknown[]) => {
+                    const encodedParams = PortableIds.encodeDatabaseIds(sql, params);
+                    const [result] = await connection.execute<ResultSetHeader>(
+                        sql, encodedParams as ExecuteValues[] | undefined,
+                    );
+
+                    return { affectedRows: result.affectedRows, insertId: result.insertId };
+                },
+            };
+
+            const result = await work(transaction);
+
+            await connection.commit();
+
+            return result;
+        } catch (e) {
+            await connection.rollback();
+
+            throw e;
+        } finally {
+            connection.release();
+        }
     }
 
     public async execute(sql: string, params?: unknown[]): Promise<IDbExecuteResult> {
         const pool = this.getPoolOrThrow();
-        const [result] = await pool.execute<ResultSetHeader>(sql, params as ExecuteValues[] | undefined);
+        const encodedParams = PortableIds.encodeDatabaseIds(sql, params);
+        const [result] = await pool.execute<ResultSetHeader>(sql, encodedParams as ExecuteValues[] | undefined);
 
         return { affectedRows: result.affectedRows, insertId: result.insertId };
     }
@@ -138,6 +228,34 @@ export class MySqlAdapter implements IDatabaseAdapter {
             await this.pool.end();
             this.pool = undefined;
         }
+    }
+
+    public async executeTransaction(statements: IDbStatement[]): Promise<void> {
+        const pool = this.getPoolOrThrow();
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            for (const statement of statements) {
+                const params = PortableIds.encodeDatabaseIds(statement.sql, statement.params);
+                await connection.execute(statement.sql, params as ExecuteValues[] | undefined);
+            }
+
+            await connection.commit();
+        } catch (e) {
+            await connection.rollback();
+
+            throw e;
+        } finally {
+            connection.release();
+        }
+    }
+
+    private static mapRow(row: RowDataPacket): DbRow {
+        return Object.fromEntries(Object.entries(row).map(([key, value]) => {
+            return [key, Buffer.isBuffer(value) ? PortableIds.fromDatabaseId(value) : value];
+        }));
     }
 
     private getPoolOrThrow(): Pool {

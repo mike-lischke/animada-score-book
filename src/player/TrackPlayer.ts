@@ -8,6 +8,7 @@ import {
 } from "../core/ScoreBookDataModel.js";
 
 import { RangeArticulations } from "../core/RangeArticulations.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import { requisitions, type IPlaybackOrderChange } from "../supplement/Requisitions.js";
 import { PlaybackOrder } from "./PlaybackOrder.js";
 import type { TimeCoordinator } from "./TimeCoordinator.js";
@@ -238,7 +239,7 @@ export class TrackPlayer {
      * @param instrumentId The id of the instrument that finished loading.
      * @returns True if this player handles the given instrument.
      */
-    private handleInstrumentLoaded = (instrumentId: number): Promise<boolean> => {
+    private handleInstrumentLoaded = (instrumentId: PortableId): Promise<boolean> => {
         if (instrumentId !== this.track.instrument.id) {
             return Promise.resolve(false);
         }

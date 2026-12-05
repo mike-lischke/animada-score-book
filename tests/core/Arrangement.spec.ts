@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Arrangement } from "../../src/core/Arrangement.js";
+import { testPortableId } from "../portable-id.js";
 import { Damping, type ISbDmInstrument } from "../../src/core/ScoreBookDataModel.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
 import { TimeParams } from "../../src/core/TimeParams.js";
@@ -60,7 +61,7 @@ describe("Arrangement", () => {
             tracks: [
                 {
                     id: 100,
-                    instrumentId: "0",
+                    instrumentId: instrument.id,
                     measures: [
                         {
                             number: 1,
@@ -157,21 +158,22 @@ describe("Arrangement", () => {
         expect(arrangement.id).toBeLessThan(10000);
     });
 
-    it("allows setting the id to a DB-backed value after construction", () => {
+    it("keeps the local id separate from the DB-backed score id", () => {
         const arrangement = new Arrangement();
-        arrangement.id = 12345;
+        arrangement.scoreId = testPortableId(12345);
 
-        expect(arrangement.id).toBe(12345);
+        expect(arrangement.id).toBeLessThan(10000);
+        expect(arrangement.scoreId).toBe(testPortableId(12345));
     });
 
-    it("includes scoreId in toSnapshot when id is DB-backed", () => {
+    it("includes scoreId in toSnapshot when the arrangement is DB-backed", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangement([instrument]);
-        arrangement.id = 12345;
+        arrangement.scoreId = testPortableId(12345);
 
         const snapshot = arrangement.toSnapshot();
 
-        expect(snapshot.scoreId).toBe(12345);
+        expect(snapshot.scoreId).toBe(testPortableId(12345));
     });
 
     it("omits scoreId from toSnapshot for local arrangements", () => {
@@ -226,7 +228,7 @@ describe("Arrangement", () => {
     it("preserves the set id through toSnapshot → applyArrangementSnapshot round-trip", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangement([instrument]);
-        arrangement.id = 12345;
+        arrangement.scoreId = testPortableId(12345);
         arrangement.title = "Roundtrip";
 
         const snapshot = arrangement.toSnapshot();
@@ -235,7 +237,7 @@ describe("Arrangement", () => {
 
         // applyArrangementSnapshot does not overwrite the id — that's loadArrangement's job.
         // But the snapshot carries scoreId for loadArrangement to pick up.
-        expect(snapshot.scoreId).toBe(12345);
+        expect(snapshot.scoreId).toBe(testPortableId(12345));
         expect(snapshot.title).toBe("Roundtrip");
     });
 
@@ -246,13 +248,13 @@ describe("Arrangement", () => {
 
         arrangement.applyArrangementSnapshot({
             version: 7,
-            scoreId: 10042,
+            scoreId: testPortableId(10042),
             title: "Test",
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [emptyMeasureTrack(100, "0")],
         }, instruments);
 
-        expect(arrangement.id).toBe(10042);
+        expect(arrangement.scoreId).toBe(testPortableId(10042));
     });
 
     it("keeps the existing local id when the snapshot has no scoreId", () => {
@@ -286,10 +288,11 @@ describe("Arrangement", () => {
 
         const snapshot = arrangement.toSnapshot();
         const restored = new Arrangement();
+        const restoredLocalId = restored.id;
         restored.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         restored.applyArrangementSnapshot(snapshot, instruments);
 
-        expect(restored.id).toBe(10042);
+        expect(restored.id).toBe(restoredLocalId);
     });
 
     it("restores tracks to their previous positions when several tracks share one instrument", () => {

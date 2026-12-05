@@ -21,7 +21,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 
 import type { IDatabaseConfig } from "../src/server/database.js";
-import { DatabaseEngine } from "../src/server/database.js";
 
 const migrationsDir = resolve(process.cwd(), "migrations");
 
@@ -31,73 +30,20 @@ export interface IMigrationRow {
 }
 
 /**
- * Parses a migration SQL file and returns only the statements for the given engine.
- * Sections are delimited by `-- \\@mysql` and `-- \\@postgres` markers.
- * SQL before the first marker runs on all engines.
+ * Extracts rows from the result of a mysql2 query, which returns the tuple `[rows, fields]`.
  *
- * @param sql The raw SQL content of the migration file.
- * @param engine The target engine ("mysql" or "postgres").
- *
- * @returns The engine-specific SQL statements concatenated.
- */
-export const parseMigrationSql = (sql: string, engine: string): string => {
-    const lines = sql.split("\n");
-    const sections: Array<{ engine: string | null; lines: string[]; }> = [];
-    let currentEngine: string | null = null;
-    let currentLines: string[] = [];
-
-    for (const line of lines) {
-        const match = line.match(/^-- @(mysql|postgres)\s*$/);
-
-        if (match) {
-            if (currentLines.length > 0) {
-                sections.push({ engine: currentEngine, lines: currentLines });
-            }
-
-            currentEngine = match[1];
-            currentLines = [];
-        } else {
-            currentLines.push(line);
-        }
-    }
-
-    if (currentLines.length > 0) {
-        sections.push({ engine: currentEngine, lines: currentLines });
-    }
-
-    const resultLines: string[] = [];
-
-    for (const section of sections) {
-        if (section.engine === null || section.engine === engine) {
-            resultLines.push(...section.lines);
-        }
-    }
-
-    return resultLines.join("\n");
-};
-
-/**
- * Extracts rows from a raw driver query result.
- * mysql2 returns a tuple `[rows, fields]`, while pg returns an object `{ rows, fields }`.
- *
- * @param result The raw query result from either mysql2 or pg.
+ * @param result The raw query result.
  *
  * @returns The array of result rows (may be empty).
  */
 export const extractRows = <T>(result: unknown): T[] => {
-    if (result == null) {
+    if (!Array.isArray(result)) {
         return [];
     }
 
-    if (Array.isArray(result)) {
-        const first: unknown = result[0];
+    const first: unknown = result[0];
 
-        return Array.isArray(first) ? (first as T[]) : [];
-    }
-
-    const obj = result as Record<string, unknown>;
-
-    return Array.isArray(obj.rows) ? (obj.rows as T[]) : [];
+    return Array.isArray(first) ? (first as T[]) : [];
 };
 
 /**
@@ -145,6 +91,10 @@ const getCurrentBranch = (): string => {
  * For main and release branches the base name is used as-is.
  * For feature branches the pattern is `<baseName>__<branchName>`.
  *
+ * The result is handed back into the running configuration as the database name, so the derivation is idempotent: a
+ * name that already carries the suffix is returned unchanged. Without that, every further migration run (the reset
+ * from the setup dialog does one) would append the branch again.
+ *
  * @param baseName The database name from backend-config.json.
  * @param branch The branch name to derive the suffix from.
  *
@@ -155,7 +105,9 @@ export const deriveDbName = (baseName: string, branch: string): string => {
         return baseName;
     }
 
-    return `${baseName}__${sanitizeBranchName(branch)}`;
+    const suffix = `__${sanitizeBranchName(branch)}`;
+
+    return baseName.endsWith(suffix) ? baseName : `${baseName}${suffix}`;
 };
 
 /**
@@ -183,26 +135,51 @@ const branchDatabaseName = (baseName: string, branch: string): string => {
 };
 
 /**
+ * Decides whether the migration run may create the database it works on.
+ *
+ * Only a branch-specific database is ever created, and only when the caller asks for it (the backend start does, so
+ * switching to a feature branch needs no manual database). The configured database itself and every reset require the
+ * database to exist, since a reset that silently creates one would hide the reason the schema was missing.
+ *
+ * @param baseName The database name from backend-config.json.
+ * @param effectiveDb The name the migrations run against.
+ * @param allowBranchCreation Whether the caller permits creating a missing branch database.
+ *
+ * @returns True when a missing database may be created.
+ */
+export const mayCreateDatabase = (baseName: string, effectiveDb: string, allowBranchCreation: boolean): boolean => {
+    return allowBranchCreation && effectiveDb !== baseName;
+};
+
+export interface IRunMigrationsOptions {
+    /**
+     * Creates the branch-specific database when it does not exist yet. Passed by the backend start only.
+     */
+    createMissingBranchDatabase?: boolean;
+}
+
+/**
  * Runs all pending migrations and returns the effective database name.
  *
  * @param config The database config from backend-config.json.
+ * @param options Controls whether a missing branch database may be created.
  *
  * @returns The effective database name (may differ from config.database.database for feature branches).
  */
-export const runMigrations = async (config: IDatabaseConfig): Promise<string> => {
+export const runMigrations = async (config: IDatabaseConfig,
+    options: IRunMigrationsOptions = {}): Promise<string> => {
     const branch = getCurrentBranch();
     const effectiveDb = branchDatabaseName(config.database, branch);
+    const createDatabase = mayCreateDatabase(config.database, effectiveDb,
+        options.createMissingBranchDatabase === true);
 
     console.log(`Branch: ${branch}, database: ${effectiveDb}`);
 
-    if (config.engine === DatabaseEngine.Postgres) {
-        return runPostgresMigrations(config, effectiveDb);
-    }
-
-    return runMySqlMigrations(config, effectiveDb);
+    return runMySqlMigrations(config, effectiveDb, createDatabase);
 };
 
-const runMySqlMigrations = async (config: IDatabaseConfig, dbName: string): Promise<string> => {
+const runMySqlMigrations = async (config: IDatabaseConfig, dbName: string,
+    createDatabase: boolean): Promise<string> => {
     const mysql2 = await import("mysql2/promise");
     const serverPool = mysql2.createPool({
         host: config.host,
@@ -214,8 +191,26 @@ const runMySqlMigrations = async (config: IDatabaseConfig, dbName: string): Prom
     });
 
     try {
-        // Ensure database exists.
-        await serverPool.execute(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
+        if (createDatabase) {
+            // Switching to a feature branch must not require creating its database by hand. The charset is stated so
+            // a VARCHAR counts characters, not bytes, whatever the server default is.
+            await serverPool.query(
+                `CREATE DATABASE IF NOT EXISTS \`${dbName}\` ` +
+                "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+            );
+        } else {
+            // Every other path works on a database that already exists.
+            const existing = await serverPool.query(
+                "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?", [dbName],
+            );
+            if (extractRows(existing).length === 0) {
+                throw new Error(`Database "${dbName}" does not exist. Create it before initialising the schema.`);
+            }
+        }
+
+        // The statement also corrects a database that an older start created without a charset. Database statements
+        // cannot be prepared, hence query() instead of execute().
+        await serverPool.query(`ALTER DATABASE \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
 
         // Connect to the target database.
         const dbPool = mysql2.createPool({
@@ -230,52 +225,7 @@ const runMySqlMigrations = async (config: IDatabaseConfig, dbName: string): Prom
         });
 
         try {
-            await applyMigrations(dbPool, "mysql");
-        } finally {
-            await dbPool.end();
-        }
-    } finally {
-        await serverPool.end();
-    }
-
-    return dbName;
-};
-
-const runPostgresMigrations = async (config: IDatabaseConfig, dbName: string): Promise<string> => {
-    const pg = await import("pg");
-    const serverPool = new pg.Pool({
-        host: config.host,
-        port: config.port,
-        database: "postgres",
-        user: config.user,
-        password: config.password,
-        max: 1,
-    });
-
-    try {
-        // Ensure database exists (Postgres has no IF NOT EXISTS for CREATE DATABASE).
-        const result = await serverPool.query(
-            "SELECT 1 FROM pg_database WHERE datname = $1",
-            [dbName],
-        );
-
-        if (result.rows.length === 0) {
-            // Cannot use parameterised identifiers — sanitise the dbName (already derived from our config).
-            await serverPool.query(`CREATE DATABASE "${dbName}"`);
-        }
-
-        // Connect to the target database.
-        const dbPool = new pg.Pool({
-            host: config.host,
-            port: config.port,
-            database: dbName,
-            user: config.user,
-            password: config.password,
-            max: 1,
-        });
-
-        try {
-            await applyMigrations(dbPool, "postgres");
+            await applyMigrations(dbPool);
         } finally {
             await dbPool.end();
         }
@@ -293,12 +243,9 @@ export interface IMigrationPool {
 /**
  * Applies all pending migrations.
  *
- * Works with both mysql2 and pg raw driver pools — each has a compatible `query(sql, params?)` method.
- *
- * @param pool A database pool with a query method.
- * @param engine The database engine ("mysql" or "postgres").
+ * @param pool A mysql2 pool with a query method.
  */
-const applyMigrations = async (pool: IMigrationPool, engine: string): Promise<void> => {
+const applyMigrations = async (pool: IMigrationPool): Promise<void> => {
     await pool.query(
         `CREATE TABLE IF NOT EXISTS migration_history (
             filename    VARCHAR(255) NOT NULL PRIMARY KEY,
@@ -368,11 +315,10 @@ const applyMigrations = async (pool: IMigrationPool, engine: string): Promise<vo
     for (const file of pending) {
         const filePath = join(migrationsDir, file);
         const rawSql = readFileSync(filePath, "utf-8");
-        const engineSql = parseMigrationSql(rawSql, engine);
         const fileChecksum = checksum(rawSql);
 
         console.log(`  Running: ${file}`);
-        await pool.query(engineSql);
+        await pool.query(rawSql);
 
         await pool.query(
             "INSERT INTO migration_history (filename, checksum) VALUES (?, ?)",

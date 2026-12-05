@@ -12,8 +12,8 @@ Gruppenpasswörter werden genauso gehasht. Sie ermöglichen nur den Gruppen-Logi
 
 Eine Anmeldung liefert zwei Dinge:
 
-- Ein **Access Token**: ein mit `JWT_SECRET` signiertes JWT, 15 Minuten gültig. Es trägt die Benutzer-ID, den
-  Benutzernamen, das Administrator-Flag, die Art der Authentifizierung und — bei Gruppen-Logins — die Gruppen-ID.
+- Ein **Access Token**: ein mit `JWT_SECRET` signiertes JWT, 15 Minuten gültig. Es trägt Benutzer-ID,
+  E-Mail-Adresse, Administrator-Flag, Authentifizierungsart und — bei Gruppen-Logins — Gruppen-ID.
 - Ein **Refresh Token**: ein Zufallswert, dessen Hash in der Zeile des Benutzers gespeichert wird. Es lässt den Browser
   ein neues Access Token ohne Passwort holen.
 
@@ -45,12 +45,12 @@ Zwei Einschränkungen gehören ebenfalls hierher:
 
 ## Brute-Force-Begrenzung
 
-Die Endpunkte `login` und `groupLogin` zählen Fehlversuche pro Schlüssel — `clientIP:username` und `clientIP:groupName`:
+`login` und `groupLogin` zählen Fehlversuche pro Client-IP mit E-Mail-Adresse beziehungsweise Gruppenname:
 
 - Nach sieben Fehlern in Folge ist der Schlüssel 15 Minuten gesperrt.
 - Eine erfolgreiche Anmeldung löscht den Zähler.
 - Die Zähler liegen im Speicher, ein Satz pro Backend-Prozess, und ein Neustart löscht sie.
-- Kein anderer Endpunkt ist rate-limitiert.
+- Öffentliche Registrierung und Ersteinrichtung begrenzen ebenfalls Anfragen, um wiederholte Bestätigungsmails zu verhindern.
 
 Die Client-IP kommt aus der Verbindung, solange `trustProxy` nicht aktiviert ist — siehe [Das Backend konfigurieren](configuration.md).
 
@@ -74,7 +74,14 @@ Das Betreten des edit mode sperrt die Partitur (englisch: score) für 30 Minuten
 | Passwortwechsel    | Nur über `Reset Password` durch einen Administrator                                                                         |
 | Health-Endpunkt    | `api?action=health` antwortet ohne Sitzung und nennt Engine, Host, Port und Datenbank                                       |
 | Setup-Endpunkte    | `setup` und `testConnection` sind ohne Sitzung erreichbar, solange kein Benutzer existiert                                  |
-| Rate Limiting      | Nur die beiden Login-Endpunkte, im Speicher pro Prozess                                                                     |
+| Rate Limiting      | Login, Gruppen-Login, Registrierung und Ersteinrichtung; Zähler im Speicher pro Prozess                                     |
+
+## Kontobestätigung
+
+Konten benötigen eine bestätigte E-Mail-Adresse. Bestätigungstoken werden als Hash gespeichert, gelten 24 Stunden
+und sind nur einmal verwendbar. Von Administratoren angelegte Konten beginnen ohne Passwort und wählen es auf der
+Bestätigungsseite. SMTP-Zugangsdaten gehören in die geschützte Konfiguration oder Dienstumgebung, nie in die
+Versionsverwaltung.
 
 ## Checkliste zur Härtung
 

@@ -3,11 +3,188 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-.tagInput {
+/* The colours themselves live in src/core/TagPalette.ts, which the callers pass in as variables. */
+.tag-input {
+    .tag-input-tag {
+        position: relative;
+        gap: 4px;
+
+        flex: 0 0 auto;
+        padding: 0 6px;
+        font-size: 8pt;
+        height: 18px;
+
+        &.tag-input-tag-colored {
+            border: none;
+            /* The tag colour, mixed into the surface of the theme. */
+            background-color: color-mix(in srgb, var(--tag-color) 20%, var(--color-base-100));
+
+            /* The tag colour again, mixed toward the text colour of the theme so the caption stays readable. */
+            color: color-mix(in srgb, var(--tag-color) 70%, var(--color-base-content));
+
+            .icon {
+                color: inherit;
+            }
+        }
+    }
+
+    /* The palette picker lies over the badge and opens on click. */
+    .tag-input-colour-picker {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+
     .tag-input-close-button {
         z-index: 1;
         justify-self: center;
-        height: 16px;
-        width: 16px;
+        height: 12px;
+        width: 12px;
+        min-height: 12px;
+        padding: 0;
+        border: none;
+
+        /* The global icon minimum of 16px would let the icon spill over the button. */
+        .icon {
+            min-width: 0;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    /* The inline field holds its tags and the free text in one frame, like a token field. */
+    &.tag-input-inline {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 24px;
+        padding: 2px 6px;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field, 4px);
+        background-color: var(--color-base-100);
+        cursor: text;
+
+        /* The focus frames the whole field: its border turns primary and a ring of the same colour follows outside,
+           as the fields of the framework do. */
+        &:focus-within {
+            border-color: var(--color-primary);
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
+        }
+    }
+
+    /* The round button that leads the field: it is the only way into the tag picker. Its colours are the default
+       button style the framework gives it, so only the size of a field's control is set here. */
+    .tag-input-add-button {
+        flex: 0 0 auto;
+        width: 18px;
+        min-width: 18px;
+        height: 18px;
+        min-height: 18px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+
+        /* The framework floors an icon box at 16px, which is more than this button holds, and paints it with the
+           text colour of the theme, where the button's own colour belongs here. */
+        > .icon {
+            min-width: 0;
+            min-height: 0;
+            width: 12px;
+            height: 12px;
+            font-size: 12px;
+            color: inherit;
+        }
+    }
+
+    .tag-input-entry {
+        position: relative;
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .tag-input-field {
+        width: 100%;
+    }
+
+    /* Inside the inline field the text carries no frame of its own; the field around it is the frame. */
+    .tag-input-field-inline {
+        flex: 1 1 80px;
+        min-width: 80px;
+        width: auto;
+        padding: 0;
+        border: none;
+        outline: none;
+        background: none;
+        box-shadow: none;
+        color: inherit;
+        font-size: 10pt;
+    }
+
+    .tag-input-completions {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: 0;
+        z-index: 50;
+    }
+
+    /* The owner only appears next to a name that occurs more than once, so it stays unobtrusive. */
+    .tag-input-completion-owner {
+        margin-left: 6px;
+        font-size: 10px;
+        opacity: 0.6;
+    }
+}
+
+/* The pill list a click into the field opens: every tag the field can still take, all at once. It lies in a popup,
+   which renders outside the field, hence not nested in it. The pill list scrolls while the popup keeps its arrow
+   visible. */
+.popup.tag-input-picker-popup {
+    .tag-input-picker {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-height: min(300px, calc(var(--popup-viewport-height, 100dvh) - 40px));
+        overflow: auto;
+    }
+
+    .tag-input-picker-pill {
+        flex: 0 0 auto;
+        padding: 2px 8px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 999px;
+
+        background-color: var(--color-base-200);
+        color: var(--color-base-content);
+        font-size: 9pt;
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--color-primary);
+            color: var(--color-primary);
+        }
+
+        /* A pill wears its tag's colour the way the badge of that tag does. */
+        &.tag-input-picker-pill-colored {
+            border-color: color-mix(in srgb, var(--tag-color) 60%, var(--color-base-300));
+            background-color: color-mix(in srgb, var(--tag-color) 20%, var(--color-base-100));
+            color: color-mix(in srgb, var(--tag-color) 70%, var(--color-base-content));
+
+            &:hover {
+                border-color: var(--tag-color);
+                color: color-mix(in srgb, var(--tag-color) 80%, var(--color-base-content));
+            }
+        }
+    }
+
+    .tag-input-picker-owner {
+        margin-left: 6px;
+        font-size: 9px;
+        opacity: 0.6;
     }
 }

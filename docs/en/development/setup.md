@@ -7,7 +7,7 @@ This chapter takes a developer from a fresh clone to a running development envir
 | Component        | Requirement                                                                                                            |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Node.js          | 24.15 or 26, as the `engines` field states; `.nvmrc` names 26                                                          |
-| Database         | MySQL/MariaDB or PostgreSQL, reachable from the machine                                                                |
+| Database         | MySQL or MariaDB; SMTP is also needed to complete account setup                                                        |
 | Git              | Needed for the branch-specific database names described below                                                          |
 | TLS certificates | `~/.ssh/localhost-key.pem` and `~/.ssh/localhost-cert.pem`; the Vite configuration reads both for the HTTPS dev server |
 
@@ -20,14 +20,16 @@ cp backend-config.example.json backend-config.json
 
 `backend-config.json` is ignored by Git. Fill in the database block for the engine you run locally; [Configuring the Backend](../administration/configuration.md) documents every key.
 
-The backend refuses to start without `JWT_SECRET`. `npm run start-debug` sets it to `for-debugging`, which is all a local setup needs. For anything else, export your own value.
+The backend refuses to start without `JWT_SECRET`. `npm run start-backend-debug` supplies `for-debugging` for local
+development. For another secret, pass it per invocation or through the service manager.
 
 ## Starting the Two Processes
 
 Development uses two processes:
 
-1. **Backend**: `npm run start` (or `npm run start-debug`), listening on port 3100 by default. It applies the pending migrations and logs `Branch: …`, the effective database, and either the applied migrations or `All migrations already applied.`, then `Backend initialised: …`.
-2. **Frontend**: `npm run dev`, serving `https://localhost:5173`. The Vite configuration terminates TLS with the local certificates and proxies `/api` and `/soundLib` to `http://127.0.0.1:3100`, so the browser only ever talks HTTPS.
+1. **Backend**: `npm run start-backend` (or `npm run start-backend-debug`), on port 3100 by default. It applies pending
+   migrations and logs the effective database and `Backend initialised: …`.
+2. **Frontend**: `npm run dev-server`, serving `https://localhost:5173` with local TLS certificates and backend proxies.
 
 Open `https://localhost:5173`. The certificate is self-signed, so the browser warns once; VS Code's `Launch` configuration already passes `--allow-insecure-localhost`.
 
@@ -37,9 +39,9 @@ The database named in `backend-config.json` has to exist before the first start;
 
 | Command                   | Purpose                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run dev`             | Frontend dev server on `https://localhost:5173`                                            |
-| `npm run start`           | Backend with the configured `JWT_SECRET` from the environment                              |
-| `npm run start-debug`     | Backend with `JWT_SECRET="for-debugging"`                                                  |
+| `npm run dev-server`      | Frontend dev server on `https://localhost:5173`                                            |
+| `npm run start-backend`   | Backend with the configured `JWT_SECRET` from the environment                              |
+| `npm run start-backend-debug` | Backend with `JWT_SECRET="for-debugging"`                                               |
 | `npm run build`           | Full production build: SMuFL metrics, font verification, themes, Vite build, bundle budget |
 | `npm run check`           | TypeScript check for `src` and `tests`                                                     |
 | `npm run lint`            | ESLint over `src`, `tests`, and `build`                                                    |
@@ -61,6 +63,9 @@ The backend appends the current branch to the database name — `<name>__<branch
 - `npm run db:cleanup` lists orphaned branch databases and prints the `DROP DATABASE` statements.
 - `Reset Database` in the setup dialog rebuilds the current branch database.
 
+An existing database from a pre-3.0.0 checkout must be completely emptied before using the 3.0.0 baseline.
+See [Backup, Restore and Upgrades](../administration/backup-restore-upgrades.md#the-300-baseline-and-earlier-repository-versions).
+
 ## Building
 
 `npm run build` runs several steps that all write into the repository or `dist/`:
@@ -79,7 +84,7 @@ The repository ships two launch configurations:
 - `Launch` opens Chrome on `https://localhost:5173` with `--allow-insecure-localhost` and runs the `tsc: watch` task first, so breakpoints in TypeScript sources match the running code.
 - `Debug Current Test File` runs Vitest on the file that is open, with an unlimited test timeout and the debugger attached.
 
-The backend is debugged by starting `npm run start-debug` in a terminal; it is a plain Node process with `tsx`, so a Node launch configuration with that command works as well.
+The backend is debugged with `npm run start-backend-debug`; it is a Node process with `tsx`.
 
 ## Related Chapters
 

@@ -10,6 +10,7 @@ import {
 } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot, IMeasureEvent, ITrackSnapshot } from "../../src/core/types/general.js";
+import { bateriaInstrumentKeys, instrumentIdOf } from "../instrument-ids.js";
 import { entryModeSegment, readStoredCurrentScore, routeApi, showEntryMode } from "./e2e-test-helpers.js";
 
 /** Four beamed sixteenths, a quarter rest, then eight sixteenths. */
@@ -19,7 +20,7 @@ const mixedBarSnapshot: IArrangementSnapshot = {
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 200,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },
@@ -94,7 +95,7 @@ const eventList = (events: IMeasureEvent[]): string[] => {
  * @returns The stored track snapshot.
  */
 const storedTrack = async (page: Page): Promise<ITrackSnapshot> => {
-    const stored = tryParsePackedArrangement(await readStoredCurrentScore(page));
+    const stored = tryParsePackedArrangement(await readStoredCurrentScore(page), bateriaInstrumentKeys);
 
     return stored!.tracks[0];
 };
@@ -230,6 +231,33 @@ test.describe("staff insert mode", () => {
 test.describe("staff entry mode switch", () => {
     test.beforeEach(async ({ page }) => {
         await openInEditMode(page, mixedBarSnapshot, "e2e-staff-entry-mode");
+    });
+
+    test("keeps the same note unchanged, advances overwrite, and leaves the mixer row in place", async ({ page }) => {
+        const runs = page.locator(".staff-measure-track-row").first().locator(".staff-note-viewer-run");
+        await expect(runs).toHaveCount(13);
+
+        await runs.nth(0).click();
+        await page.keyboard.press("o");
+        const icon = page.locator(".track-controls").first().locator(".trackInstrumentIcon");
+        const before = await icon.boundingBox();
+        expect(before).not.toBeNull();
+
+        await page.keyboard.press("1");
+
+        const firstEvent = (await storedTrack(page)).measures[0].events[0];
+        expect(firstEvent.noteStyleId).toBe("1");
+        expect(firstEvent.duration).toEqual({ numerator: 1, denominator: 16 });
+
+        await expect(page.locator(".staff-note-viewer-run.note-selected")).toHaveCount(1);
+        await page.keyboard.press("ArrowRight");
+        await expect(page.locator(".staff-note-viewer-run.note-selected")).toHaveCount(1);
+
+        await expect.poll(async () => {
+            const after = await icon.boundingBox();
+
+            return after === null ? undefined : Math.abs(after.y - before!.y);
+        }).toBeLessThanOrEqual(1);
     });
 
     test("marks the values of the selection the mode switches to", async ({ page }) => {

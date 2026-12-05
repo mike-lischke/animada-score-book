@@ -19,7 +19,8 @@ The handbook is edited in this repository and nowhere else. This chapter describ
 | `docs/adr/`, `docs/design/`                            | Architecture decisions and design contracts           |
 | `readme.md`                                            | Product overview, entry points, and showcase images   |
 
-Sibling directories such as `docs/de/` or `docs/pt/` are reserved for translations and are created only when a translation exists.
+`docs/de/` contains the German translation. Update the authoritative English edition first, then translate the
+affected chapters. Both use the application's English UI labels. The deployment package ships English only.
 
 ## Page Conventions
 
@@ -28,7 +29,7 @@ Sibling directories such as `docs/de/` or `docs/pt/` are reserved for translatio
 - Links are relative and never start with a slash; images are referenced the same way. Absolute repository URLs break forks and static-site builds.
 - Terms follow the UI: **Score Library**, `score`, `track`, `bar`, `grid view`, `staff view`, `Zen mode`, `note style`. The [Glossary](../reference/glossary.md) defines all of them, and the instrument names stay as a bateria uses them.
 - UI labels appear in backticks exactly as the application spells them, for example `Save Score` or `Group Access`.
-- English only. The interface strings stay English as well, so a German or Portuguese term in a page is a mistake until translations exist.
+- English prose in `docs/en/`; German prose in `docs/de/`. Interface strings stay English in both.
 
 ## Images
 
@@ -51,7 +52,10 @@ Two rules follow from that split:
 
 1. Walk the changed features against the affected chapters; the coverage checklist in `docs/planning/handbook-2.0/` names a destination for every feature.
 2. Update the affected pages and re-capture the screenshots that show changed interface parts.
-3. Re-capture the version-dependent images for a major or a minor release: every capture whose frame shows the footer carries the application version in its pixels, and the release-notes dialog shows the newest entry. The list is the table in the [storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#version-dependent-captures). A patch release keeps the existing captures, so until the next major or minor release they show the version that release carried.
+3. Re-capture version-dependent images for a major or minor release: every frame showing the footer carries the
+   application version, and the release-notes dialog shows the newest entry. Track pending captures in the
+   [storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#300-refresh-pending).
+   Patch releases keep existing captures until the next major or minor release.
 4. Grep `readme.md`, `docs/`, and `release-notes.md` for the previous version number; text that quotes it has to change as well.
 5. Update `readme.md` when the feature summary, an entry point, or a showcase image changed. It links into this handbook and repeats no chapter content.
 6. Check the [known limitations](../troubleshooting.md) table: removed limitations leave the table, new ones enter it.

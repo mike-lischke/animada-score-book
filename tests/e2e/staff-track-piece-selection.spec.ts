@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { EditEntryMode, type IArrangementSnapshot, type ITrackPieceSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 const meter = { beats: 4, beatUnits: 4 };
@@ -26,8 +27,8 @@ const twoTrackSnapshot: IArrangementSnapshot = {
     title: "E2E Two Staff Rows",
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [
-        { id: 200, instrumentId: "a", measures: [restPiece] },
-        { id: 201, instrumentId: "a", measures: [restPiece] },
+        { id: 200, instrumentId: instrumentIdOf("a"), measures: [restPiece] },
+        { id: 201, instrumentId: instrumentIdOf("a"), measures: [restPiece] },
     ],
 };
 

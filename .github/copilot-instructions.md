@@ -5,11 +5,11 @@ description: Project-wide coding guidelines and conventions for the Animada Scor
 # Animada Score Book — Project Instructions
 
 Score management and arrangement app for Samba/Bateria groups.
-Stack: TypeScript + Preact (Vite) frontend, Node.js backend (MySQL/PostgreSQL), Vitest + Playwright tests.
+Stack: TypeScript + Preact (Vite) frontend, Node.js backend (MySQL/MariaDB), Vitest + Playwright tests.
 
 ## Machine Rules — Highest Priority
 
-Nothing on this computer changes without the explicit permission of the user: no shell environment variables (`export`, assigning `path`/`PATH`), no dotfiles, no installations, no `sudo`, no writes outside this repository. Tooling is Node.js/TypeScript only (`tsx`, Vitest, Playwright, the `npm` scripts) — no python, perl, sed or awk. The rules every AI model has to follow are in [`AGENTS.md`](../AGENTS.md).
+Nothing on this computer changes without the explicit permission of the user: no shell environment variables (`export`, assigning `path`/`PATH`), no dotfiles, no installations, no `sudo`, no writes outside this repository. All work stays inside this repository's folder: files are only read, created, changed or deleted there, temporary files, backups and scratch data included — the system temp directory is not a workspace, and a path outside needs the user's explicit permission for that case. Tooling is Node.js/TypeScript only (`tsx`, Vitest, Playwright, the `npm` scripts) — no python, perl, sed or awk. Files are read and changed with the editor tools (`view`, `edit`, `create`): create with `create`, change with `edit`, and perform a full rewrite by replacing the previous content instead of deleting and recreating the file. Never delete, move or recreate files or folders with shell commands (`rm`, `mv`, `mkdir`, redirection, heredocs): the IDE cannot follow that, so its diagnostics go stale. Shell commands run tooling only. The rules every AI model has to follow are in [`AGENTS.md`](../AGENTS.md).
 
 ---
 
@@ -37,7 +37,7 @@ Checking → Setup → AdminSetup → Login → Running
 | `src/components/ui/` | Feature components: `Arrangement/`, `Bar/` (Grid + Staff views), `Note/`, `Track/`, `Header/` (compact header + arrangement identity), `Navigation/` (app footer + score navigator), `GuideRail/`, `InstrumentBrowser/`, `NotificationCenter/`, `Print/`, `composites/` |
 | `src/components/ui/framework/` | Custom UI component library: `UIComponent` (base class), `Container` (flex layout), `Dialog`, `Button`, `Menu/`, `TreeGrid`, `Tabview/`, `Popup`, `Tooltip`, etc. |
 | `src/ui/` | Top-level UI modules: `ScoreLibrary` (lazy-loaded tree-grid), `SettingsDialog`, `LoginDialog`, `SelectionManager`, `ModeManager`, `MouseHandler`, `AnimationEngine`, admin editors |
-| `src/server/` | Node.js backend: `backend.ts` (entry), `Router.ts` (flat `?action=` dispatch), `Auth.ts` + `AuthRoutes.ts` (JWT, scrypt, refresh tokens), `ScoreRoutes.ts`, `AdminRoutes.ts`, `StaticRoutes.ts`, `mysql-adapter.ts`/`postgres-adapter.ts` (canonical schema in `createTablesSQL`), `config.ts` |
+| `src/server/` | Node.js backend: `backend.ts` (entry), `Router.ts` (flat `?action=` dispatch), `Auth.ts` + `AuthRoutes.ts` (JWT, scrypt, refresh tokens), `ScoreRoutes.ts`, `AdminRoutes.ts`, `StaticRoutes.ts`, `mysql-adapter.ts` (canonical schema in `createTablesSQL`), `config.ts` |
 | `tests/` | `tests/core/` (domain unit tests), `tests/ui/` (component tests via `@testing-library/preact`), `tests/player/` (audio engine), `tests/server/` (auth unit tests), `tests/integration/` (cross-layer), `tests/e2e/` (Playwright), `tests/temp/` (throwaway debug tests) |
 
 ### Data Flow
@@ -94,6 +94,8 @@ All UI components extend `UIComponent<P, S>` (not raw `Component`). Key patterns
 - Never add a suppression comment (`// @ts-ignore` or `// eslint-disable-next-line` or `// spell-checker: disable`) without first asking the user. If a suppression is necessary, add a comment explaining why it is safe and what the alternative would be.
 
 ### Git Commit Messages
+- Commit only on an explicit instruction. Finishing a task, a green test run or a finished phase is no reason to commit.
+- Present the commit message and wait for the user's approval before committing, even when no review of the message was asked for.
 - Use present tense, imperative mood: "Fix bug" not "Fixed bug" or "Fixes bug".
 - Always use english in commit messages, even if the codebase is otherwise multilingual.
 
@@ -196,13 +198,13 @@ Always use these exact commands:
 - `npm run lint` — ESLint
 - `npm run test` — Vitest unit tests
 - `npm run test:e2e` — Playwright end-to-end tests
-- `npm run start` — Start the backend server
+- `npm run start-backend` — Start the backend server
 
 ---
 
 ## Server Restart Reminder
 
-The backend server does NOT auto-reload. Whenever files in `src/server/` change, remind the user to restart the server (`npm run start`). Otherwise say nothing about restarts.
+The backend server does NOT auto-reload. Whenever files in `src/server/` change, remind the user to restart the server (`npm run start-backend`). Otherwise say nothing about restarts.
 
 ---
 
@@ -227,14 +229,9 @@ The backend server does NOT auto-reload. Whenever files in `src/server/` change,
 
 ## Database Migrations
 
-The `createTablesSQL` array in `src/server/mysql-adapter.ts` is the canonical schema. Whenever server code changes reference new database columns or tables that may not exist in the user's running database, ALWAYS explicitly tell the user they need to run manual SQL migrations.
+The SQL files in `migrations/` are the canonical schema. `00000000T000000_baseline.sql` holds the complete schema; every later change gets its own timestamped file. Whenever server code changes reference new database columns or tables, ALWAYS add a migration file and tell the user they need to apply it.
 
-Known schema drift for the `users` table:
-- `refresh_token_hash VARCHAR(256) NULL`
-- `auth_type VARCHAR(16) NULL`
-- `group_id INT UNSIGNED NULL` (FK → `groups.id`)
-
-MySQL does not support `IF NOT EXISTS` for `ALTER TABLE ADD COLUMN` — check with `SHOW COLUMNS FROM users` first.
+MySQL does not support `IF NOT EXISTS` for `ALTER TABLE ADD COLUMN` — check with `SHOW COLUMNS FROM <table>` first.
 
 ---
 

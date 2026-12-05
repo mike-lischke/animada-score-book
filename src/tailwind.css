@@ -15,11 +15,3 @@
     themes: false;
     prefix: "du-";
 }
-
-
-
-@utility input {
-  &:focus {
-    @apply outline-1 outline-base-content/50 outline-offset-0;
-  }
-}

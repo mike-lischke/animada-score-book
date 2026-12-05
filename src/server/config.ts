@@ -13,6 +13,9 @@ import { DatabaseEngine, isValidDatabaseEngine, type IDatabaseConfig } from "./d
 const configPath = resolve(process.cwd(), "backend-config.json");
 export const uploadsPath = resolve(process.cwd(), "public", "uploads", "instruments");
 
+/** The images the confirmation mails carry, relative to the directory the process runs in. */
+export const mailImagesPath = resolve(process.cwd(), "public", "mail");
+
 export interface IServerConfig {
     host: string;
     port: number;
@@ -22,8 +25,8 @@ export interface IServerConfig {
     /** Public account creation. */
     registration: IRegistrationConfig;
 
-    /** The curated scores a demo may offer without a session. */
-    demo: IDemoConfig;
+    /** The outgoing mail server that delivers the confirmation links. */
+    mail: IMailConfig;
 
     /** Origins allowed for CORS. Undefined = no CORS headers (strictest). */
     allowedOrigins?: string[];
@@ -38,11 +41,40 @@ export interface IRegistrationConfig {
     enabled: boolean;
 }
 
-/** The curated demo catalog. */
-export interface IDemoConfig {
-    /** The scores a demo may offer, by id. An empty list disables the catalog. */
-    scoreIds: number[];
+/**
+ * The SMTP account that delivers the mail a new account needs to confirm its address. An installation without one
+ * cannot create accounts at all, because every account — including the initial admin — starts unconfirmed.
+ */
+export interface IMailConfig {
+    /** SMTP host. Empty means no mail can be sent. */
+    host: string;
+
+    port: number;
+
+    /** True for an implicitly encrypted connection (usually port 465), false to upgrade with STARTTLS. */
+    secure: boolean;
+
+    user: string;
+    password: string;
+
+    /** The From address of the mails, for example `Animada Score Book <no-reply@example.com>`. */
+    from: string;
+
+    /**
+     * Origin the confirmation links name, for example `https://scores.example.com`. Left out, the link names the
+     * origin the account request came in on, which is the right one for a host that serves site and backend.
+     */
+    publicUrl?: string;
 }
+
+/**
+ * @param mail The configured mail account.
+ *
+ * @returns Whether the backend can send mail with it.
+ */
+export const isMailConfigured = (mail: IMailConfig): boolean => {
+    return mail.host.length > 0 && mail.from.length > 0;
+};
 
 /** Whether the loaded configuration holds a usable database connection. */
 export interface IConfigStatus {
@@ -90,17 +122,15 @@ export const loadConfig = (): IServerConfig => {
         }).filter(Boolean)
         : undefined;
 
-    const demoScoreIdsEnv = process.env.DEMO_SCORE_IDS
-        ? process.env.DEMO_SCORE_IDS.split(",")
-            .map((value) => {
-                return Number.parseInt(value.trim(), 10);
-            })
-            .filter((value) => {
-                return Number.isInteger(value) && value > 0;
-            })
+    // Environment variables take precedence over saved config.
+    const requestedEngine: string | undefined = process.env.DB_ENGINE ?? raw.database?.engine;
+    const engine = requestedEngine !== undefined && isValidDatabaseEngine(requestedEngine)
+        ? requestedEngine
+        : DatabaseEngine.MySQL;
+    const engineError = requestedEngine !== undefined && !isValidDatabaseEngine(requestedEngine)
+        ? `The database engine "${requestedEngine}" is not supported. Use "mysql" or "mariadb".`
         : undefined;
 
-    // Environment variables take precedence over saved config.
     const merged: IServerConfig = {
         host: process.env.HOST ?? raw.host ?? "0.0.0.0",
         port: process.env.PORT ? Number(process.env.PORT) : (raw.port ?? 3100),
@@ -109,9 +139,7 @@ export const loadConfig = (): IServerConfig => {
             ? process.env.TRUST_PROXY === "true"
             : (raw.trustProxy ?? false),
         database: {
-            engine: process.env.DB_ENGINE && isValidDatabaseEngine(process.env.DB_ENGINE)
-                ? process.env.DB_ENGINE
-                : raw.database?.engine ?? DatabaseEngine.MySQL,
+            engine,
             host: process.env.DB_HOST ?? raw.database?.host ?? "",
             port: process.env.DB_PORT ? Number(process.env.DB_PORT) : (raw.database?.port ?? 0),
             database: process.env.DB_NAME ?? raw.database?.database ?? "",
@@ -124,12 +152,22 @@ export const loadConfig = (): IServerConfig => {
                 ? process.env.REGISTRATION_ENABLED === "true"
                 : (raw.registration?.enabled ?? false),
         },
-        demo: {
-            scoreIds: demoScoreIdsEnv ?? raw.demo?.scoreIds ?? [],
+        mail: {
+            host: process.env.MAIL_HOST ?? raw.mail?.host ?? "",
+            port: process.env.MAIL_PORT ? Number(process.env.MAIL_PORT) : (raw.mail?.port ?? 587),
+            secure: process.env.MAIL_SECURE !== undefined
+                ? process.env.MAIL_SECURE === "true"
+                : (raw.mail?.secure ?? false),
+            user: process.env.MAIL_USER ?? raw.mail?.user ?? "",
+            password: process.env.MAIL_PASSWORD ?? raw.mail?.password ?? "",
+            from: process.env.MAIL_FROM ?? raw.mail?.from ?? "",
+            publicUrl: process.env.MAIL_PUBLIC_URL ?? raw.mail?.publicUrl,
         },
     };
 
-    currentStatus = statusOf(merged, fileError);
+    currentStatus = engineError === undefined
+        ? statusOf(merged, fileError)
+        : { loaded: false, error: engineError };
 
     return merged;
 };

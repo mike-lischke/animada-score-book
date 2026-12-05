@@ -14,6 +14,8 @@ import type { IBananaDrumSnapshot } from "../../../src/core/serialisation/migrat
 import type { IArrangementSnapshot, IAudioData, Mutable } from "../../../src/core/types/general.js";
 import { RangeArticulationKind } from "../../../src/core/types/general.js";
 import { createInstrument } from "../../unit-test-helpers.js";
+import { instrumentIdOf } from "../../instrument-ids.js";
+import { testPortableId } from "../../portable-id.js";
 
 describe("snapshots", () => {
     it("writes arrangement snapshots at the current version with tuplets instead of polyrhythms", () => {
@@ -71,21 +73,20 @@ describe("snapshots", () => {
         }
     });
 
-    it("includes scoreId in snapshot when arrangement has a DB-backed ID", () => {
+    it("includes scoreId in snapshot when arrangement is DB-backed", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangement([instrument]);
-        (arrangement as Mutable<Arrangement>).id = 12345;
+        arrangement.scoreId = testPortableId(12345);
 
         const snapshot = getArrangementSnapshot(arrangement);
 
-        expect(snapshot.scoreId).toBe(12345);
+        expect(snapshot.scoreId).toBe(testPortableId(12345));
     });
 
-    it("omits scoreId from snapshot for local arrangements (id < 10000)", () => {
+    it("omits scoreId from snapshot for local arrangements", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangement([instrument]);
 
-        // emptyArrangement assigns a small ID via getNewId()
         const snapshot = getArrangementSnapshot(arrangement);
 
         expect(snapshot.scoreId).toBeUndefined();
@@ -96,14 +97,14 @@ describe("snapshots", () => {
         const snapshot: IArrangementSnapshot = {
             version: arrangementSnapshotVersion,
             title: "Scored",
-            scoreId: 12345,
+            scoreId: testPortableId(12345),
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [],
         };
 
         const { arrangement } = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]);
 
-        expect(arrangement.id).toBe(12345);
+        expect(arrangement.scoreId).toBe(testPortableId(12345));
     });
 
     it("persists note styles from events, independent of the note-event cache", () => {
@@ -268,7 +269,7 @@ describe("snapshots", () => {
             version: arrangementSnapshotVersion,
             title: "Marked notes",
             timeParams: { timeSignature: "4/4", tempo: 120, length: bars, pulse: "1/4" },
-            tracks: [{ id: 100, instrumentId: "0", measures }],
+            tracks: [{ id: 100, instrumentId: instrumentIdOf("0"), measures }],
         };
     };
 

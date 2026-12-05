@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 test.beforeEach(async ({ page }) => {
@@ -21,7 +22,7 @@ test("vertical navigation from a rest picks the note directly below its glyph", 
         tracks: [
             {
                 id: 100,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: {
@@ -43,7 +44,7 @@ test("vertical navigation from a rest picks the note directly below its glyph", 
             },
             {
                 id: 200,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: {

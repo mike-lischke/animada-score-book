@@ -13,11 +13,14 @@
     "registration": {
         "enabled": false
     },
-    "demo": {
-        "scoreIds": [
-            10005,
-            10004
-        ]
+    "mail": {
+        "host": "",
+        "port": 587,
+        "secure": false,
+        "user": "",
+        "password": "",
+        "from": "Animada Score Book <no-reply@example.com>",
+        "publicUrl": ""
     },
     "allowedOrigins": [],
     "trustProxy": false

@@ -5,11 +5,16 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
-import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
-import { EditEntryMode } from "../../src/core/types/general.js";
 import {
-    routeApi, scrollClearOfToolsBar, setupAnonymousSession, setupAuthenticatedSession, showTrackView,
+    stringifyPackedArrangement, tryParsePackedArrangement,
+} from "../../src/core/serialisation/snapshot-packing.js";
+import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { EditEntryMode, type IArrangementSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { testPortableId } from "../portable-id.js";
+import {
+    readStoredCurrentScore, routeApi, scrollClearOfToolsBar, setupAnonymousSession, setupAuthenticatedSession,
+    showTrackView,
 } from "./e2e-test-helpers.js";
 
 /** Four quarter notes, which give an edit something to remove. */
@@ -17,12 +22,12 @@ const snapshot = {
     version: arrangementSnapshotVersion,
 
     // A DB-backed id, which puts the model on its "update an existing score" path.
-    scoreId: 10996,
+    scoreId: testPortableId(10996),
     title: "E2E Score Save",
     timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
     tracks: [{
         id: 300,
-        instrumentId: "0",
+        instrumentId: instrumentIdOf("0"),
         measures: [{
             number: 1,
             meter: { beats: 4, beatUnits: 4 },
@@ -62,9 +67,10 @@ const answerAt = (answer: IApiAnswer | IApiAnswer[], call: number): IApiAnswer =
  * @param answers The action the backend answers how, keyed by the action name. A sequence answers call by call,
  *                which a test uses for a session that ends while the app runs.
  * @param anonymous Boots the app without a session, which runs it as a demo.
+ * @param initialScore The snapshot the app opens.
  */
 const openScore = async (page: Page, answers: Record<string, IApiAnswer | IApiAnswer[]>,
-    anonymous = false): Promise<void> => {
+    anonymous = false, initialScore: IArrangementSnapshot = snapshot): Promise<void> => {
     await routeApi(page);
 
     if (anonymous) {
@@ -108,7 +114,7 @@ const openScore = async (page: Page, answers: Record<string, IApiAnswer | IApiAn
             viewSettings: { arrangementViewSettings: { displayMode: "staff" } },
         }));
     }, {
-        packed: stringifyPackedArrangement(snapshot),
+        packed: stringifyPackedArrangement(initialScore),
         entryMode: EditEntryMode.Overwrite,
         sessionId: "e2e-score-save",
         anonymous,
@@ -155,6 +161,87 @@ test("reports the reason when the backend refuses the save", async ({ page }) =>
 
     // The save states what the backend answered instead of claiming it returned no content.
     await expect(page.locator(".toast.error")).toContainText("You do not have permission to save this score.");
+});
+
+test("keeps the newly assigned score ID in the cached snapshot", async ({ page }) => {
+    const scoreId = testPortableId(10997);
+    await openScore(page, {
+        addScore: { status: 200, body: { success: true, id: scoreId } },
+    }, false, { ...snapshot, scoreId: undefined });
+    await editSomething(page);
+
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.locator(".toast.info")).toContainText("Score saved.");
+
+    const stored = await readStoredCurrentScore(page);
+    expect(tryParsePackedArrangement(stored, [])?.scoreId).toBe(scoreId);
+});
+
+test("recreates a deleted score and renews its edit lock", async ({ page }) => {
+    const replacementId = testPortableId(10997);
+    const lockIds: string[] = [];
+    const updates: Array<{ id?: string; token?: string; }> = [];
+    page.on("request", (request) => {
+        const action = new URL(request.url()).searchParams.get("action");
+        if (action === "lockScore") {
+            const body = request.postDataJSON() as { scoreId: string; };
+            lockIds.push(body.scoreId);
+        } else if (action === "updateScore") {
+            const body = request.postDataJSON() as { id?: string; token?: string; };
+            updates.push({ id: body.id, token: body.token });
+        }
+    });
+
+    await openScore(page, {
+        lockScore: [
+            { status: 200, body: { success: true, token: "old-lock" } },
+            { status: 200, body: { success: true, token: "new-lock" } },
+        ],
+        updateScore: [
+            { status: 404, body: { error: "Score not found" } },
+            { status: 200, body: { success: true } },
+        ],
+        addScore: { status: 200, body: { success: true, id: replacementId } },
+    });
+    await editSomething(page);
+
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => {
+        return lockIds;
+    }).toEqual([snapshot.scoreId, replacementId]);
+
+    const duplicate = page.locator('.bar-action-button[data-action="duplicate"]').first();
+    await scrollClearOfToolsBar(page, duplicate);
+    await duplicate.click();
+    await expect(page.locator(".bar-action-group")).toHaveCount(3);
+    await page.keyboard.press("ControlOrMeta+s");
+
+    await expect.poll(() => {
+        return updates;
+    }).toEqual([
+        { id: snapshot.scoreId, token: "old-lock" },
+        { id: replacementId, token: "new-lock" },
+    ]);
+});
+
+test("stops editing if the recreated score cannot be locked", async ({ page }) => {
+    const replacementId = testPortableId(10997);
+    await openScore(page, {
+        lockScore: [
+            { status: 200, body: { success: true, token: "old-lock" } },
+            { status: 409, body: { success: false, locked: true } },
+        ],
+        updateScore: { status: 404, body: { error: "Score not found" } },
+        addScore: { status: 200, body: { success: true, id: replacementId } },
+    });
+    await editSomething(page);
+
+    await page.keyboard.press("ControlOrMeta+s");
+
+    await expect(page.locator(".toast.warning")).toContainText("The score was saved");
+    await expect(page.locator("#trackViewerContainer")).not.toHaveClass(/edit-mode/);
+    const stored = await readStoredCurrentScore(page);
+    expect(tryParsePackedArrangement(stored, [])?.scoreId).toBe(replacementId);
 });
 
 test("keeps edit mode off when the backend refuses the lock", async ({ page }) => {

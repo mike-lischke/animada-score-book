@@ -9,6 +9,29 @@
 
 ## Capture Conventions
 
+### 3.0.0 refresh (done)
+
+All captures for 3.0.0 were taken from the final 3.0.0 build against a throwaway database with synthetic fixture
+data (`example.com` addresses, a local SMTP sink); the shared backend was not touched.
+
+| Topic | Result | Files under `docs/images/en/` |
+| --- | --- | --- |
+| Collection | New; replaces the folder tree | `library/collection.png`, `library/tag-filter.png`, `library/mobile-collection.png` |
+| Set lists | New | `library/set-list.png`, `library/set-list-editor.png`, `library/set-list-save-prompt.png` |
+| Library dialogs | Recaptured | `library/new-score.png`, `library/import-score.png`, `library/group-access.png` |
+| Login and setup | Recaptured; waiting panel new | `getting-started/login.png`, `administration/first-run.png`, `administration/email-confirmation.png`, `administration/group-login.png` |
+| Users & Groups | Recaptured; user form and invitation page new | `administration/users.png`, `administration/groups.png`, `administration/user-form.png`, `administration/invitation.png` |
+| Backup & Restore | New | `administration/backup-restore.png`, `administration/backup-restore-preview.png`, `administration/backup-restore-result.png` |
+| Version-dependent | Recaptured with the 3.0.0 header and footer | `presentation/` (footer, grid-view, staff-view, zen-mode, release-notes, tablet-grid, mobile-staff), `settings/*`, `playback/*`, `staff-editing/*`, `grid-editing/simile.png`, `print/mp3-export.png`, `troubleshooting/connection-lost.png` |
+
+Kept unchanged because their UI did not change since 2.1.0: `grid-editing/grid-cells.png`,
+`grid-editing/tuplets.png`, `print/print-preview.png`, `print/preview-controls.png`, `print/printed-page.png`,
+`presentation/notification-center.png`, `presentation/themes.png`, `presentation/music-fonts.png`,
+`troubleshooting/error-page.png`, and the notation crops.
+
+No longer referenced by the handbook: `library/library-tree.png`, `library/mobile-library.png`,
+`library/score-menu.png`, `presentation/tablet-zen-grid.png`, `presentation/tablet-zen-mode.png`.
+
 | Aspect         | Convention                                                                                                                          |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Browser        | Chromium, same version as the Playwright suite                                                                                      |
@@ -135,6 +158,7 @@ All P2 motives are captured.
 | S-51 | `en/troubleshooting/error-page.png`       | Error page of the error boundary: warning title, retry and reload, GitHub link, collapsed technical details |
 | S-52 | `en/administration/backend-setup.png`     | Backend Setup dialog with engine, host, port and database, offering `Initialize Database`                   |
 | S-53 | `en/presentation/release-notes.png`       | Release notes dialog, newest entry 2.1.0                                                                    |
+| S-58 | `en/administration/backup-restore.png`    | Backup & Restore dialog: archive file chosen, all six areas checked, `Preview Restore` enabled      |
 
 Notes on this batch:
 
@@ -145,6 +169,8 @@ Notes on this batch:
 - The Users & Groups dialog has no tabs: S-18 and S-19 are the two lists of the same dialog.
 - `S-12` shows "No groups available", because the demo backend exposes no group logins.
 - `S-13` needs an empty database; it was taken against the throwaway database `asb_firstrun`, which is deleted again.
+- `S-58` needs an administrator and a chosen archive; the capture shows the state before `Preview Restore`, so no plan
+  or result rows appear. The dialog is 720 px wide and its body scrolls, so the footer stays visible.
 - `S-32` uses the second bar, because the simile action is disabled in the first one.
 - `S-50` was captured with the database server stopped; the dialog names the failed connection, and its
   spinner is the reconnect attempt. It has no attempt counter to show.

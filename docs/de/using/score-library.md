@@ -1,43 +1,104 @@
 # Die Score Library
 
-Die Score Library ist der Drawer, der jede Partitur (englisch: score) enthält, die du erreichen kannst. Sie ordnet Partituren in Ordnern, öffnet sie zum Abspielen und Bearbeiten, gibt Freigabelinks heraus und zeigt, wer einen Eintrag ändern darf.
+Die Score Library öffnet eine Sammlung von Partiturkarten im Dialog `Scores and Repertoires`. Suche mit Tags und
+Titeltext nach einem Stück oder wähle eine Set-Liste für den Ablauf eines Konzerts. Einen Ordnerbaum gibt es nicht.
 
 ## Die Bibliothek öffnen
 
-Klicke auf die Schaltfläche `Score Library` im Header. Die Bibliothek öffnet sich über dem Partiturbereich, sodass die Partitur geladen bleibt, während du stöberst. Drücke `Escape` oder klicke außerhalb des Drawers, um ihn zu schließen.
+Drücke `Score Library` im Header. Die aktuelle Partitur bleibt hinter dem modalen Dialog geladen.
+`Escape`, die Schließen-Schaltfläche oder ein Klick auf den Hintergrund schließt ihn.
+Bei jedem Öffnen wird die Sammlung vom Backend neu geladen.
 
-Die Titelzeile des Drawers trägt die Schaltfläche `Add New Folder`, die einen Ordner auf der obersten Ebene anlegt.
+![Der Dialog Scores and Repertoires mit Filterfeld, Set-Listen-Chips und den ersten Partiturkarten](../../images/en/library/collection.png)
 
-![Score Library mit zwei geöffneten Ordnern und ihren Partituren](../../images/en/library/library-tree.png)
+*Die Sammlung über der geöffneten Partitur: das Filterfeld mit der Zahl der Partituren, `Active set list` mit
+`All Scores` und die Partiturkarten; bei der ersten Karte ist `Lineup` aufgeklappt.*
 
-*Der Drawer über der Partitur: Ordner, ihre Partituren und der Globus, der einen mit `World` geteilten Eintrag markiert.*
+## Partiturkarten durchsuchen
 
-Auf einem Telefon nimmt der Drawer den größten Teil der Breite ein, und die Partitur bleibt dahinter abgedunkelt:
+Jede Karte zeigt Titel, Tags, Berechtigungsindikatoren und schreibgeschützte Angaben zu Tempo, Taktart, Taktzahl und
+Dauer. `Lineup` klappt die Instrumente und ihre einzelnen Stimmen auf; mehrfach verwendete Instrumente bleiben
+getrennte Spuren. Ein Klick auf den Titel öffnet die Partitur und schließt die Sammlung.
 
-![Die Score Library auf einem Telefon](../../images/en/library/mobile-library.png)
+Die Karten bieten, soweit erlaubt, `Edit Tags`, `Copy Score URL`, `Group Access` und `Remove Score`.
+Eine sichtbare Schaltfläche macht aus Lesezugriff keinen Schreibzugriff.
 
-*Die Bibliothek auf einem 390 Pixel breiten Bildschirm: die Titelzeile, die Ordner und die Zeilenmenüs bleiben erreichbar.*
+Auf dem Smartphone füllt der Dialog den Bildschirm, und die Karten stehen in einer Spalte untereinander. Lange Titel
+werden gekürzt, damit die Kartenaktionen erreichbar bleiben.
 
-## Ordner und Partituren durchsuchen
+![Die Sammlung auf dem Smartphone mit untereinander stehenden Partiturkarten](../../images/en/library/mobile-collection.png)
 
-Jede Zeile zeigt ein Symbol, den Namen des Eintrags, einen Berechtigungsindikator, wenn der Eintrag besonders ist, und eine Menüschaltfläche an ihrem rechten Ende:
+*Die Sammlung auf dem Smartphone: Die Set-Listen-Chips lassen sich seitlich scrollen, und jede Karte behält ihre
+Aktionen neben dem Titel.*
 
-- **Ordner** haben ein geschlossenes oder geöffnetes Ordnersymbol und enthalten weitere Ordner und Partituren.
-- **Partituren** haben ein Musik-Symbol.
-- Zeilen im Ladezustand zeigen einen Fortschrittsindikator, bis ihr Inhalt ankommt.
+## Mit Tags und Titeln filtern
 
-![Das Zeilenmenü einer Partitur](../../images/en/library/score-menu.png)
+Wähle vorhandene Tags im Filterfeld und tippe Text für die Titelsuche. Alle Bedingungen innerhalb einer Zeile müssen
+zutreffen: Zwei Tags und ein Titeltext bedeuten **Tag A UND Tag B UND Titel enthält den Text**.
+`Add a further tag group` ergänzt eine alternative Zeile. Zwischen den Zeilen gilt **ODER**.
+Eine Zeile mit Caixa und eine mit Repinique findet beispielsweise Partituren mit mindestens einem dieser Instrumente.
 
-*Das Menü einer Partiturzeile: `Load Score`, `Copy Score URL`, `Remove Score` und `Group Access`.*
+![Zwei Filterzeilen: Carnival und Caixa in der ersten, Beginner in der zweiten](../../images/en/library/tag-filter.png)
 
-Doppelklicke eine Partitur oder wähle `Load Score` aus ihrem Menü, um sie zu öffnen. Der Drawer schließt sich, und die Partitur ersetzt die gerade geladene.
+*Zwei Tag-Gruppen: Partituren mit `Carnival` und `Caixa` oder Partituren mit `Beginner`. `Reset` leert beide Zeilen.*
 
-## Ordner anlegen
+`Reset` entfernt den manuellen Filter. Bei ausgewählter Set-Liste schränkt er diese Liste ein, statt zurück zu allen
+Partituren zu wechseln. Ein nicht verfügbarer oder verweigerter Tag führt zu einer ausdrücklichen Meldung, nicht zu
+einem stillschweigend erweiterten Ergebnis. Entferne ihn oder wähle `Reset filter`.
 
-- `Add New Folder` in der Titelzeile der Bibliothek legt einen Ordner auf der obersten Ebene an.
-- `Add New Sub Folder` im Menü eines Ordners legt einen Ordner darin an.
+## Tags zuweisen
 
-Beide öffnen den Dialog `Add New Folder` mit einem einzigen Feld `Name`. Ein leerer Name wird ignoriert.
+Mit `Edit Tags` auf einer Karte weist du vorhandene Tags zu oder entfernst Zuordnungen. Instrument-Tags werden
+automatisch aus der Besetzung gepflegt. Die Auswahl bietet nur Tags, die das angemeldete Konto verwenden darf;
+gleichnamige Tags werden durch ihren Eigentümerbereich unterschieden.
+
+Tags und Partiturberechtigungen sind unabhängig. Das Teilen eines Tags macht seine Partituren nicht lesbar, und
+Lesezugriff auf eine Partitur legt keine privaten Tags offen. Gewöhnliche Tags können in diesem Release nur
+Administratoren über die Backend-API anlegen; Karten und Filter wählen vorhandene Tags aus.
+
+Der System-Tag `Demo` veröffentlicht eine Partitur. Nur ihr Eigentümer oder ein Administrator darf ihn zuweisen
+oder entfernen. Die Zuweisung gewährt zugleich `World` Lesezugriff und nimmt die Partitur in den Demo-Katalog auf.
+Das Entfernen nimmt diese Freigabe zurück, auch wenn sie bereits vor der Veröffentlichung bestand; andere
+Gruppenfreigaben bleiben erhalten. Solange der Tag zugewiesen ist, kann der Berechtigungseditor World nicht
+unabhängig davon entfernen.
+
+## Set-Listen und Ablauf
+
+`Active set list` beginnt mit `All Scores` und zeigt die lesbaren Set-Listen mit der Anzahl ihrer lesbaren Partituren.
+Eine ausgewählte Liste zeigt den gemeinsamen Ablauf und die Pausen oder Ansagen zwischen den Stücken.
+
+![Die Set-Liste Summer Concert mit einer Ansage vor der ersten Partitur](../../images/en/library/set-list.png)
+
+*`Summer Concert` ist ausgewählt: Der Ablauf beginnt mit einer Ansage, und eine Partitur kann eine Beschreibung
+tragen, etwa den Ruf, der den Groove startet.*
+
+Administratoren legen mit `Add set list` eine Liste an. Ihr eigener Tag bestimmt die Mitgliedschaft:
+Zuweisen nimmt eine Partitur auf, Entfernen nimmt sie heraus. Es entsteht keine Kopie der Partitur.
+Eigentümer und Administratoren können die Liste bearbeiten, umbenennen, löschen und teilen. Gruppenfreigaben sind
+nur lesend, nie öffentlich über `World`, und gewähren keinen Zugriff auf die Partituren selbst.
+
+So bereitest du den Ablauf vor:
+
+1. Wähle die Liste und drücke `Edit`.
+2. Markiere Partiturkarten links, um Mitglieder aufzunehmen oder zu entfernen.
+3. Ordne die Einträge im Editor mit den Verschiebe-Schaltflächen oder per Drag-and-drop.
+4. Ergänze Beschreibungen und Symbole an Partituren sowie Elemente für Ansagen, Pausen oder Instrumentwechsel.
+   Elemente können eine in Minuten eingegebene Dauer haben.
+5. Verlasse die Bearbeitung mit demselben Schalter. Wähle `Save Changes`, `Ignore Changes` oder `Stay in Edit Mode`.
+
+![Der Set-Listen-Editor mit Partiturkarten links und dem Ablauf rechts](../../images/en/library/set-list-editor.png)
+
+*`Summer Concert` in Bearbeitung: Markierte Karten links sind Mitglieder; rechts steht der Ablauf mit Schaltflächen
+zum Verschieben und Entfernen, `Edit` für Beschreibungen und `Insert element`, das eine Ansage oder Pause in die Liste
+zieht.*
+
+![Die Rückfrage, ob die Set-Liste vor dem Verlassen der Bearbeitung gespeichert werden soll](../../images/en/library/set-list-save-prompt.png)
+
+*Wer die Bearbeitung mit ungespeicherten Änderungen verlässt, wird gefragt, was mit ihnen geschehen soll.*
+
+Ungespeicherte Änderungen bleiben Entwürfe. Hat eine andere Sitzung die Liste geändert, verweigert das Backend eine
+veraltete Aktualisierung, statt den neueren Ablauf zu überschreiben. Nicht lesbare Partituren werden Lesern nicht
+offengelegt und behalten ihre gespeicherten Plätze; neue Mitglieder werden in einer eindeutigen Reihenfolge angehängt.
 
 ## Eine Partitur anlegen
 
@@ -57,30 +118,38 @@ Der Dialog merkt sich Taktart, Tempo, Anzahl der Takte und Instrumentauswahl pro
 
 *`New Song` mit ausgewählten `Tamborim`, `Repinique` und `Caixa`; `Create` startet die Partitur, `Cancel` lässt die aktuelle unberührt.*
 
-Eine neue Partitur existiert zu diesem Zeitpunkt nur in deinem Browser. Das erste `Save Score` legt den Eintrag in der Bibliothek an, auf der obersten Ebene, und von da an wird die Partitur wie jede andere vom Backend ausgeliefert.
+Eine neue Partitur existiert zunächst nur im Browser. Das erste `Save Score` legt ihren Eintrag in der Sammlung an.
+Beim Anlegen aus der Sammlung können die Tags des aktiven Filters übernommen werden, soweit ihre Zuweisung erlaubt ist.
 
 `New Score` ist deaktiviert, solange der edit mode aktiv ist, denn das Verlassen des edit mode ist es, was die aktuelle Partitur speichert und entsperrt.
 
 ## Eine Partitur importieren
 
-Das Menü eines Ordners öffnet `Import Score` mit einem einzigen Feld `Score URL`. Es akzeptiert einen BananaDrum-Freigabelink (`https://<host-name>/?t=...`) und ist aus der Zwischenablage vorbelegt, wenn diese eine URL enthält. Der Import legt eine neue Partitur in diesem Ordner an, benannt nach dem Parameter `t` des Links, oder `Imported Score`, wenn der Parameter fehlt.
+`Import Score` in der Sammlung fragt nach einer `Score URL`. Es akzeptiert einen BananaDrum-Freigabelink und kann
+ihn aus der Zwischenablage vorbelegen. Der Titel stammt aus `t`, ohne diesen Parameter heißt die Partitur
+`Imported Score`. Nach dem Import wird die Sammlung aktualisiert; die Serveridentität der bereits im Editor
+geöffneten Partitur bleibt unverändert.
 
-![Der Dialog Import Score](../../images/en/library/import-score.png)
+![Der Dialog Import Score mit einem BananaDrum-Link](../../images/en/library/import-score.png)
 
-*`Import Score` fragt nach einer URL; `OK` importiert sie in den Ordner, zu dem das Menü gehört.*
+*`Import Score` mit einem BananaDrum-Link in `Score URL`; `OK` importiert ihn in die Sammlung.*
+
+BananaDrum kann eine Unterteilung über alle Noten einer früheren Unterteilung speichern. Der Import löst die
+ersetzte Ebene zum gleichen Rhythmus auf, statt eine zusätzliche Verschachtelung zu erfinden. Leere Pulse nach
+Unterteilungen behalten ihre richtigen Pausenlängen. Bereits importierte Partituren werden nicht automatisch
+repariert; importiere die Quell-URL erneut.
 
 ## Eine Partitur teilen
 
 `Copy Score URL` im Menü einer Partitur kopiert einen Link der Form `https://<host>/?score=<id>` und bestätigt es mit `Score URL copied to clipboard.` Der Link öffnet die Partitur direkt; ob der Empfänger sie öffnen kann, hängt von den unten beschriebenen Berechtigungen ab.
 
-## Einträge umbenennen und entfernen
+## Partituren umbenennen und entfernen
 
-- `Rename Folder` öffnet einen Dialog mit dem aktuellen Namen als Startwert. Eine Partitur wird über ihren Titel umbenannt,
-  während der edit mode aktiv ist.
-- `Remove Folder` entfernt einen Ordner, aber nur solange er leer ist.
-- `Remove Score` löscht eine Partitur.
-
-Das Entfernen fragt mit dem Namen des Eintrags nach, mit den Schaltflächen `Delete` und `Cancel` und zwei Hinweisen: Die Aktion lässt sich nicht rückgängig machen, und du solltest den Inhalt exportieren, wenn du eine Kopie behalten willst. Exportiere die Partitur als PDF oder MP3, bevor du sie entfernst, wenn du sie wieder brauchen könntest.
+Benenne eine Partitur über ihren Titel im Bearbeitungsmodus um. `Remove Score` löscht sie nach einer Bestätigung;
+das lässt sich nicht rückgängig machen. Sichere vorher ein
+[Inhaltsarchiv oder Datenbank-Backup](../administration/backup-restore-upgrades.md), wenn du später eine bearbeitbare
+Kopie brauchst. PDF und MP3 erhalten nur die Ausgabe, nicht das bearbeitbare Arrangement.
+Das Löschen einer Set-Liste entfernt die Liste, nicht ihre Partituren.
 
 ## Berechtigungsindikatoren
 
@@ -96,14 +165,12 @@ Eigentümer und Administratoren erhalten einen Tooltip `Group Access` auf dem In
 
 ## Der Group Access-Editor
 
-`Group Access` im Menü einer Zeile öffnet den Editor für diesen Eintrag:
+`Group Access` auf einer Karte öffnet den Editor für diese Partitur:
 
-- Der Kopf nennt den Eigentümer, oder `Inherited`, wenn der Eintrag seine Berechtigungen vom übergeordneten Ordner erbt.
+- Der Kopf nennt den Eigentümer.
 - `Read` und `Write` listen die Gruppen, die diesen Zugriff haben; jeder Chip lässt sich wieder entfernen.
 - `Groups` listet die übrigen Gruppen. Ziehe eine Gruppe auf `Read` oder `Write`, um Zugriff zu vergeben.
 - `Write` schließt Lesezugriff immer ein, und der Editor hält die Gruppe `World` schreibgeschützt.
-- `Reset Children`, verfügbar auf Ordnern, entfernt die ausdrücklichen Berechtigungen jedes Ordners und jeder Partitur unterhalb
-  dieses Ordners, sodass alle wieder erben. Der Ordner selbst behält seine eigenen Berechtigungen.
 
 ![Der Group Access-Editor mit World in Read](../../images/en/library/group-access.png)
 
@@ -117,8 +184,8 @@ Das Backend entscheidet, nicht der Browser:
 
 - **Lesezugriff** lässt dich eine Partitur öffnen, abspielen, drucken und exportieren, und er genügt, um ihn in diesem
   Browser zu bearbeiten.
-- **Schreibzugriff** ist nötig, um eine Partitur zu speichern, Einträge zu entfernen und Ordner oder Importe innerhalb eines
-  Ordners anzulegen.
+- **Schreibzugriff** ist nötig, um eine vorhandene Partitur zu speichern oder zu entfernen.
+  Anlegen und Importieren benötigen eine angemeldete Sitzung.
 - **Eigentum** ergänzt den Editor `Group Access`.
 - **Administratoren** dürfen jeden Eintrag und jede Berechtigung verwalten und entfernen.
 - **Aufrufer ohne Sitzung** sehen jeden Eintrag der Gruppe `World` und sonst nichts. Eine Bibliothek haben sie nicht: Der Header einer Demo bietet stattdessen den kuratierten Katalog an, und nur ein direkter Link `?score=<id>` erreicht eine Partitur, die `World` gewährt.

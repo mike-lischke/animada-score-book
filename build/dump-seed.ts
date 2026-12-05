@@ -4,7 +4,10 @@
  */
 
 /**
- * Creates a SQL dump of scores and folders from the database.
+ * Creates a SQL dump of the scores, the tags they carry and the tags' shares from the database. Only what the seed can
+ * recreate before anybody registered is dumped: tags without a user as owner and owned, if at all, by a baseline group,
+ * and shares with baseline groups. For instrument tags and the demo tag, the baseline supplies the tags and their
+ * shares, so only their score assignments are dumped.
  *
  * Usage: npx tsx build/dump-seed.ts
  */
@@ -14,106 +17,154 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const API = "http://127.0.0.1:3100/api";
+import { builtInGroupIds, builtInTagIds } from "../src/core/BuiltInIds.js";
+import { loadConfig } from "../src/server/config.js";
+import { InstrumentTags } from "../src/server/InstrumentTags.js";
+import { PortableIds, type PortableId } from "../src/supplement/PortableIds.js";
+import { resolveDatabaseName } from "./migration.js";
+import { createSeedSql, type ISeedScore, type ISeedScoreTag, type ISeedTag } from "./seed.js";
 
-const fetchJson = async (action: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const res = await fetch(`${API}?action=${action}`, {
-        method: body ? "POST" : "GET",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-    });
-
-    if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-    }
-
-    return res.json() as Promise<Record<string, unknown>>;
-};
-
-interface IFolder {
-    id: number;
-    parentid: number | null;
-    name: string;
-}
-
-interface IScore {
-    id: number;
-    folderid: number | null;
+interface IDatabaseScoreRow {
+    id: Buffer;
     name: string;
     content: string;
 }
 
-const escapeSql = (s: string): string => {
-    return s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-};
+interface IDatabaseTagRow {
+    id: Buffer;
+    name: string;
+    colorIndex: number;
+    ownerGroupId: Buffer | null;
+}
 
-/**
- * Appends a section with a multi-row insert, or a placeholder comment when there are no rows.
- *
- * @param lines The output buffer.
- * @param comment The section headline.
- * @param statement The insert statement, without values.
- * @param values The formatted value rows.
- */
-const pushInsert = (lines: string[], comment: string, statement: string, values: string[]): void => {
-    lines.push(comment);
+interface IDatabaseInstrumentTagRow {
+    id: Buffer;
+    instrumentId: Buffer;
+}
 
-    if (values.length === 0) {
-        lines.push("-- No rows.");
-    } else {
-        lines.push(statement);
-        lines.push(values.join(",\n") + ";");
-    }
+interface IDatabaseShareRow {
+    tagId: Buffer;
+    groupId: Buffer;
+}
 
-    lines.push("");
-};
+interface IDatabaseAssignmentRow {
+    scoreId: Buffer;
+    tagId: Buffer;
+}
 
 const main = async (): Promise<void> => {
-    const lines: string[] = [
-        "-- Seed data for Animada Score Book",
-        `-- Generated: ${new Date().toISOString()}`,
-        "",
-    ];
+    const config = loadConfig();
+    const { host, port, user, password, database: baseName } = config.database;
+    const database = resolveDatabaseName(baseName);
 
-    const folders: IFolder[] = [];
-    const scores: IScore[] = [];
+    const mysql2 = await import("mysql2/promise");
+    const pool = mysql2.createPool({ host, port, database, user, password, connectionLimit: 1 });
 
-    const collect = async (parentId: number | undefined): Promise<void> => {
-        const data = await fetchJson("listScoreFolderContent", { parentid: parentId ?? -1 });
-        const fs = (data.folders ?? []) as IFolder[];
-        const sc = (data.scores ?? []) as IScore[];
+    try {
+        console.log(`Collecting from ${database}…`);
 
-        for (const f of fs) {
-            folders.push(f);
-            await collect(f.id);
+        const [scoreRows] = await pool.query("SELECT id, name, content FROM scores");
+        const [tagRows] = await pool.query(
+            "SELECT id, name, color_index AS colorIndex, owner_group_id AS ownerGroupId FROM tags "
+            + "WHERE instrument_id IS NULL AND owner_user_id IS NULL AND id <> ?",
+            [PortableIds.toDatabaseId(builtInTagIds.demo)],
+        );
+        const [instrumentTagRows] = await pool.query(
+            "SELECT id, instrument_id AS instrumentId FROM tags WHERE instrument_id IS NOT NULL",
+        );
+        const [shareRows] = await pool.query(
+            "SELECT entity_id AS tagId, group_id AS groupId FROM entity_groups WHERE entity_type = 'tag'",
+        );
+        const [assignmentRows] = await pool.query("SELECT score_id AS scoreId, tag_id AS tagId FROM score_tags");
+
+        // Only Admins and World exist when the seed is applied to a fresh baseline.
+        const baselineGroupIds = new Set<PortableId>([builtInGroupIds.admins, builtInGroupIds.world]);
+
+        const seedScores: ISeedScore[] = (scoreRows as IDatabaseScoreRow[]).map((score) => {
+            return { id: PortableIds.fromDatabaseId(score.id), name: score.name, content: score.content };
+        });
+
+        const seedTags: ISeedTag[] = [];
+        for (const row of tagRows as IDatabaseTagRow[]) {
+            const id = PortableIds.fromDatabaseId(row.id);
+            const ownerGroupId = row.ownerGroupId === null ? undefined : PortableIds.fromDatabaseId(row.ownerGroupId);
+
+            if (ownerGroupId !== undefined && !baselineGroupIds.has(ownerGroupId)) {
+                console.warn(`Skipping tag "${row.name}" (${id}): its owner group does not exist in a new database.`);
+
+                continue;
+            }
+
+            seedTags.push({ id, name: row.name, colorIndex: row.colorIndex, ownerGroupId, sharedWith: [] });
         }
 
-        for (const s of sc) {
-            scores.push(s);
+        const seedTagsById = new Map(seedTags.map((tag) => {
+            return [tag.id, tag];
+        }));
+
+        for (const row of shareRows as IDatabaseShareRow[]) {
+            const tag = seedTagsById.get(PortableIds.fromDatabaseId(row.tagId));
+            const groupId = PortableIds.fromDatabaseId(row.groupId);
+
+            if (tag !== undefined && baselineGroupIds.has(groupId)) {
+                tag.sharedWith.push(groupId);
+            }
         }
-    };
 
-    console.log("Collecting…");
-    await collect(undefined);
+        const tagIdPerInstrument = new Map<PortableId, PortableId>();
+        for (const row of instrumentTagRows as IDatabaseInstrumentTagRow[]) {
+            tagIdPerInstrument.set(PortableIds.fromDatabaseId(row.instrumentId), PortableIds.fromDatabaseId(row.id));
+        }
 
-    const folderValues = folders.map((f) => {
-        const pid = f.parentid === -1 || f.parentid === null ? "NULL" : String(f.parentid);
+        const instrumentTagIds = new Set(tagIdPerInstrument.values());
+        const assignedTags = new Map<PortableId, Set<PortableId>>();
+        const seedAssignments: ISeedScoreTag[] = [];
 
-        return `  (${f.id}, ${pid}, '${escapeSql(f.name)}')`;
-    });
-    pushInsert(lines, "-- Folders", "INSERT INTO folders (id, parentid, name) VALUES", folderValues);
+        const assign = (scoreId: PortableId, tagId: PortableId): void => {
+            const tagIds = assignedTags.get(scoreId) ?? new Set<PortableId>();
 
-    const scoreValues = scores.map((s) => {
-        const fid = s.folderid === null ? "NULL" : String(s.folderid);
+            if (!tagIds.has(tagId)) {
+                tagIds.add(tagId);
+                assignedTags.set(scoreId, tagIds);
+                seedAssignments.push({ scoreId, tagId });
+            }
+        };
 
-        return `  (${s.id}, ${fid}, '${escapeSql(s.name)}', '${escapeSql(s.content)}')`;
-    });
-    pushInsert(lines, "-- Scores", "INSERT INTO scores (id, folderid, name, content) VALUES", scoreValues);
+        for (const row of assignmentRows as IDatabaseAssignmentRow[]) {
+            const scoreId = PortableIds.fromDatabaseId(row.scoreId);
+            const tagId = PortableIds.fromDatabaseId(row.tagId);
 
-    const dumpPath = resolve(process.cwd(), "build", "seed.sql");
+            if (tagId === builtInTagIds.demo || seedTagsById.has(tagId) || instrumentTagIds.has(tagId)) {
+                assign(scoreId, tagId);
 
-    writeFileSync(dumpPath, lines.join("\n"), "utf-8");
-    console.log(`Dump written: ${dumpPath} (${folders.length} folders, ${scores.length} scores)`);
+                continue;
+            }
+
+            console.warn(`Skipping tag ${tagId} on score ${scoreId}: the dump does not carry that tag.`);
+        }
+
+        // A score may have been stored before its instrument tags were derived, so they are completed here.
+        for (const score of seedScores) {
+            for (const instrumentId of InstrumentTags.readInstrumentIds(score.content)) {
+                const tagId = tagIdPerInstrument.get(instrumentId);
+
+                if (tagId !== undefined) {
+                    assign(score.id, tagId);
+                }
+            }
+        }
+
+        const seedSql = createSeedSql(seedScores, seedTags, seedAssignments);
+        const dumpPath = resolve(process.cwd(), "build", "seed.sql");
+
+        writeFileSync(dumpPath, seedSql, "utf-8");
+        console.log(
+            `Dump written: ${dumpPath} (${seedScores.length} scores, ${seedTags.length} tags, `
+            + `${seedAssignments.length} assignments)`,
+        );
+    } finally {
+        await pool.end();
+    }
 };
 
 void main();

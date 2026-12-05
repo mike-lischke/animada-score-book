@@ -7,7 +7,8 @@ import type {
     IArrangementExtensions, IArrangementSnapshot, IMeasureEvent, IMeterSnapshot, ISubdivision, ITimeParamsBase,
     ITrackPieceSnapshot, ITrackSnapshot
 } from "../types/general.js";
-import type { Damping } from "../ScoreBookDataModel.js";
+import { PortableIds, type PortableId } from "../../supplement/PortableIds.js";
+import type { Damping, IInstrumentMeta } from "../ScoreBookDataModel.js";
 import { addFractions } from "./numeric-functions.js";
 import { arrangementSnapshotVersion, isNaturalNumber, isReadableSnapshotVersion } from "./snapshots.js";
 
@@ -37,7 +38,7 @@ export interface IPackedArrangement {
     p: PackedTimeParams;
     k: PackedTrack[];
     /** Optional database score ID, carried through round-trips. */
-    s?: number;
+    s?: PortableId;
     /** Extension chunks of the features that have something to store. See {@link IArrangementExtensions}. */
     c?: IArrangementExtensions;
 }
@@ -75,7 +76,10 @@ export type PackedTrackPiece = [
     simile?: boolean,
 ];
 
-export type PackedTrack = [id: number, instrumentId: string, measures: PackedTrackPiece[]];
+export type PackedTrack = [id: number, instrumentId: PortableId, measures: PackedTrackPiece[]];
+
+/** What unpacking needs to know about an instrument: its ID and the BananaDrum key older snapshots name it by. */
+export type InstrumentKeys = Pick<IInstrumentMeta, "id" | "typeId">;
 
 /**
  * Encodes a snapshot into the compact wire format.
@@ -116,10 +120,12 @@ export const packArrangementSnapshot = (snapshot: IArrangementSnapshot): IPacked
  * Decodes a compact arrangement back into a verbose snapshot.
  *
  * @param packed The packed arrangement to decode.
+ * @param instruments The available instruments, which map the BananaDrum keys of an older schema to instrument IDs.
  *
  * @returns The reconstructed arrangement snapshot.
  */
-export const unpackArrangementSnapshot = (packed: IPackedArrangement): IArrangementSnapshot => {
+export const unpackArrangementSnapshot = (packed: IPackedArrangement,
+    instruments: readonly InstrumentKeys[]): IArrangementSnapshot => {
     if (!isNaturalNumber(packed.v)) {
         throw new Error("Invalid packed arrangement: missing or non-numeric version");
     }
@@ -128,7 +134,9 @@ export const unpackArrangementSnapshot = (packed: IPackedArrangement): IArrangem
         throw new Error(`Unsupported snapshot schema version: ${packed.v}`);
     }
 
-    const current = packed.v === arrangementSnapshotVersion ? packed : upgradePackedArrangement(packed);
+    const current = packed.v === arrangementSnapshotVersion
+        ? packed
+        : upgradePackedArrangement(packed, instruments);
 
     const snapshot: IArrangementSnapshot = {
         version: arrangementSnapshotVersion,
@@ -141,6 +149,10 @@ export const unpackArrangementSnapshot = (packed: IPackedArrangement): IArrangem
     }
 
     if (current.s !== undefined) {
+        if (!PortableIds.isPortableId(current.s)) {
+            throw new Error("Invalid packed arrangement: invalid score ID");
+        }
+
         snapshot.scoreId = current.s;
     }
 
@@ -186,10 +198,12 @@ export const stringifyPackedArrangement = (snapshot: IArrangementSnapshot): stri
  * `undefined` if `content` is not valid compact JSON.
  *
  * @param content The string to inspect.
+ * @param instruments The available instruments, which map the BananaDrum keys of an older schema to instrument IDs.
  *
  * @returns The decoded snapshot, or `undefined` if `content` is not compact JSON.
  */
-export const tryParsePackedArrangement = (content: string): IArrangementSnapshot | undefined => {
+export const tryParsePackedArrangement = (content: string,
+    instruments: readonly InstrumentKeys[]): IArrangementSnapshot | undefined => {
     // Cheap pre-check to avoid throwing on non-JSON strings (e.g. BananaDrum URL params).
     const trimmed = content.trimStart();
     if (!trimmed.startsWith("{")) {
@@ -202,7 +216,7 @@ export const tryParsePackedArrangement = (content: string): IArrangementSnapshot
             return undefined;
         }
 
-        return unpackArrangementSnapshot(parsed);
+        return unpackArrangementSnapshot(parsed, instruments);
     } catch {
         return undefined;
     }
@@ -232,21 +246,47 @@ type PackedLegacyMeter = [number, number, number, number[]];
 /** A packed measure of schema 6 or older. */
 type PackedLegacyTrackPiece = [number, PackedLegacyMeter, PackedEvent[], PackedSubdivision[], boolean?];
 
+/** A packed track of schema 7 or older, which names its instrument by the BananaDrum key. */
+type PackedKeyedTrack = [number, string, PackedTrackPiece[]];
+
 /** A packed track of schema 6 or older. */
 type PackedLegacyTrack = [number, string, PackedLegacyTrackPiece[]];
 
 /**
- * Upgrades a packed arrangement of schema 6 or older, which stored the step grid in the time params and in every
- * meter. The current schema derives the grid from the meter instead.
+ * Upgrades a packed arrangement of an older schema. Schema 7 and older name the instrument of a track by its
+ * BananaDrum key instead of its ID and may carry an installation-local score ID, which is dropped. Schema 6 and older
+ * also stored the step grid in the time params and in every meter; the current schema derives it from the meter.
  *
  * @param packed The packed arrangement of an older schema.
+ * @param instruments The available instruments, which map a BananaDrum key to an instrument ID.
  *
  * @returns The same arrangement in the current schema.
  */
-const upgradePackedArrangement = (packed: IPackedArrangement): IPackedArrangement => {
+const upgradePackedArrangement = (packed: IPackedArrangement,
+    instruments: readonly InstrumentKeys[]): IPackedArrangement => {
+    const instrumentIdOf = (key: string): PortableId => {
+        const instrument = instruments.find((candidate) => {
+            return candidate.typeId === key;
+        });
+
+        if (instrument === undefined) {
+            throw new Error(`Invalid packed arrangement: unknown instrument "${key}"`);
+        }
+
+        return instrument.id;
+    };
+
+    if (packed.v === 7) {
+        const tracks = (packed.k as unknown as PackedKeyedTrack[]).map(([id, key, measures]): PackedTrack => {
+            return [id, instrumentIdOf(key), measures];
+        });
+
+        return { ...packed, v: arrangementSnapshotVersion, k: tracks, s: undefined };
+    }
+
     const [timeSignature, tempo, length, pulse] = packed.p as unknown as PackedLegacyTimeParams;
 
-    const tracks = (packed.k as unknown as PackedLegacyTrack[]).map(([id, instrumentId, measures]) => {
+    const tracks = (packed.k as unknown as PackedLegacyTrack[]).map(([id, key, measures]): PackedTrack => {
         const upgraded = measures.map(([number, meter, events, subdivisions, simile]): PackedTrackPiece => {
             const piece: PackedTrackPiece = [number, [meter[0], meter[1]], events, subdivisions];
             if (simile === true) {
@@ -256,10 +296,12 @@ const upgradePackedArrangement = (packed: IPackedArrangement): IPackedArrangemen
             return piece;
         });
 
-        return [id, instrumentId, upgraded] as PackedTrack;
+        return [id, instrumentIdOf(key), upgraded];
     });
 
-    return { ...packed, v: arrangementSnapshotVersion, p: [timeSignature, tempo, length, pulse], k: tracks };
+    return {
+        ...packed, v: arrangementSnapshotVersion, p: [timeSignature, tempo, length, pulse], k: tracks, s: undefined,
+    };
 };
 
 const packTrack = (track: ITrackSnapshot): PackedTrack => {
@@ -268,6 +310,9 @@ const packTrack = (track: ITrackSnapshot): PackedTrack => {
 
 const unpackTrack = (packed: PackedTrack): ITrackSnapshot => {
     const [id, instrumentId, measures] = packed;
+    if (!PortableIds.isPortableId(instrumentId)) {
+        throw new Error("Invalid packed arrangement: invalid instrument ID");
+    }
 
     return { id, instrumentId, measures: measures.map(unpackTrackPiece) };
 };

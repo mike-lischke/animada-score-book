@@ -9,6 +9,7 @@ import { stringifyPackedArrangement } from "../../src/core/serialisation/snapsho
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot, IMeasureEvent } from "../../src/core/types/general.js";
 import { EditEntryMode, RangeArticulationKind } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 const meter = { beats: 4, beatUnits: 4 };
@@ -58,7 +59,7 @@ const snapshotOf = (events: IMeasureEvent[], bars = 3): IArrangementSnapshot => 
         timeParams: { timeSignature: "4/4", tempo: 120, length: bars, pulse: "1/4" },
         tracks: [{
             id: 100,
-            instrumentId: "0",
+            instrumentId: instrumentIdOf("0"),
             measures: Array.from({ length: bars }, (entry, index) => {
                 return {
                     number: index + 1,

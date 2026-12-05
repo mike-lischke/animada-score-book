@@ -7,44 +7,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 
 const normalizeWhitespace = (value: string): string => {
     return value.trim().replace(/\s+/g, " ");
-};
-
-/**
- * Score elements report their rects divided by the CSS zoom the viewer draws them with, while a pointer works in
- * viewport pixels. Tests that click a score element at a zoom other than 100 percent have to state the centre in
- * viewport pixels, which a plain locator click cannot do.
- *
- * @param page The page under test.
- * @param locator The score element to click.
- */
-export const clickScoreElement = async (page: Page, locator: Locator): Promise<void> => {
-    const point = await locator.evaluate((element) => {
-        const container = element.closest<HTMLElement>("#trackViewerContainer");
-        const zoom = container?.style.zoom ?? "100%";
-        const scale = zoom.endsWith("%") ? Number.parseFloat(zoom) / 100 : Number.parseFloat(zoom);
-        const rect = element.getBoundingClientRect();
-
-        return { x: (rect.left + (rect.width / 2)) * scale, y: (rect.top + (rect.height / 2)) * scale };
-    });
-
-    await page.mouse.click(point.x, point.y);
-};
-
-/**
- * @param page The page under test.
- *
- * @returns The factor the viewer draws the score with, taken from its CSS zoom.
- */
-export const viewerZoomScale = async (page: Page): Promise<number> => {
-    return page.evaluate(() => {
-        const container = document.querySelector<HTMLElement>("#trackViewerContainer");
-        const zoom = container?.style.zoom ?? "100%";
-
-        return zoom.endsWith("%") ? Number.parseFloat(zoom) / 100 : Number.parseFloat(zoom);
-    });
 };
 
 /**
@@ -198,7 +164,7 @@ export const setupAuthenticatedSession = async (page: Page): Promise<void> => {
             contentType: "application/json",
             body: JSON.stringify({
                 authenticated: true,
-                user: { id: 1, username: "test", displayName: "Test", isAdmin: true },
+                user: { id: 1, email: "test@example.com", displayName: "Test", isAdmin: true },
                 capabilities: {
                     canEditScores: true, canManageUsers: true,
                     canManageInstruments: true, canExportMP3: true
@@ -278,11 +244,41 @@ export const routeApi = async (page: Page): Promise<void> => {
             return;
         }
 
-        if (action === "listScoreFolderContent") {
+        if (action === "listScores") {
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                body: JSON.stringify({ folders: [], scores: [] }),
+                body: JSON.stringify({ scores: [] }),
+            });
+
+            return;
+        }
+
+        if (action === "listTags") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ tags: [] }),
+            });
+
+            return;
+        }
+
+        if (action === "listTagOwnerScopes") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ scopes: [] }),
+            });
+
+            return;
+        }
+
+        if (action === "listArchiveTargets") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ groups: [], tags: [] }),
             });
 
             return;
@@ -516,11 +512,11 @@ const seededMeasure = (number: number) => {
  *
  * @returns The snapshot of a score with that many tracks and measures.
  */
-const seededScoreSnapshot = (trackCount: number, measureCount: number) => {
+export const seededScoreSnapshot = (trackCount: number, measureCount: number) => {
     const tracks = Array.from({ length: trackCount }, (_, track) => {
         return {
             id: 300 + track,
-            instrumentId: "0",
+            instrumentId: instrumentIdOf("0"),
             measures: Array.from({ length: measureCount }, (_, measure) => {
                 return seededMeasure(measure + 1);
             }),

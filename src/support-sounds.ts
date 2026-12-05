@@ -6,15 +6,16 @@
 import {
     Damping, ExcitationMode, type IInstrumentMeta, type ISampleProfile, type IVocalCharacteristics,
 } from "./core/ScoreBookDataModel.js";
+import { builtInInstrumentIds } from "./core/BuiltInIds.js";
 
 const vocalCharacteristics: IVocalCharacteristics = { excitationMode: ExcitationMode.Vocal };
 
 const openUnaccented: ISampleProfile = { builtInDamping: Damping.Open, builtInAccent: false, ghost: false };
 const openAccented: ISampleProfile = { builtInDamping: Damping.Open, builtInAccent: true, ghost: false };
 
-/** Portuguese number sounds. */
+/** Portuguese number sounds. They are no bateria instrument and have no instrument tag, but share the ID space. */
 const numberSoundsPT: IInstrumentMeta = {
-    id: 0,
+    id: builtInInstrumentIds.portugueseNumbers,
     typeId: "number",
     displayOrder: 0,
     displayName: "Numbers (Portuguese)",

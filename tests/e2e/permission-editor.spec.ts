@@ -4,6 +4,8 @@
  */
 
 import { expect, test, type Page } from "@playwright/test";
+import { testPortableId as id } from "../portable-id.js";
+import type { PortableId } from "../../src/supplement/PortableIds.js";
 
 /**
  * Sets up API route handlers for the permission editor tests.
@@ -21,11 +23,11 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
 
     // In-memory permission state.
     const permissions: Record<string, {
-        ownerId: number | null; groups: Array<{ groupId: number; writable: boolean; }>;
+        ownerId: PortableId | null; groups: Array<{ groupId: PortableId; writable: boolean; }>;
     }> = {
-        "score-42": {
-            ownerId: 1,
-            groups: [{ groupId: 1, writable: false }],
+        [`score-${id(42)}`]: {
+            ownerId: id(1),
+            groups: [{ groupId: id(1), writable: false }],
         },
     };
 
@@ -47,7 +49,7 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
         if (action === "whoami") {
             const body = JSON.stringify({
                 authenticated: true,
-                user: { id: 1, username: "admin", displayName: "Administrator", isAdmin: true },
+                user: { id: id(1), email: "admin@example.com", displayName: "Administrator", isAdmin: true },
                 capabilities: {
                     canEditScores: true, canManageUsers: true,
                     canManageInstruments: true, canExportMP3: true,
@@ -73,13 +75,12 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             return;
         }
 
-        if (action === "listScoreFolderContent") {
+        if (action === "listScores") {
             const body = JSON.stringify({
-                folders: [],
                 scores: [{
-                    id: 42, name: "Test Score", content: "{}",
+                    id: id(42), name: "Test Score", tagIds: [],
                     perm: {
-                        isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [1],
+                        isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [id(1)],
                     },
                 }],
             });
@@ -98,7 +99,7 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
         if (action === "listUsers") {
             const body = JSON.stringify({
                 users: [{
-                    id: 1, username: "admin", displayName: "Administrator", isAdmin: true,
+                    id: id(1), email: "admin@example.com", displayName: "Administrator", isAdmin: true,
                     lastLogin: null, createdAt: "", updatedAt: "",
                 }],
             });
@@ -112,16 +113,16 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             const body = JSON.stringify({
                 groups: [
                     {
-                        id: 1, name: "World", description: "Public", color: "#808080",
+                        id: id(1), name: "World", description: "Public", colorIndex: 0,
                         adminId: null, hasPassword: false, lastLogin: null, createdAt: "",
                     },
                     {
-                        id: 2, name: "Admins", description: "Admins", color: "#ff0000",
-                        adminId: 1, hasPassword: true, lastLogin: null, createdAt: "",
+                        id: id(2), name: "Admins", description: "Admins", colorIndex: 1,
+                        adminId: id(1), hasPassword: true, lastLogin: null, createdAt: "",
                     },
                     {
-                        id: 3, name: "Percussion", description: "", color: "#00ff00",
-                        adminId: 1, hasPassword: false, lastLogin: null, createdAt: "",
+                        id: id(3), name: "Percussion", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
                     },
                 ],
             });
@@ -158,14 +159,14 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             }
 
             const entityType = body.entityType as string;
-            const entityId = body.entityId as number;
+            const entityId = body.entityId as PortableId;
             const key = `${entityType}-${entityId}`;
 
             // Update in-memory state.
             const existing = permissions[key] ?? { ownerId: null, groups: [] };
 
             if (Array.isArray(body.addGroups)) {
-                for (const g of body.addGroups as Array<{ groupId: number; writable: boolean; }>) {
+                for (const g of body.addGroups as Array<{ groupId: PortableId; writable: boolean; }>) {
                     const idx = existing.groups.findIndex((eg) => {
                         return eg.groupId === g.groupId;
                     });
@@ -179,7 +180,7 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             }
 
             if (Array.isArray(body.removeGroups)) {
-                for (const g of body.removeGroups as Array<{ groupId: number; }>) {
+                for (const g of body.removeGroups as Array<{ groupId: PortableId; }>) {
                     existing.groups = existing.groups.filter((eg) => {
                         return eg.groupId !== g.groupId;
                     });
@@ -198,6 +199,14 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
 
         if (action === "listInstruments") {
             await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
+
+            return;
+        }
+
+        if (action === "listSetLists") {
+            const body = JSON.stringify({ setLists: [], readableScoreCount: 0, canCreate: true });
+
+            await route.fulfill({ status: 200, contentType: "application/json", body });
 
             return;
         }
@@ -224,24 +233,18 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
 const openGroupAccess = async (page: Page): Promise<void> => {
     await page.goto("/");
     await page.click("#scoreLibraryButton");
-    await page.waitForSelector("#scoreTreeHost .score-tree-entry", { timeout: 10000 });
+    await page.waitForSelector("#scoreCardsHost .score-card", { timeout: 10000 });
 
-    const entry = page.locator("#scoreTreeHost .score-tree-entry").first();
+    const entry = page.locator("#scoreCardsHost .score-card").first();
 
     await entry.hover();
 
-    const kebab = entry.locator(".action-box button").first();
-
-    await kebab.click();
-
-    const menuItem = page.locator(".menu-item").filter({ hasText: "Group Access" });
-
-    await menuItem.click();
+    await entry.locator('.score-card-action[title="Group Access"]').click();
     await expect(page.locator("#permissionEditor")).toBeVisible({ timeout: 5000 });
 };
 
 test.describe("Permission Editor", () => {
-    test("opens via Group Access menu item on a score", async ({ page }) => {
+    test("opens via Group Access button on a score", async ({ page }) => {
         await setupPermissionApi(page);
         await openGroupAccess(page);
 

@@ -11,6 +11,8 @@ import {
 } from "../../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot } from "../../../src/core/types/general.js";
+import { bateriaInstrumentKeys, instrumentIdOf } from "../../instrument-ids.js";
+import { testPortableId } from "../../portable-id.js";
 
 const sampleSnapshot: IArrangementSnapshot = {
     version: arrangementSnapshotVersion,
@@ -19,7 +21,7 @@ const sampleSnapshot: IArrangementSnapshot = {
     tracks: [
         {
             id: 1,
-            instrumentId: "ag",
+            instrumentId: instrumentIdOf("0"),
             measures: [
                 {
                     number: 1,
@@ -56,7 +58,7 @@ const sampleSnapshot: IArrangementSnapshot = {
         },
         {
             id: 2,
-            instrumentId: "rp",
+            instrumentId: instrumentIdOf("3"),
             measures: [{
                 number: 1,
                 meter: {
@@ -71,9 +73,11 @@ const sampleSnapshot: IArrangementSnapshot = {
 };
 
 describe("CompactSnapshot", () => {
+    const instruments = bateriaInstrumentKeys;
+
     it("packs and unpacks an arrangement snapshot losslessly", () => {
         const packed = packArrangementSnapshot(sampleSnapshot);
-        const restored = unpackArrangementSnapshot(packed);
+        const restored = unpackArrangementSnapshot(packed, instruments);
         expect(restored).toEqual(sampleSnapshot);
     });
 
@@ -82,7 +86,7 @@ describe("CompactSnapshot", () => {
         delete withoutTitle.title;
         const packed = packArrangementSnapshot(withoutTitle);
         expect(packed.t).toBeUndefined();
-        expect(unpackArrangementSnapshot(packed).title).toBeUndefined();
+        expect(unpackArrangementSnapshot(packed, instruments).title).toBeUndefined();
     });
 
     it("produces a smaller JSON than the verbose snapshot", () => {
@@ -100,15 +104,15 @@ describe("CompactSnapshot", () => {
     });
 
     it("tryParsePackedArrangement returns undefined for non-JSON input", () => {
-        expect(tryParsePackedArrangement("a2=ab12&t=foo")).toBeUndefined();
-        expect(tryParsePackedArrangement("not json")).toBeUndefined();
-        expect(tryParsePackedArrangement("{not valid}")).toBeUndefined();
-        expect(tryParsePackedArrangement("[1,2,3]")).toBeUndefined();
+        expect(tryParsePackedArrangement("a2=ab12&t=foo", instruments)).toBeUndefined();
+        expect(tryParsePackedArrangement("not json", instruments)).toBeUndefined();
+        expect(tryParsePackedArrangement("{not valid}", instruments)).toBeUndefined();
+        expect(tryParsePackedArrangement("[1,2,3]", instruments)).toBeUndefined();
     });
 
     it("tryParsePackedArrangement round-trips compact JSON", () => {
         const json = stringifyPackedArrangement(sampleSnapshot);
-        const restored = tryParsePackedArrangement(json);
+        const restored = tryParsePackedArrangement(json, instruments);
         expect(restored).toEqual(sampleSnapshot);
     });
 
@@ -116,8 +120,44 @@ describe("CompactSnapshot", () => {
         const packed: IPackedArrangement = { ...packArrangementSnapshot(sampleSnapshot), v: 4 };
 
         expect(() => {
-            unpackArrangementSnapshot(packed);
+            unpackArrangementSnapshot(packed, instruments);
         }).toThrowError("Unsupported snapshot schema version: 4");
+    });
+
+    it("maps the BananaDrum keys of schema 7 to instrument IDs and drops the score ID", () => {
+        const current = packArrangementSnapshot(sampleSnapshot);
+        const keyedTracks = current.k.map(([id, , measures], index) => {
+            return [id, index === 0 ? "0" : "3", measures];
+        });
+        const packed = { ...current, v: 7, k: keyedTracks, s: "12345" } as unknown as IPackedArrangement;
+
+        const restored = unpackArrangementSnapshot(packed, instruments);
+
+        expect(restored.tracks.map((track) => {
+            return track.instrumentId;
+        })).toEqual([instrumentIdOf("0"), instrumentIdOf("3")]);
+        expect(restored.scoreId).toBeUndefined();
+    });
+
+    it("rejects a schema 7 track whose BananaDrum key names no instrument", () => {
+        const current = packArrangementSnapshot(sampleSnapshot);
+        const keyedTracks = current.k.map(([id, , measures]) => {
+            return [id, "zz", measures];
+        });
+        const packed = { ...current, v: 7, k: keyedTracks } as unknown as IPackedArrangement;
+
+        expect(() => {
+            unpackArrangementSnapshot(packed, instruments);
+        }).toThrowError("Invalid packed arrangement: unknown instrument \"zz\"");
+    });
+
+    it("rejects a current track whose instrument ID is not portable", () => {
+        const current = packArrangementSnapshot(sampleSnapshot);
+        const packed = { ...current, k: [[1, "0", current.k[0][2]]] } as unknown as IPackedArrangement;
+
+        expect(() => {
+            unpackArrangementSnapshot(packed, instruments);
+        }).toThrowError("Invalid packed arrangement: invalid instrument ID");
     });
 
     it("carries extension chunks through a round-trip", () => {
@@ -127,30 +167,30 @@ describe("CompactSnapshot", () => {
         const packed = packArrangementSnapshot(withExtensions);
 
         expect(packed.c).toEqual(extensions);
-        expect(unpackArrangementSnapshot(packed).extensions).toEqual(extensions);
+        expect(unpackArrangementSnapshot(packed, instruments).extensions).toEqual(extensions);
     });
 
     it("omits the chunk container while no feature stores anything", () => {
         const packed = packArrangementSnapshot(sampleSnapshot);
 
         expect(packed.c).toBeUndefined();
-        expect(unpackArrangementSnapshot(packed).extensions).toBeUndefined();
+        expect(unpackArrangementSnapshot(packed, instruments).extensions).toBeUndefined();
     });
 
     it("treats an empty chunk container as no extensions", () => {
         const packed: IPackedArrangement = { ...packArrangementSnapshot(sampleSnapshot), c: {} };
 
-        expect(unpackArrangementSnapshot(packed).extensions).toBeUndefined();
+        expect(unpackArrangementSnapshot(packed, instruments).extensions).toBeUndefined();
     });
 
     it("preserves scoreId through pack → stringify → parse → unpack round-trip", () => {
-        const withScoreId: IArrangementSnapshot = { ...sampleSnapshot, scoreId: 12345 };
+        const withScoreId: IArrangementSnapshot = { ...sampleSnapshot, scoreId: testPortableId(12345) };
         const packed = packArrangementSnapshot(withScoreId);
         const json = JSON.stringify(packed);
-        const restored = tryParsePackedArrangement(json);
+        const restored = tryParsePackedArrangement(json, instruments);
 
         expect(restored).toBeDefined();
-        expect(restored!.scoreId).toBe(12345);
+        expect(restored!.scoreId).toBe(testPortableId(12345));
     });
 
     it("omits scoreId from packed output when not set", () => {
@@ -159,7 +199,7 @@ describe("CompactSnapshot", () => {
 
         const packed = packArrangementSnapshot(withoutScoreId);
         const json = JSON.stringify(packed);
-        const restored = tryParsePackedArrangement(json);
+        const restored = tryParsePackedArrangement(json, instruments);
 
         expect(restored).toBeDefined();
         expect(restored!.scoreId).toBeUndefined();

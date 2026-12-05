@@ -7,19 +7,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppStorage } from "../../src/core/AppStorage.js";
 import { Arrangement } from "../../src/core/Arrangement.js";
+import { ScoreLineupStatus } from "../../src/core/DatabaseTypes.js";
 import { MeasureLayout } from "../../src/core/MeasureLayout.js";
 import { HairpinEnd, RangeArticulations } from "../../src/core/RangeArticulations.js";
-import { ScoreBookDataModel, type ISbDmTrackPiece } from "../../src/core/ScoreBookDataModel.js";
+import {
+    ScoreBookDataModel, ScoreQueryResult, SbDmEntityType, type ISbDmScore, type ISbDmTrackPiece,
+} from "../../src/core/ScoreBookDataModel.js";
+import { TagCombination } from "../../src/core/TagCombination.js";
 import { reduceFraction } from "../../src/core/serialisation/numeric-functions.js";
+import { tryParsePackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
 import type { IFraction, IMeasureEvent, IRangeArticulation, IRangeArticulationAnchor }
     from "../../src/core/types/general.js";
 import { RangeArticulationKind, RepeatMark } from "../../src/core/types/general.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 import { createInstrument, setCellNote } from "../unit-test-helpers.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { testPortableId } from "../portable-id.js";
 
 /** The duration of one grid step: the test arrangements are 4/4 with sixteenth steps. */
 const stepDuration: IFraction = { numerator: 1, denominator: 16 };
+const id = testPortableId;
 
 /**
  * Builds the exact start of a grid step within a measure of the test arrangements.
@@ -110,7 +118,7 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
     it("login success sets auth state and fires authChanged", async () => {
         const loginResponse = {
             token: "test-token",
-            user: { id: 1, username: "admin", displayName: "Admin", isAdmin: true },
+            user: { id: 1, email: "admin@example.com", displayName: "Admin", isAdmin: true },
             capabilities: {
                 canEditScores: true, canManageUsers: true,
                 canManageInstruments: true, canExportMP3: true,
@@ -124,11 +132,11 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
             },
         } as Response);
 
-        const result = await model.login("admin", "admin");
+        const result = await model.login("admin@example.com", "admin");
 
         expect(result).toBe(true);
         expect(model.authenticated).toBe(true);
-        expect(model.user?.username).toBe("admin");
+        expect(model.user?.email).toBe("admin@example.com");
         expect(model.canWriteScores).toBe(true);
         expect(authChangedCalls).toBe(1);
     });
@@ -154,7 +162,7 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
             ok: true,
             json: () => {
                 return Promise.resolve({
-                    token: "t", user: { id: 1, username: "u", displayName: "U", isAdmin: false },
+                    token: "t", user: { id: 1, email: "u@example.com", displayName: "U", isAdmin: false },
                     capabilities: {
                         canEditScores: true, canManageUsers: false,
                         canManageInstruments: false, canExportMP3: false
@@ -195,7 +203,7 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
             json: () => {
                 return Promise.resolve({
                     token: "my-access-token", user: {
-                        id: 1, username: "u",
+                        id: 1, email: "u@example.com",
                         displayName: "U", isAdmin: false
                     },
                     capabilities: {
@@ -209,7 +217,7 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
         await model.login("u", "p");
 
         // Now the model has an access token. Spy on fetch again and call a
-        // method that goes through fetchApi internally (addScoreFolder).
+        // method that goes through fetchApi internally (addScore).
         const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
             ok: true,
             json: () => {
@@ -217,7 +225,7 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
             },
         } as Response);
 
-        await model.addScoreFolder("test");
+        await model.addScore("test", "{}");
 
         // The last fetch call should have the Authorization header.
         const lastCall = fetchSpy.mock.calls.at(-1) as [string, RequestInit];
@@ -336,6 +344,20 @@ describe("ScoreBookDataModel track actions", { concurrent: false }, () => {
             return event.noteStyleId === undefined;
         })).toBe(true);
         expect(mutatedCalls).toBe(2);
+    });
+
+    it("setNoteAt reports no change when the exact note is entered again", () => {
+        const instrument = createInstrument("0", 0, 0);
+        model.startNewArrangement([instrument]);
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+
+        expect(model.setNoteAt(track.id, 1, stepStart(0), stepDuration, "1")).toBe(true);
+        mutatedCalls = 0;
+
+        expect(model.setNoteAt(track.id, 1, stepStart(0), stepDuration, "1")).toBe(false);
+        expect(measure.events[0].noteStyleId).toBe("1");
+        expect(mutatedCalls).toBe(0);
     });
 
     it("setNoteAt keeps adjacent same-style notes as separate events", () => {
@@ -2211,6 +2233,89 @@ const responseOf = (status: number, body: unknown = {}): Response => {
     } as unknown as Response;
 };
 
+describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
+    let model: ScoreBookDataModel;
+    let disconnects: number;
+
+    const disconnected = (): Promise<boolean> => {
+        disconnects++;
+
+        return Promise.resolve(true);
+    };
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        model = new ScoreBookDataModel();
+        disconnects = 0;
+        requisitions.register("backendDisconnected", disconnected);
+    });
+
+    afterEach(() => {
+        requisitions.unregister("backendDisconnected", disconnected);
+    });
+
+    it.each([
+        [409, "That email address is already registered."],
+        [502, "The confirmation mail could not be sent. Please try again later."],
+        [503, "Creating an account needs a mail account."],
+    ])("reports the backend's HTTP %i error without treating it as a disconnect", async (status, error) => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(status, { error }));
+
+        await expect(model.createUser("new@example.com", "New User")).rejects.toThrow(error);
+        expect(disconnects).toBe(0);
+    });
+
+    it("reports the HTTP status when an error response is not JSON", async () => {
+        const response = {
+            ...responseOf(502),
+            statusText: "Bad Gateway",
+            json: () => {
+                return Promise.reject(new SyntaxError("Not JSON"));
+            },
+        };
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
+
+        await expect(model.createUser("new@example.com", "New User"))
+            .rejects.toThrow("Creating the user failed: HTTP 502 Bad Gateway");
+        expect(disconnects).toBe(0);
+    });
+
+    it("still reports a network failure as a backend disconnect", async () => {
+        vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Network error"));
+
+        await expect(model.createUser("new@example.com", "New User"))
+            .rejects.toThrow("Backend unreachable.");
+        expect(disconnects).toBe(1);
+    });
+
+    it("returns the new user ID on success", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(200, { success: true, id: id(1) }));
+
+        await expect(model.createUser("new@example.com", "New User")).resolves.toBe(id(1));
+        expect(disconnects).toBe(0);
+    });
+});
+
+/** The filter a `listScores` request carries. */
+interface IListScoresRequest {
+    groups: Array<{ tags: number[]; text?: string; }>;
+}
+
+/** The assignment an `assignTag` request carries. */
+interface ITagAssignmentRequest {
+    scoreId: number;
+    tagId: number;
+}
+
+/**
+ * @param call One recorded fetch call.
+ *
+ * @returns The JSON body the call sent, as the shape the caller expects.
+ */
+const requestBodyOf = <T>(call: Parameters<typeof fetch>): T => {
+    return JSON.parse(String(call[1]?.body)) as T;
+};
+
 describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () => {
     let model: ScoreBookDataModel;
     let authChangedCalls: number;
@@ -2219,7 +2324,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     /** What the backend answers a login with, for an account that may edit scores. */
     const sessionBody = {
         token: "test-token",
-        user: { id: 1, username: "u", displayName: "U", isAdmin: false },
+        user: { id: 1, email: "u@example.com", displayName: "U", isAdmin: false },
         capabilities: {
             canEditScores: true, canManageUsers: false, canManageInstruments: false, canExportMP3: false,
         },
@@ -2231,7 +2336,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         model.startNewArrangement([createInstrument("a", 0, 0)]);
 
         // A DB-backed id, which puts the model on its "update an existing score" path.
-        (model.arrangement as Arrangement).id = 10996;
+        (model.arrangement as Arrangement).scoreId = id(10996);
 
         authChangedCalls = 0;
         authChangedHandler = () => {
@@ -2255,6 +2360,108 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         expect(content).toBeTruthy();
     });
 
+    it("includes the new score ID in the snapshot returned by the first save", async () => {
+        const arrangement = model.arrangement as Arrangement;
+        const localId = arrangement.id;
+        arrangement.scoreId = undefined;
+
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const action = new URL(String(input), "http://localhost").searchParams.get("action");
+            const body = action === "addScore"
+                ? { success: true, id: id(42) }
+                : { success: true, scores: [], tags: [], scopes: [] };
+
+            return Promise.resolve(responseOf(200, body));
+        });
+
+        const content = await model.saveArrangement();
+
+        expect(arrangement.id).toBe(localId);
+        expect(arrangement.scoreId).toBe(id(42));
+        expect(tryParsePackedArrangement(content!, [])?.scoreId).toBe(id(42));
+
+        await model.saveArrangement();
+
+        const addCalls = fetchMock.mock.calls.filter(([url]) => {
+            return String(url).includes("action=addScore");
+        });
+        const updateCalls = fetchMock.mock.calls.filter(([url]) => {
+            return String(url).includes("action=updateScore");
+        });
+
+        expect(addCalls).toHaveLength(1);
+        expect(updateCalls).toHaveLength(1);
+        expect(requestBodyOf<{ id: ReturnType<typeof id>; }>(updateCalls[0]).id).toBe(id(42));
+    });
+
+    it("recreates a deleted score without retaining its old identity or lock", async () => {
+        const arrangement = model.arrangement as Arrangement;
+        const localId = arrangement.id;
+        model.lockToken = "old-lock";
+        let updates = 0;
+
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const action = new URL(String(input), "http://localhost").searchParams.get("action");
+            if (action === "updateScore" && updates++ === 0) {
+                return Promise.resolve(responseOf(404, { error: "Score not found" }));
+            }
+
+            const body = action === "addScore"
+                ? { success: true, id: id(42) }
+                : { success: true, scores: [], tags: [], scopes: [] };
+
+            return Promise.resolve(responseOf(200, body));
+        });
+
+        const content = await model.saveArrangement();
+
+        expect(arrangement.id).toBe(localId);
+        expect(arrangement.scoreId).toBe(id(42));
+        expect(model.lockToken).toBeUndefined();
+        expect(tryParsePackedArrangement(content!, [])?.scoreId).toBe(id(42));
+
+        const addCall = fetchMock.mock.calls.find(([url]) => {
+            return String(url).includes("action=addScore");
+        })!;
+        const created = requestBodyOf<{ content: string; }>(addCall);
+        expect(tryParsePackedArrangement(created.content, [])?.scoreId).toBeUndefined();
+
+        await model.saveArrangement();
+
+        const updateCalls = fetchMock.mock.calls.filter(([url]) => {
+            return String(url).includes("action=updateScore");
+        });
+        const update = requestBodyOf<{ id: ReturnType<typeof id>; token?: string; }>(updateCalls[1]);
+        expect(update.id).toBe(id(42));
+        expect(update.token).toBeUndefined();
+    });
+
+    it("keeps the previous identity and lock if recreating a deleted score fails", async () => {
+        const arrangement = model.arrangement as Arrangement;
+        model.lockToken = "old-lock";
+
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(404, { error: "Score not found" }))
+            .mockResolvedValueOnce(responseOf(403, { error: "Forbidden" }));
+
+        await expect(model.saveArrangement()).resolves.toBeUndefined();
+        expect(arrangement.scoreId).toBe(id(10996));
+        expect(model.lockToken).toBe("old-lock");
+    });
+
+    it("refreshes the catalogue and the filtered list after a save", async () => {
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true }));
+
+        await model.saveArrangement();
+
+        const actions = fetchMock.mock.calls.map((call) => {
+            return new URL(String(call[0]), "http://localhost").searchParams.get("action");
+        });
+
+        expect(actions).toContain("listTags");
+        expect(actions).toContain("listScores");
+    });
+
     it("claims the missing permission when the backend refuses the save with 403", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(403, { error: "Forbidden" }));
 
@@ -2276,7 +2483,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     it("reports the status the backend refused a lock with", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(401, { error: "Authentication required." }));
 
-        const result = await model.lockScore(10996);
+        const result = await model.lockScore(id(10996));
 
         expect(result.success).toBe(false);
         expect(result.status).toBe(401);
@@ -2289,7 +2496,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
             .mockResolvedValueOnce(responseOf(200, { authenticated: true, ...sessionBody }))
             .mockResolvedValueOnce(responseOf(200, { success: true, token: "lock-token" }));
 
-        const result = await model.lockScore(10996);
+        const result = await model.lockScore(id(10996));
 
         expect(result.success).toBe(true);
         expect(result.token).toBe("lock-token");
@@ -2304,7 +2511,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         authChangedCalls = 0;
         vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(401, { error: "No refresh token" }));
 
-        const result = await model.lockScore(10996);
+        const result = await model.lockScore(id(10996));
 
         expect(result.status).toBe(401);
         expect(model.authenticated).toBe(false);
@@ -2316,19 +2523,480 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         vi.spyOn(globalThis, "fetch")
             .mockResolvedValueOnce(responseOf(401, { error: "Authentication required." }))
             .mockResolvedValueOnce(responseOf(401, { error: "No refresh token" }));
-        await model.lockScore(10996);
+        await model.lockScore(id(10996));
 
         // A login clears that state, so the next refusal is answered with a refresh again.
         vi.spyOn(globalThis, "fetch")
             .mockResolvedValueOnce(responseOf(200, sessionBody))
+            // A login reloads the tag catalogue, the owner scopes and the set lists, because they depend on the
+            // session.
+            .mockResolvedValueOnce(responseOf(200, { tags: [] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [] }))
+            .mockResolvedValueOnce(responseOf(200, { setLists: [], readableScoreCount: 0 }))
             .mockResolvedValueOnce(responseOf(401, { error: "Authentication required." }))
             .mockResolvedValueOnce(responseOf(200, { token: "fresh-token" }))
             .mockResolvedValueOnce(responseOf(200, { authenticated: true, ...sessionBody }))
             .mockResolvedValueOnce(responseOf(200, { success: true, token: "lock-token" }));
         await model.login("u", "p");
 
-        const result = await model.lockScore(10996);
+        const result = await model.lockScore(id(10996));
 
         expect(result.token).toBe("lock-token");
+    });
+});
+
+describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
+    let model: ScoreBookDataModel;
+    let tagsChangedCalls: number;
+    let changedScoreIds: Array<ReturnType<typeof id>>;
+    let errorMessages: string[];
+
+    const tagJson = {
+        id: id(5), name: "Caixa", colorIndex: 2, instrumentId: instrumentIdOf("5"),
+        editable: false, assignable: true, usageCount: 0,
+    };
+
+    const perm = { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] };
+
+    const handleTagsChanged = (): Promise<boolean> => {
+        tagsChangedCalls++;
+
+        return Promise.resolve(true);
+    };
+
+    const handleScoreTagsChanged = (scoreId: ReturnType<typeof id>): Promise<boolean> => {
+        changedScoreIds.push(scoreId);
+
+        return Promise.resolve(true);
+    };
+
+    const handleShowError = (text: string): Promise<boolean> => {
+        errorMessages.push(text);
+
+        return Promise.resolve(true);
+    };
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        model = new ScoreBookDataModel();
+        tagsChangedCalls = 0;
+        changedScoreIds = [];
+        errorMessages = [];
+
+        requisitions.register("tagsChanged", handleTagsChanged);
+        requisitions.register("scoreTagsChanged", handleScoreTagsChanged);
+        requisitions.register("showError", handleShowError);
+    });
+
+    afterEach(() => {
+        requisitions.unregister("tagsChanged", handleTagsChanged);
+        requisitions.unregister("scoreTagsChanged", handleScoreTagsChanged);
+        requisitions.unregister("showError", handleShowError);
+    });
+
+    it("caches the catalogue and the owner scopes", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { tags: [tagJson] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [{ name: "Global" }] }));
+
+        await model.reloadTags();
+
+        expect(model.tags).toHaveLength(1);
+        expect(model.tagOwnerScopes).toHaveLength(1);
+        expect(tagsChangedCalls).toBe(1);
+    });
+
+    it("asks for the catalogue and the owner scopes with the session token", async () => {
+        const fetchMock = vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, {
+                token: "test-token",
+                user: { id: 1, email: "u@example.com", displayName: "U", isAdmin: false },
+                capabilities: {
+                    canEditScores: true, canManageUsers: false, canManageInstruments: false, canExportMP3: false,
+                },
+            }))
+            .mockResolvedValueOnce(responseOf(200, { tags: [tagJson] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [] }));
+
+        await model.login("u@example.com", "p");
+
+        // The login reloads the catalogue in the background, and the usable tags depend on the session.
+        await vi.waitFor(() => {
+            expect(model.tags).toHaveLength(1);
+        });
+
+        const sessionHeaders = fetchMock.mock.calls.filter(([url]) => {
+            const target = String(url);
+
+            return target.includes("action=listTags") || target.includes("action=listTagOwnerScopes");
+        }).map((call) => {
+            return (call[1]?.headers as Record<string, string>).Authorization;
+        });
+
+        expect(sessionHeaders).toEqual(["Bearer test-token", "Bearer test-token"]);
+    });
+
+    it("keeps the tag the backend reuses for a name the user already knows", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { created: false, tag: tagJson }))
+            .mockResolvedValueOnce(responseOf(200, { tags: [tagJson] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [] }));
+
+        const created = await model.createTag("caixa");
+
+        expect(created?.id).toBe(id(5));
+        expect(model.tags).toHaveLength(1);
+    });
+
+    it("keeps the score entries it already had when a combination is applied", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { scores: [{ id: id(1), name: "A", tagIds: [id(5)], perm }] }))
+            .mockResolvedValueOnce(responseOf(200, { scores: [{ id: id(1), name: "B", tagIds: [], perm }] }));
+
+        await model.queryScores(TagCombination.empty);
+        const score = model.scores[0];
+
+        await model.queryScores({ groups: [{ tags: [id(5)] }] });
+
+        expect(model.scores[0]).toBe(score);
+        expect(score.name).toBe("B");
+        expect(score.tagIds).toEqual([]);
+    });
+
+    it("answers a filter the backend refuses with the tags it could not use", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { scores: [{ id: id(1), name: "A", tagIds: [id(5)], perm }] }))
+            .mockResolvedValueOnce(responseOf(409, {
+                error: "The filter names tags that are not available.",
+                ignoredTagIds: [id(9)],
+            }));
+
+        await model.queryScores(TagCombination.empty);
+        const listed = model.scores;
+
+        const outcome = await model.queryScores({ groups: [{ tags: [id(9)] }] });
+
+        expect(outcome.result).toBe(ScoreQueryResult.InvalidFilter);
+        expect(outcome.ignoredTagIds).toEqual([id(9)]);
+
+        // A refused filter leaves the list as it was instead of showing the wider answer the backend would have.
+        expect(model.scores).toBe(listed);
+    });
+
+    it("answers a query the backend did not serve as failed", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(500, { error: "Database is gone" }));
+
+        const outcome = await model.queryScores({ groups: [{ tags: [id(5)] }] });
+
+        expect(outcome.result).toBe(ScoreQueryResult.Failed);
+    });
+
+    it("drops the answer of a query a newer one replaced", async () => {
+        const pending: Array<(response: Response) => void> = [];
+
+        vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+            return new Promise<Response>((resolve) => {
+                pending.push(resolve);
+            });
+        });
+
+        const older = model.queryScores({ groups: [{ tags: [id(5)] }] });
+        const newer = model.queryScores({ groups: [{ tags: [id(7)] }] });
+
+        pending[1](responseOf(200, { scores: [{ id: id(2), name: "Newer", tagIds: [id(7)], perm }] }));
+        await newer;
+
+        pending[0](responseOf(200, { scores: [{ id: id(1), name: "Older", tagIds: [id(5)], perm }] }));
+        const outcome = await older;
+
+        expect(outcome.result).toBe(ScoreQueryResult.Superseded);
+        expect(model.scores.map((score) => {
+            return score.name;
+        })).toEqual(["Newer"]);
+    });
+
+    it("repeats the active combination when a save refreshes the list", async () => {
+        const fetchMock = vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { scores: [] }))
+            .mockResolvedValueOnce(responseOf(200, { success: true, id: id(42) }))
+            .mockResolvedValueOnce(responseOf(200, { scores: [] }));
+
+        await model.queryScores({ groups: [{ tags: [id(5)] }] });
+
+        model.startNewArrangement([createInstrument("5", 0, 0)]);
+        await model.saveArrangement();
+
+        const listCalls = fetchMock.mock.calls.filter(([url]) => {
+            return String(url).includes("action=listScores");
+        });
+        const refreshBody = requestBodyOf<IListScoresRequest>(listCalls[listCalls.length - 1]);
+
+        expect(refreshBody.groups).toEqual([{ tags: [id(5)] }]);
+    });
+
+    it("assigns the tags a new arrangement was started with when it is first stored", async () => {
+        const fetchMock = vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { success: true, id: id(42) }))
+            .mockResolvedValueOnce(responseOf(200, { success: true }))
+            .mockResolvedValueOnce(responseOf(200, { success: true }))
+            .mockResolvedValueOnce(responseOf(200, { scores: [] }));
+
+        model.startNewArrangement([createInstrument("5", 0, 0)], undefined, [id(5), id(7)]);
+        await model.saveArrangement();
+
+        const assignments = fetchMock.mock.calls.filter(([url]) => {
+            return String(url).includes("action=assignTag");
+        }).map((call) => {
+            return requestBodyOf<ITagAssignmentRequest>(call);
+        });
+
+        expect(assignments).toEqual([{ scoreId: id(42), tagId: id(5) }, { scoreId: id(42), tagId: id(7) }]);
+    });
+
+    it("mirrors an assignment in the score and in the catalogue", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { tags: [tagJson] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [] }))
+            .mockResolvedValueOnce(responseOf(200, { scores: [{ id: id(1), name: "A", tagIds: [], perm }] }))
+            .mockResolvedValueOnce(responseOf(200, { success: true }));
+
+        await model.reloadTags();
+        await model.queryScores(TagCombination.empty);
+
+        const assigned = await model.assignTag(id(1), id(5));
+
+        expect(assigned).toBe(true);
+        expect(model.findScore(id(1))?.tagIds).toEqual([id(5)]);
+        expect(model.tags[0].usageCount).toBe(1);
+        expect(changedScoreIds).toEqual([id(1)]);
+    });
+
+    it("reports a refusal through the notification center", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+            responseOf(409, { error: "The score still uses the instrument of \"Caixa\"." }),
+        );
+
+        const removed = await model.unassignTag(id(1), id(5));
+
+        expect(removed).toBe(false);
+        expect(errorMessages).toEqual(["The score still uses the instrument of \"Caixa\"."]);
+        expect(changedScoreIds).toEqual([]);
+    });
+
+    it("derives the instrument tags of the loaded arrangement", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(responseOf(200, { tags: [tagJson] }))
+            .mockResolvedValueOnce(responseOf(200, { scopes: [] }));
+        await model.reloadTags();
+
+        model.startNewArrangement([createInstrument("5", 7)]);
+
+        expect(model.arrangementInstrumentTagIds).toEqual([id(5)]);
+    });
+});
+
+describe("ScoreBookDataModel — score list entries", { concurrent: false }, () => {
+    let model: ScoreBookDataModel;
+
+    const entry = (content: string): ISbDmScore => {
+        return {
+            type: SbDmEntityType.Score, id: id(42), name: "Samba", content, tagIds: [],
+            state: { initialized: content.length > 0, isLeaf: true, expanded: true, expandedOnce: true },
+            perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+        };
+    };
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        model = new ScoreBookDataModel();
+    });
+
+    it("leaves an entry that already has its content alone", async () => {
+        const fetchSpy = vi.spyOn(globalThis, "fetch");
+        const score = entry("{\"v\":6}");
+
+        const loaded = await model.ensureScoreContent(score);
+
+        expect(loaded).toBe(score);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("fetches the content of an entry the list only named", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(200, {
+            id: id(42), name: "Samba", content: "{\"v\":6}", tagIds: [id(5)],
+            perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+        }));
+        const score = entry("");
+
+        const loaded = await model.ensureScoreContent(score);
+
+        expect(loaded?.content).toBe("{\"v\":6}");
+        expect(loaded?.tagIds).toEqual([id(5)]);
+    });
+
+    it("answers undefined when the score cannot be read", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(responseOf(403, { error: "Forbidden" }));
+
+        expect(await model.ensureScoreContent(entry(""))).toBeUndefined();
+    });
+
+    it("derives the lineup of a score from the content it saves", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true }));
+        const score = entry("");
+        const surdo = instrumentIdOf("5");
+
+        await model.updateScoreContent(score,
+            `{"v":8,"p":["4/4",110,1,"q"],"k":[[1,"${surdo}",[]],[2,"${surdo}",[]]]}`);
+
+        expect(score.lineup?.status).toBe(ScoreLineupStatus.Ok);
+        expect(score.lineup?.tracks).toEqual([
+            { trackId: 1, instrumentId: surdo },
+            { trackId: 2, instrumentId: surdo },
+        ]);
+    });
+
+    it("starts a created score with the lineup of the content it was given", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true, id: 77 }));
+        const repinique = instrumentIdOf("2");
+
+        const created = await model.addScore("Samba", `{"v":8,"p":["4/4",110,1,"q"],"k":[[3,"${repinique}",[]]]}`);
+
+        expect(created?.lineup?.tracks).toEqual([{ trackId: 3, instrumentId: repinique }]);
+    });
+
+    it("reads the counted scores again after a delete", async () => {
+        const score = entry("");
+        model.scores.push(score);
+
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 2, canCreate: false }));
+            }
+
+            return Promise.resolve(responseOf(200, { success: true }));
+        });
+
+        await model.deleteEntry(score);
+
+        // The library follows the removal through its own requisition; the counts come with the catalogue.
+        expect(model.scores).toHaveLength(0);
+        expect(model.readableScoreCount).toBe(2);
+    });
+
+    it("keeps the entry when the backend refuses the delete", async () => {
+        const score = entry("");
+        model.scores.push(score);
+
+        const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(500, { error: "Boom" }));
+
+        await model.deleteEntry(score);
+
+        // Only the request ran; the failed deletion must not leave the library without a score the backend holds.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(model.scores).toHaveLength(1);
+    });
+
+    it("leaves the loaded arrangement alone when it creates a score", async () => {
+        model.startNewArrangement([createInstrument("a", 0, 0)]);
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(responseOf(200, { success: true, id: id(77) }));
+
+        await model.addScore("Samba", "{}");
+
+        // The imported entry is a score of its own; the open arrangement must not be saved over it later.
+        expect(model.arrangement?.scoreId).toBeUndefined();
+    });
+
+    it("brings a created score into the list through a fresh query", async () => {
+        const urls: string[] = [];
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+            urls.push(url);
+
+            if (url.includes("action=addScore")) {
+                return Promise.resolve(responseOf(200, { success: true, id: id(77) }));
+            }
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 3, canCreate: false }));
+            }
+
+            if (url.includes("action=listScores")) {
+                return Promise.resolve(responseOf(200, {
+                    scores: [{
+                        id: id(77), name: "Samba", tagIds: [],
+                        perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+                    }],
+                }));
+            }
+
+            return Promise.resolve(responseOf(200, {}));
+        });
+
+        const created = await model.addScore("Samba", "{}");
+
+        // The list is the answer to the current filter, not an entry pushed into whatever it held before.
+        expect(urls.some((url) => {
+            return url.includes("action=listScores");
+        })).toBe(true);
+        expect(model.scores.map((score) => {
+            return score.id;
+        })).toEqual([id(77)]);
+        expect(model.readableScoreCount).toBe(3);
+        expect(created?.id).toBe(id(77));
+    });
+});
+
+describe("ScoreBookDataModel — archive restore", { concurrent: false }, () => {
+    let model: ScoreBookDataModel;
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        model = new ScoreBookDataModel();
+    });
+
+    it("reads the catalogues and the score list again after a restore", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url = String(input);
+
+            if (url.includes("action=applyArchive")) {
+                return Promise.resolve(responseOf(200, { sections: [], warnings: [] }));
+            }
+
+            if (url.includes("action=listTags")) {
+                return Promise.resolve(responseOf(200, {
+                    tags: [{ id: id(5), name: "Caixa", colorIndex: 2, usageCount: 1 }],
+                }));
+            }
+
+            if (url.includes("action=listTagOwnerScopes")) {
+                return Promise.resolve(responseOf(200, { scopes: [] }));
+            }
+
+            if (url.includes("action=listSetLists")) {
+                return Promise.resolve(responseOf(200, { setLists: [], readableScoreCount: 1, canCreate: false }));
+            }
+
+            if (url.includes("action=listScores")) {
+                return Promise.resolve(responseOf(200, {
+                    scores: [{
+                        id: id(77), name: "Restored", tagIds: [],
+                        perm: { isOwner: false, canRead: true, canWrite: false, isWorld: true, groupIds: [] },
+                    }],
+                }));
+            }
+
+            return Promise.resolve(responseOf(200, {}));
+        });
+
+        const response = await model.applyArchive({ archive: {} });
+
+        expect(response.ok).toBe(true);
+        expect(model.tags).toHaveLength(1);
+        expect(model.readableScoreCount).toBe(1);
+        expect(model.scores.map((score) => {
+            return score.id;
+        })).toEqual([id(77)]);
     });
 });

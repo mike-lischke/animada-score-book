@@ -175,7 +175,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
 
         const arrangement = new Arrangement();
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
-        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, []), [instrument]);
+        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
         const track = arrangement.tracks[0] as Track;
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
@@ -197,7 +197,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
 
         const arrangement = new Arrangement();
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
-        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, []), [instrument]);
+        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
         const track = arrangement.tracks[0] as Track;
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
@@ -226,7 +226,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
 
         const arrangement = new Arrangement();
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
-        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, []), [instrument]);
+        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
         const track = arrangement.tracks[0] as Track;
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
@@ -266,7 +266,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
 
         const arrangement = new Arrangement();
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
-        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, []), [instrument]);
+        arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
         const track = arrangement.tracks[0] as Track;
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);

@@ -8,6 +8,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import { EditEntryMode, TrackViewMode, type IArrangementSnapshot } from "../../src/core/types/general.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { ensureStaffBarRendered, playbackBars, routeApi, showTrackView } from "./e2e-test-helpers.js";
 
 /** Three bars of quarter notes on two tracks, so the play head shows which bars a performance runs. */
@@ -18,7 +19,7 @@ const snapshot: IArrangementSnapshot = {
     tracks: [0, 1].map((track) => {
         return {
             id: 400 + track,
-            instrumentId: String(track % 2),
+            instrumentId: instrumentIdOf(String(track % 2)),
             measures: [1, 2, 3].map((number) => {
                 return {
                     number,

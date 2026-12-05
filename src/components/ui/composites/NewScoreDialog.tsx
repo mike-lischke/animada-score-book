@@ -267,7 +267,9 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
 
         return items
             .filter((item) => {
-                return instrumentIds.includes(Number(item.id));
+                return instrumentIds.some((instrumentId) => {
+                    return instrumentId === item.id;
+                });
             })
             .map((item) => {
                 return item.id;

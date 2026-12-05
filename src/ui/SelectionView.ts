@@ -178,35 +178,6 @@ export class SelectionView {
         this.verticalScrollHost = vertical;
     }
 
-    /**
-     * @param rect A rectangle in viewport coordinates, as pointer events and document-positioned elements use them.
-     *
-     * @returns The rectangle in the coordinate space the score elements report through
-     *          `getBoundingClientRect()`, which under the viewer's CSS zoom is the viewport space divided by the zoom.
-     */
-    private toScoreRect(rect: DOMRect): DOMRect {
-        const scale = ScoreElementRegistry.zoomScaleOf(this.horizontalScrollHost);
-        if (scale === 1) {
-            return rect;
-        }
-
-        return new DOMRect(rect.left / scale, rect.top / scale, rect.width / scale, rect.height / scale);
-    }
-
-    /**
-     * @param rect A rectangle in the coordinate space the score elements report.
-     * @param scale The zoom the rectangle is drawn under.
-     *
-     * @returns The rectangle in viewport coordinates, as pointer events and the selection rectangle use them.
-     */
-    private toViewportRect(rect: DOMRect, scale: number): DOMRect {
-        if (scale === 1) {
-            return rect;
-        }
-
-        return new DOMRect(rect.left * scale, rect.top * scale, rect.width * scale, rect.height * scale);
-    }
-
     private handlePointerDown = (event: PointerEvent): void => {
         if ((this.zenMode && event.button !== 0) || event.defaultPrevented || this.isFormElement(event.target)) {
             return;
@@ -242,8 +213,7 @@ export class SelectionView {
         }
 
         const half = 2;
-        const clickRect = this.toScoreRect(new DOMRect(event.clientX - half, event.clientY - half,
-            (half * 2) + 1, (half * 2) + 1));
+        const clickRect = new DOMRect(event.clientX - half, event.clientY - half, (half * 2) + 1, (half * 2) + 1);
         this.manager.previewNote(clickRect);
 
         if (!this.showsCursorOnly) {
@@ -299,7 +269,7 @@ export class SelectionView {
         this.updateRectElement(event.clientX, event.clientY);
         this.updateAutoScroll(event.clientX, event.clientY);
 
-        const rect = this.toScoreRect(this.rectElement.getBoundingClientRect());
+        const rect = this.rectElement.getBoundingClientRect();
         if (rect.width > 2 || rect.height > 2) {
             if (this.dragPending) {
                 this.isDragging = true;
@@ -323,8 +293,7 @@ export class SelectionView {
             // Use a small rect (5×5) instead of a single point so the hit-test is as forgiving
             // as a minimal drag (which requires width > 2 || height > 2 before firing).
             const half = 2;
-            const clickRect = this.toScoreRect(new DOMRect(this.startX - half, this.startY - half,
-                (half * 2) + 1, (half * 2) + 1));
+            const clickRect = new DOMRect(this.startX - half, this.startY - half, (half * 2) + 1, (half * 2) + 1);
             this.manager.endSelection(clickRect, this.showsCursorOnly);
         }
 
@@ -380,7 +349,7 @@ export class SelectionView {
         this.updateRectElement(this.lastPointerX, this.lastPointerY);
 
         if (this.isDragging) {
-            const rect = this.toScoreRect(this.rectElement.getBoundingClientRect());
+            const rect = this.rectElement.getBoundingClientRect();
             void requisitions.execute("selectionRectChanged", { rect });
         }
     };
@@ -840,8 +809,7 @@ export class SelectionView {
 
         // Horizontal auto-scroll on the horizontal host.
         if (this.horizontalScrollHost) {
-            const hostRect = this.toViewportRect(this.horizontalScrollHost.getBoundingClientRect(),
-                ScoreElementRegistry.zoomScaleOf(this.horizontalScrollHost));
+            const hostRect = this.horizontalScrollHost.getBoundingClientRect();
             const distLeft = clientX - hostRect.left;
             const distRight = hostRect.right - clientX;
 
@@ -855,8 +823,7 @@ export class SelectionView {
         // Vertical auto-scroll on the vertical host.
         const verticalHost = this.verticalScrollHost ?? this.horizontalScrollHost;
         if (verticalHost) {
-            const hostRect = this.toViewportRect(verticalHost.getBoundingClientRect(),
-                ScoreElementRegistry.zoomScaleOf(verticalHost));
+            const hostRect = verticalHost.getBoundingClientRect();
             const distTop = clientY - hostRect.top;
             const distBottom = hostRect.bottom - clientY;
 

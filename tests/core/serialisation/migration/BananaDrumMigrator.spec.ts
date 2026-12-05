@@ -12,6 +12,7 @@ import {
 } from "../../../../src/core/serialisation/migration/BananaDrumMigrator.js";
 import { arrangementSnapshotVersion } from "../../../../src/core/serialisation/snapshots.js";
 import type { IAudioData, Mutable } from "../../../../src/core/types/general.js";
+import { instrumentIdOf } from "../../../instrument-ids.js";
 import { createInstrument } from "../../../unit-test-helpers.js";
 import { MockInstrument } from "../../mocks/MockInstrument.js";
 
@@ -140,10 +141,11 @@ describe("BananaDrumMigrator - share link decoding", () => {
 describe("BananaDrumMigrator - migration to the current schema", () => {
     it("converts a grid-only share link to one event per step", () => {
         const snapshot = shareLink("4/4", 4, ["a", "0", "b", "0"]);
-        const migrated = BananaDrumMigrator.toSnapshot(snapshot, []);
+        const migrated = BananaDrumMigrator.toSnapshot(snapshot, instruments);
 
         expect(migrated.version).toBe(arrangementSnapshotVersion);
         expect(migrated.title).toBe("Share Link");
+        expect(migrated.tracks[0].instrumentId).toBe(instrumentIdOf("0"));
 
         const measure = migrated.tracks[0].measures[0];
         expect(measure.subdivisions).toEqual([]);
@@ -174,7 +176,7 @@ describe("BananaDrumMigrator - migration to the current schema", () => {
         });
         const snapshot = shareLink("4/4", 8, notes, [{ id: 1, start: 0, end: 1, length: 3 }]);
 
-        const migrated = BananaDrumMigrator.toSnapshot(snapshot, []);
+        const migrated = BananaDrumMigrator.toSnapshot(snapshot, instruments);
         const measure = migrated.tracks[0].measures[0];
 
         expect(measure.subdivisions).toEqual([{ startIndex: 0, actual: 3, normal: 2, isTuplet: true }]);
@@ -226,7 +228,7 @@ describe("BananaDrumMigrator - migration to the current schema", () => {
         ]);
         snapshot.timeParams.length = 2;
 
-        const migrated = BananaDrumMigrator.toSnapshot(snapshot, []);
+        const migrated = BananaDrumMigrator.toSnapshot(snapshot, instruments);
         const measures = migrated.tracks[0].measures;
         expect(measures).toHaveLength(2);
         expect(measures[0].subdivisions).toEqual([]);
@@ -262,7 +264,7 @@ describe("BananaDrumMigrator - migration to the current schema", () => {
         notes[1] = "0";
         const snapshot = shareLink("4/4", 8, notes, [{ id: 1, start: 0, end: 1, length: 3 }]);
 
-        const migrated = BananaDrumMigrator.toSnapshot(snapshot, []);
+        const migrated = BananaDrumMigrator.toSnapshot(snapshot, instruments);
         const measure = migrated.tracks[0].measures[0];
 
         expect(measure.subdivisions).toEqual([{ startIndex: 0, actual: 3, normal: 2, isTuplet: true }]);
@@ -280,7 +282,7 @@ describe("BananaDrumMigrator - migration to the current schema", () => {
         notes[2] = "a";
         const snapshot = shareLink("4/4", 16, notes, [{ id: 1, start: 0, end: 1, length: 3 }]);
 
-        const migrated = BananaDrumMigrator.toSnapshot(snapshot, []);
+        const migrated = BananaDrumMigrator.toSnapshot(snapshot, instruments);
         const measure = migrated.tracks[0].measures[0];
 
         expect(measure.subdivisions).toEqual([{ startIndex: 0, actual: 3, normal: 2, isTuplet: true }]);

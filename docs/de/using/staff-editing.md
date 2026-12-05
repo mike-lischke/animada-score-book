@@ -143,9 +143,9 @@ Der Streifen mit Taktaktionen über den Takten bietet pro Takt:
 
 Wiederholungstaktstriche ändern die Reihenfolge, die die Wiedergabe nutzt, nicht die geschriebene Reihenfolge der Partitur; siehe [Wiedergabe und Üben](playback.md).
 
-![Die Symbole für Taktaktionen in der mode bar](../../images/en/staff-editing/bar-actions.png)
+![Die Leiste der Taktaktionen über einem Takt](../../images/en/staff-editing/bar-actions.png)
 
-*Zwischen den Modus-Umschaltern und den Werkzeugen: Einfügen, Leeren, Löschen, Duplizieren und die beiden Wiederholungstaktstriche, alles für den ausgewählten Takt.*
+*Die Leiste über dem ausgewählten Takt, hier zwischen den Modus-Umschaltern und den Werkzeugen: links einfügen, Leeren, Löschen, Duplizieren, die beiden Wiederholungstaktstriche und rechts einfügen.*
 
 ## track-Aktionen
 

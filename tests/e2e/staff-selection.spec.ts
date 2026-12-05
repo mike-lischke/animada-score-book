@@ -8,7 +8,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
 import type { IArrangementSnapshot } from "../../src/core/types/general.js";
-import { clickScoreElement, routeApi, showTrackView, viewerZoomScale } from "./e2e-test-helpers.js";
+import { instrumentIdOf } from "../instrument-ids.js";
+import { routeApi, showTrackView } from "./e2e-test-helpers.js";
 
 const bolero3Url = "/?t=Bolero%203&a2=6-8.50.1.3-8.8.319ihbrp-4UX1WbY5oS";
 
@@ -57,7 +58,7 @@ const selectedNoteCount = async (page: Page): Promise<number> => {
 };
 
 /** The id of the instrument the sloped beam fixtures use: the 4-Bell Agogo, whose styles sit on four lines. */
-const fourLineInstrument = "a";
+const fourLineInstrument = instrumentIdOf("a");
 
 /**
  * Builds a one-bar arrangement with beamed sixteenths, each on the staff line its note style gives,
@@ -191,16 +192,13 @@ interface IPopupPlacement {
  */
 const comfortableHeadIndex = (page: Page): Promise<number> => {
     return page.evaluate(() => {
-        const container = document.querySelector<HTMLElement>("#trackViewerContainer");
-        const zoom = container?.style.zoom ?? "100%";
-        const scale = zoom.endsWith("%") ? Number.parseFloat(zoom) / 100 : Number.parseFloat(zoom);
         const heads = [...document.querySelectorAll<HTMLElement>(".staff-note-viewer-run .staff-note-head")];
         const margin = 200;
 
         return heads.findIndex((head) => {
             const box = head.getBoundingClientRect();
-            const centerX = ((box.left + box.right) / 2) * scale;
-            const centerY = ((box.top + box.bottom) / 2) * scale;
+            const centerX = (box.left + box.right) / 2;
+            const centerY = (box.top + box.bottom) / 2;
 
             return centerX > margin && centerX < window.innerWidth - margin
                 && centerY < window.innerHeight - 320;
@@ -216,26 +214,22 @@ const comfortableHeadIndex = (page: Page): Promise<number> => {
  *          is missing.
  */
 const popupPlacement = async (page: Page, head: Locator): Promise<IPopupPlacement | undefined> => {
-    const scale = await viewerZoomScale(page);
-
-    return head.evaluate((element, zoomScale) => {
+    return head.evaluate((element) => {
         const popup = document.querySelector<HTMLElement>("#selectionEditPopup");
         const slot = element.closest<HTMLElement>(".staff-note-viewer-run");
         if (!popup || !slot) {
             return undefined;
         }
 
-        // The popup is drawn outside the score, so its rect is in viewport pixels, while the slot reports its
-        // rect divided by the viewer's zoom.
+        // Popup and slot both report their rects in viewport pixels, whatever zoom the score is drawn with.
         const popupBox = popup.getBoundingClientRect();
         const slotBox = slot.getBoundingClientRect();
 
         return {
-            deltaCenterX: (popupBox.left + (popupBox.width / 2))
-                - (((slotBox.left + slotBox.right) / 2) * zoomScale),
-            deltaBelowSlot: popupBox.top - (slotBox.bottom * zoomScale),
+            deltaCenterX: (popupBox.left + (popupBox.width / 2)) - ((slotBox.left + slotBox.right) / 2),
+            deltaBelowSlot: popupBox.top - slotBox.bottom,
         };
-    }, scale);
+    });
 };
 
 /**
@@ -440,7 +434,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 200,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -511,7 +505,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 300,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -563,7 +557,7 @@ test.describe("Staff view selection", () => {
             timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
             tracks: [{
                 id: 400,
-                instrumentId: "0",
+                instrumentId: instrumentIdOf("0"),
                 measures: [{
                     number: 1,
                     meter: { beats: 4, beatUnits: 4 },
@@ -754,9 +748,8 @@ test.describe("Staff view selection at other zoom levels", () => {
                 throw new Error(`The note head has no bounding box at ${zoomLevel} percent.`);
             }
 
-            // A plain locator click would use the rect the element reports, which the viewer divides by its
-            // zoom, and miss the head.
-            await clickScoreElement(page, head);
+            // The click lands where the head is drawn, which is where its rect says at every zoom level.
+            await head.click();
 
             const selectedRun = page.locator(".staff-note-viewer-run.note-selected");
             await expect(selectedRun).toHaveCount(1);
@@ -765,8 +758,7 @@ test.describe("Staff view selection at other zoom levels", () => {
                 throw new Error(`The selected run has no bounding box at ${zoomLevel} percent.`);
             }
 
-            // Run and head report their rects in the same space, so the containment says the selection took
-            // the run the click addressed.
+            // The selected run contains the clicked head, so the selection took the run the click addressed.
             expect(runBox.x, `selected run left at ${zoomLevel} percent`).toBeLessThanOrEqual(headBox.x);
             expect(runBox.x + runBox.width, `selected run right at ${zoomLevel} percent`)
                 .toBeGreaterThanOrEqual(headBox.x + headBox.width);
@@ -782,12 +774,12 @@ test.describe("Staff view selection at other zoom levels", () => {
 
             const head = page.locator(".staff-note-viewer-run .staff-note-head").nth(headIndex);
             await expect(head).toBeVisible();
-            await clickScoreElement(page, head);
+            await head.click();
 
             await expect(page.locator("#selectionEditPopup")).toBeVisible();
 
-            // The popup is placed in the viewport pixels the score elements were scaled out of, so the
-            // distances to the slot it hangs on stay the same at every zoom level.
+            // The popup is placed in viewport pixels, like the score elements report theirs, so the distances to
+            // the slot it hangs on stay the same at every zoom level.
             await expect.poll(async () => {
                 return Math.abs((await popupPlacement(page, head))?.deltaCenterX ?? Number.POSITIVE_INFINITY);
             }, { message: `popup centre at ${zoomLevel} percent` }).toBeLessThanOrEqual(12);

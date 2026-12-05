@@ -12,18 +12,22 @@ import { resolve } from "node:path";
 
 import { runMigrations } from "../../build/migration.js";
 import { convertErrorToString } from "../core/utils.js";
+import { PortableIds } from "../supplement/PortableIds.js";
 import { Auth } from "./Auth.js";
+import { EmailConfirmation } from "./EmailConfirmation.js";
 import {
     DatabaseEngine, isValidDatabaseEngine, type IDatabaseAdapter, type IDatabaseConfig,
 } from "./database.js";
 import { MySqlAdapter } from "./mysql-adapter.js";
-import { PostgresAdapter } from "./postgres-adapter.js";
 import { type IServerConfig } from "./config.js";
 import { getConfigStatus } from "./config.js";
 import { RequestContext } from "./RequestContext.js";
 import { ScoreRoutes } from "./ScoreRoutes.js";
+import { SetListRoutes } from "./SetListRoutes.js";
+import { TagActions } from "./TagActions.js";
 import { AuthRoutes } from "./AuthRoutes.js";
 import { AdminRoutes } from "./AdminRoutes.js";
+import { ArchiveRoutes } from "./archive/ArchiveRoutes.js";
 import { StaticRoutes } from "./StaticRoutes.js";
 
 export { type IServerConfig } from "./config.js";
@@ -32,8 +36,11 @@ export class Router {
     private authenticator?: Auth;
     private ctx!: RequestContext;
     private scoreRoutes!: ScoreRoutes;
+    private setListRoutes!: SetListRoutes;
+    private tagActions!: TagActions;
     private authRoutes!: AuthRoutes;
     private adminRoutes!: AdminRoutes;
+    private archiveRoutes!: ArchiveRoutes;
     private staticRoutes!: StaticRoutes;
 
     public constructor(private readonly config: IServerConfig) {
@@ -47,8 +54,11 @@ export class Router {
         this.authenticator = authenticator;
         this.ctx = new RequestContext(authenticator, this.config);
         this.scoreRoutes = new ScoreRoutes(this.ctx);
+        this.setListRoutes = new SetListRoutes(this.ctx);
+        this.tagActions = new TagActions(this.ctx);
         this.authRoutes = new AuthRoutes(this.ctx);
         this.adminRoutes = new AdminRoutes(this.ctx);
+        this.archiveRoutes = new ArchiveRoutes(this.ctx);
         this.staticRoutes = new StaticRoutes(this.ctx);
     }
 
@@ -99,8 +109,8 @@ export class Router {
 
                         break;
 
-                    case "listScoreFolderContent":
-                        await this.scoreRoutes.handleListScoreFolderContent(req, res);
+                    case "listScores":
+                        await this.tagActions.handleListScores(req, res);
 
                         break;
 
@@ -111,16 +121,6 @@ export class Router {
 
                     case "listDemoScores":
                         await this.scoreRoutes.handleListDemoScores(req, res);
-
-                        break;
-
-                    case "resetChildPermissions":
-                        await this.scoreRoutes.handleResetChildPermissions(req, res);
-
-                        break;
-
-                    case "addScoreFolder":
-                        await this.scoreRoutes.handleAddScoreFolder(req, res);
 
                         break;
 
@@ -144,8 +144,88 @@ export class Router {
 
                         break;
 
-                    case "move":
-                        await this.scoreRoutes.handleMove(req, res);
+                    case "listSetLists":
+                        await this.setListRoutes.handleListSetLists(req, res);
+
+                        break;
+
+                    case "getSetList":
+                        await this.setListRoutes.handleGetSetList(req, res);
+
+                        break;
+
+                    case "createSetList":
+                        await this.setListRoutes.handleCreateSetList(req, res);
+
+                        break;
+
+                    case "listShareGroups":
+                        await this.setListRoutes.handleListShareGroups(req, res);
+
+                        break;
+
+                    case "updateSetList":
+                        await this.setListRoutes.handleUpdateSetList(req, res);
+
+                        break;
+
+                    case "reorderSetList":
+                        await this.setListRoutes.handleReorderSetList(req, res);
+
+                        break;
+
+                    case "addSetListElement":
+                        await this.setListRoutes.handleAddSetListElement(req, res);
+
+                        break;
+
+                    case "deleteSetListElement":
+                        await this.setListRoutes.handleDeleteSetListElement(req, res);
+
+                        break;
+
+                    case "saveSetListEntry":
+                        await this.setListRoutes.handleSaveSetListEntry(req, res);
+
+                        break;
+
+                    case "deleteSetList":
+                        await this.setListRoutes.handleDeleteSetList(req, res);
+
+                        break;
+
+                    case "listTags":
+                        await this.tagActions.handleListTags(req, res);
+
+                        break;
+
+                    case "listTagOwnerScopes":
+                        await this.tagActions.handleListTagOwnerScopes(req, res);
+
+                        break;
+
+                    case "createTag":
+                        await this.tagActions.handleCreateTag(req, res);
+
+                        break;
+
+                    case "updateTag":
+                        await this.tagActions.handleUpdateTag(req, res);
+
+                        break;
+
+                    case "deleteTag":
+                        await this.tagActions.handleDeleteTag(req, res);
+
+                        break;
+
+                    case "assignTag":
+                        await this.tagActions.handleAssignTag(req, res);
+
+                        break;
+
+                    case "unassignTag":
+                        await this.tagActions.handleUnassignTag(req, res);
 
                         break;
 
@@ -181,6 +261,11 @@ export class Router {
 
                     case "register":
                         await this.authRoutes.handleRegister(req, res);
+
+                        break;
+
+                    case "confirmRegistration":
+                        await this.authRoutes.handleConfirmRegistration(req, res);
 
                         break;
 
@@ -226,6 +311,11 @@ export class Router {
 
                     case "updateUser":
                         await this.adminRoutes.handleUpdateUser(req, res);
+
+                        break;
+
+                    case "resendVerification":
+                        await this.adminRoutes.handleResendVerification(req, res);
 
                         break;
 
@@ -279,6 +369,26 @@ export class Router {
 
                         break;
 
+                    case "exportArchive":
+                        await this.archiveRoutes.handleExportArchive(req, res);
+
+                        break;
+
+                    case "previewArchive":
+                        await this.archiveRoutes.handlePreviewArchive(req, res);
+
+                        break;
+
+                    case "applyArchive":
+                        await this.archiveRoutes.handleApplyArchive(req, res);
+
+                        break;
+
+                    case "listArchiveTargets":
+                        await this.archiveRoutes.handleListArchiveTargets(req, res);
+
+                        break;
+
                     default:
                         this.ctx.sendError(res, "Unknown action");
                 }
@@ -317,7 +427,7 @@ export class Router {
         }
 
         const rows = await targetAdapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM folders",
+            "SELECT COUNT(*) AS cnt FROM scores",
         );
 
         if ((rows[0]?.cnt ?? 0) > 0) {
@@ -363,9 +473,6 @@ export class Router {
      */
     public createAdapter(engine?: DatabaseEngine): IDatabaseAdapter {
         switch (engine ?? this.config.database.engine) {
-            case DatabaseEngine.Postgres:
-                return new PostgresAdapter();
-
             case DatabaseEngine.MySQL:
             case DatabaseEngine.MariaDB:
             default:
@@ -381,7 +488,8 @@ export class Router {
      */
     public async seedAnonymousUser(targetAdapter: IDatabaseAdapter): Promise<void> {
         const rows = await targetAdapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM users WHERE username = 'anonymous'",
+            "SELECT COUNT(*) AS cnt FROM users WHERE email = ?",
+            [Auth.anonymousEmail],
         );
 
         if ((rows[0]?.cnt ?? 0) > 0) {
@@ -392,11 +500,13 @@ export class Router {
         const randomPassword = randomBytes(64).toString("hex");
         const passwordHash = await Auth.hashPassword(randomPassword);
 
-        await targetAdapter.insertReturningId(
-            `INSERT INTO users (username, password_hash, display_name)
-         VALUES (?, ?, ?)`,
-            ["anonymous", passwordHash, "Anonymous"],
-        );
+        await PortableIds.withGeneratedIdRetry(async (id) => {
+            await targetAdapter.execute(
+                `INSERT INTO users (id, email, password_hash, display_name, email_verified, email_verified_at)
+             VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)`,
+                [id, Auth.anonymousEmail, passwordHash, "Anonymous"],
+            );
+        });
 
         console.log("Seeded anonymous system user.");
     };
@@ -448,7 +558,8 @@ export class Router {
     private async handleHealth(res: ServerResponse) {
         const { engine, host, port, database } = this.config.database;
         const { loaded: configLoaded, error: configError } = getConfigStatus();
-        const responseBase = { configLoaded, configError, engine, host, port, database };
+        const mailConfigured = EmailConfirmation.isAvailable(this.ctx);
+        const responseBase = { configLoaded, configError, engine, host, port, database, mailConfigured };
 
         // Auth may not be injected yet during early startup.
         if (!this.authenticator) {
@@ -544,7 +655,7 @@ export class Router {
         }
 
         const rows = await this.auth.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM folders",
+            "SELECT COUNT(*) AS cnt FROM scores",
         );
 
         const hasData = (rows[0]?.cnt ?? 0) > 0;

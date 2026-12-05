@@ -8,7 +8,11 @@ Instrumentnamen bleiben so, wie die Instrumente in einer bateria heißen; [Instr
 
 | Begriff                                   | Bedeutung                                                                                                              |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Score Library**                         | Der Drawer, der jede Partitur (englisch: score) enthält, die ein Benutzer erreichen kann, in Ordnern organisiert       |
+| **Score Library**                         | Die modale Sammlung lesbarer Partituren, organisiert mit Tags und Set-Listen                                          |
+| **tag**                                   | Metadaten mit eigenem Eigentum und Sichtbarkeit; die Zuweisung gewährt keinen Partiturzugriff                           |
+| **set list**                              | Eine über einen Tag bestimmte Sammlung mit gemeinsamem Ablauf und optionalen Zwischenelementen                         |
+| **content archive**                       | Ein portables Backup musikalischer Inhalte und Beziehungen, ohne Konten und hochgeladene Dateien                        |
+| **portable ID**                           | Stabile 96-Bit-Objektidentität aus 16 Base64url-Zeichen; Groß- und Kleinschreibung ist relevant                           |
 | **Partitur** (`score`)                    | Ein Musikstück mit seinem Titel, seiner Taktart, seinem Tempo, seinen Takten (englisch: bar) und tracks                |
 | **track**                                 | Eine Zeile der Partitur, gespielt von einem einzigen Instrument                                                        |
 | **Takt** (`bar`)                          | Eine Spalte der Partitur; Takte werden ab 1 gezählt                                                                    |
@@ -32,13 +36,13 @@ Instrumentnamen bleiben so, wie die Instrumente in einer bateria heißen; [Instr
 | **color theme**                           | Die Farbpalette der Oberfläche                                                                                         |
 | **Partiturnavigator** (`score navigator`) | Der Streifen im Footer, der den sichtbaren Bereich zeigt und verschiebt                                                |
 | **notification center**                   | Die Nachrichtenhistorie hinter der Glocke im Footer                                                                    |
-| **Group Access**                          | Der Editor, der Lese- und Schreibzugriff auf einen Ordner oder eine Partitur vergibt                                   |
+| **Group Access**                          | Editor für Lese- und Schreibfreigaben auf einer Partitur                                                               |
 | **read** / **write**                      | Die beiden Berechtigungsstufen; `write` schließt `read` immer ein                                                      |
 | **Admins**                                | Die Gruppe, deren Mitglieder die Installation administrieren dürfen                                                    |
 | **World**                                 | Die Gruppe, zu der jeder Benutzer und jeder Besucher ohne Sitzung gehört; ihre Freigabe ist nur lesend                 |
 | **Demo-Modus**                            | Der Zustand, in dem die Anwendung ohne Sitzung startet: kuratierter Katalog, eine lokale Partitur, keine Einstellungen |
 | **backend**                               | Der Node.js-Prozess mit der Datenbank, der die Anwendung ausliefert                                                    |
-| **database**                              | MySQL/MariaDB oder PostgreSQL mit Bibliothek, Konten und Berechtigungen                                                |
+| **database**                              | MySQL oder MariaDB mit Bibliothek, Konten und Berechtigungen                                                          |
 | **deployment package**                    | Das Archiv, das ein Administrator entpackt und mit `node server.js` startet                                            |
 
 ## Musikbegriffe

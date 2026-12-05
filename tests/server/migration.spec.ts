@@ -5,140 +5,21 @@
 
 import { describe, expect, it } from "vitest";
 
-import { checksum, deriveDbName, extractRows, parseMigrationSql, sanitizeBranchName } from "../../build/migration.js";
-
-describe("parseMigrationSql", () => {
-    it("returns common SQL for both engines", () => {
-        const sql = "CREATE TABLE t (id INT);\n";
-
-        expect(parseMigrationSql(sql, "mysql")).toBe("CREATE TABLE t (id INT);\n");
-        expect(parseMigrationSql(sql, "postgres")).toBe("CREATE TABLE t (id INT);\n");
-    });
-
-    it("returns only mysql section for mysql engine", () => {
-        const sql = [
-            "CREATE TABLE t (id INT);",
-            "",
-            "-- @mysql",
-            "ALTER TABLE t ENGINE=InnoDB;",
-            "",
-            "-- @postgres",
-            "ALTER TABLE t ADD COLUMN x INT;",
-        ].join("\n");
-
-        const result = parseMigrationSql(sql, "mysql");
-
-        expect(result).toContain("CREATE TABLE t (id INT);");
-        expect(result).toContain("ALTER TABLE t ENGINE=InnoDB;");
-        expect(result).not.toContain("ADD COLUMN x INT");
-    });
-
-    it("returns only postgres section for postgres engine", () => {
-        const sql = [
-            "CREATE TABLE t (id INT);",
-            "",
-            "-- @mysql",
-            "ALTER TABLE t ENGINE=InnoDB;",
-            "",
-            "-- @postgres",
-            "ALTER TABLE t ADD COLUMN x INT;",
-        ].join("\n");
-
-        const result = parseMigrationSql(sql, "postgres");
-
-        expect(result).toContain("CREATE TABLE t (id INT);");
-        expect(result).toContain("ALTER TABLE t ADD COLUMN x INT;");
-        expect(result).not.toContain("ENGINE=InnoDB");
-    });
-
-    it("handles multiple alternating sections", () => {
-        const sql = [
-            "-- common header",
-            "CREATE TABLE t (id INT);",
-            "",
-            "-- @mysql",
-            "ALTER TABLE t ENGINE=InnoDB;",
-            "",
-            "-- @postgres",
-            "ALTER TABLE t ADD COLUMN x INT;",
-            "",
-            "-- @mysql",
-            "CREATE INDEX idx_t_id ON t(id);",
-            "",
-            "-- @postgres",
-            "CREATE INDEX idx_t_id ON t(id);",
-        ].join("\n");
-
-        const mysqlResult = parseMigrationSql(sql, "mysql");
-        const pgResult = parseMigrationSql(sql, "postgres");
-
-        expect(mysqlResult).toContain("ENGINE=InnoDB");
-        expect(mysqlResult).not.toContain("ADD COLUMN x INT");
-        expect(pgResult).toContain("ADD COLUMN x INT");
-        expect(pgResult).not.toContain("ENGINE=InnoDB");
-
-        // Both should have the common header and the index.
-        expect(mysqlResult).toContain("CREATE INDEX idx_t_id");
-        expect(pgResult).toContain("CREATE INDEX idx_t_id");
-        expect(mysqlResult).toContain("common header");
-        expect(pgResult).toContain("common header");
-    });
-
-    it("handles empty input", () => {
-        expect(parseMigrationSql("", "mysql")).toBe("");
-    });
-
-    it("handles input with only engine markers and no common section", () => {
-        const sql = [
-            "-- @mysql",
-            "ALTER TABLE t ENGINE=InnoDB;",
-            "",
-            "-- @postgres",
-            "ALTER TABLE t ADD COLUMN x INT;",
-        ].join("\n");
-
-        expect(parseMigrationSql(sql, "mysql").trim()).toBe("ALTER TABLE t ENGINE=InnoDB;");
-        expect(parseMigrationSql(sql, "postgres").trim()).toBe("ALTER TABLE t ADD COLUMN x INT;");
-    });
-
-    it("marker lines themselves are excluded from output", () => {
-        const sql = [
-            "-- @mysql",
-            "SELECT 1;",
-            "-- @postgres",
-            "SELECT 2;",
-        ].join("\n");
-
-        expect(parseMigrationSql(sql, "mysql")).not.toContain("@mysql");
-        expect(parseMigrationSql(sql, "mysql")).not.toContain("@postgres");
-    });
-});
+import type { PortableId } from "../../src/supplement/PortableIds.js";
+import { checksum, deriveDbName, extractRows, mayCreateDatabase, sanitizeBranchName } from "../../build/migration.js";
+import { testPortableId } from "../portable-id.js";
 
 describe("extractRows", () => {
     it("extracts from mysql2 tuple format [rows, fields]", () => {
-        const rows = [{ id: 1 }, { id: 2 }];
+        const rows: Array<{ id: PortableId; }> = [{ id: testPortableId(1) }, { id: testPortableId(2) }];
         const fields = [{ name: "id" }];
-        const result = extractRows<{ id: number; }>([rows, fields]);
-
-        expect(result).toEqual(rows);
-    });
-
-    it("extracts from pg object format { rows, fields }", () => {
-        const rows = [{ id: 1 }, { id: 2 }];
-
-        const result = extractRows<{ id: number; }>({ rows, fields: [] });
+        const result = extractRows<{ id: PortableId; }>([rows, fields]);
 
         expect(result).toEqual(rows);
     });
 
     it("returns empty array for mysql2 empty result", () => {
         const result = extractRows<{ id: number; }>([[], []]);
-
-        expect(result).toEqual([]);
-    });
-
-    it("returns empty array for pg empty result", () => {
-        const result = extractRows<{ id: number; }>({ rows: [], fields: [] });
 
         expect(result).toEqual([]);
     });
@@ -225,7 +106,28 @@ describe("deriveDbName", () => {
         );
     });
 
+    it("keeps a name that already carries the branch suffix", () => {
+        expect(deriveDbName("animada_score_book__features_editing", "features/editing")).toBe(
+            "animada_score_book__features_editing",
+        );
+        expect(deriveDbName("animada_score_book__editing", "editing")).toBe("animada_score_book__editing");
+    });
+
     it("handles empty base name", () => {
         expect(deriveDbName("", "mybranch")).toBe("__mybranch");
+    });
+});
+
+describe("mayCreateDatabase", () => {
+    it("creates a missing branch database when the caller allows it", () => {
+        expect(mayCreateDatabase("animada_score_book", "animada_score_book__features_x", true)).toBe(true);
+    });
+
+    it("never creates the configured database itself", () => {
+        expect(mayCreateDatabase("animada_score_book", "animada_score_book", true)).toBe(false);
+    });
+
+    it("never creates a database when the caller does not allow it", () => {
+        expect(mayCreateDatabase("animada_score_book", "animada_score_book__features_x", false)).toBe(false);
     });
 });

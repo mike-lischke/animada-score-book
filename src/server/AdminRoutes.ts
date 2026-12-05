@@ -5,8 +5,15 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
-import { Auth, isValidEntityType } from "./Auth.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
+import { TagPalette } from "../core/TagPalette.js";
+import { Auth, EntityType, isValidEntityType } from "./Auth.js";
+import type { IDbStatement } from "./database.js";
+import { DemoScores } from "./DemoScores.js";
+import { EmailConfirmation } from "./EmailConfirmation.js";
+import { ConfirmationReason } from "./Mailer.js";
 import { type RequestContext } from "./RequestContext.js";
+import { SetListAccess } from "./SetListAccess.js";
 
 export class AdminRoutes {
     public constructor(private readonly ctx: RequestContext) { }
@@ -21,23 +28,25 @@ export class AdminRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query(
-            `SELECT u.id, u.username, u.display_name, u.created_at, u.updated_at,
+            `SELECT u.id, u.email, u.display_name, u.created_at, u.updated_at, u.email_verified,
                 (ug.user_id IS NOT NULL) AS is_admin,
                 (SELECT MAX(la.created_at) FROM login_audit la WHERE la.user_id = u.id) AS last_login
          FROM users u
          LEFT JOIN user_groups ug ON u.id = ug.user_id
              AND ug.group_id = (SELECT id FROM \`groups\` WHERE name = ?)
-         ORDER BY u.username`,
-            [Auth.adminGroupName],
+         WHERE u.email != ?
+         ORDER BY u.email`,
+            [Auth.adminGroupName, Auth.anonymousEmail],
         );
 
         this.ctx.sendJson(res, {
             users: rows.map((u) => {
                 return {
                     id: u.id,
-                    username: u.username,
+                    email: u.email,
                     displayName: u.display_name,
                     isAdmin: Boolean(u.is_admin),
+                    emailVerified: Boolean(u.email_verified),
                     lastLogin: u.last_login,
                     createdAt: u.created_at,
                     updatedAt: u.updated_at,
@@ -46,6 +55,13 @@ export class AdminRoutes {
         });
     };
 
+    /**
+     * Creates an account for somebody else. Like every account of this installation, it stays unusable until the
+     * person it belongs to opens the confirmation link the backend mails.
+     *
+     * @param req The incoming HTTP request.
+     * @param res The response to write to.
+     */
     public async handleCreateUser(req: IncomingMessage, res: ServerResponse) {
         const authUser = this.ctx.getAuthUser(req);
 
@@ -55,59 +71,139 @@ export class AdminRoutes {
             return;
         }
 
+        if (!EmailConfirmation.isAvailable(this.ctx)) {
+            this.ctx.sendError(
+                res,
+                "Creating an account needs a mail account. Add the mail settings to backend-config.json and "
+                + "restart the backend.",
+                503,
+                "mailMissing",
+            );
+
+            return;
+        }
+
         const body = await this.ctx.readJsonBody(req);
-        const username = String(body.username ?? "").trim();
-        const password = String(body.password ?? "");
-        const displayName = String(body.displayName ?? username).trim();
+        const email = Auth.normalizeEmail(String(body.email ?? ""));
+        const displayName = String(body.displayName ?? "").trim() || email;
 
-        if (!username || !password) {
-            this.ctx.sendError(res, "Username and password required");
-
-            return;
-        }
-
-        if (username.length < 3) {
-            this.ctx.sendError(res, "Username must be at least 3 characters");
-
-            return;
-        }
-
-        if (password.length < 6) {
-            this.ctx.sendError(res, "Password must be at least 6 characters");
+        if (!Auth.isValidEmail(email)) {
+            this.ctx.sendError(res, "Please enter a valid email address.");
 
             return;
         }
 
         const existing = await this.ctx.auth.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM users WHERE username = ?",
-            [username],
+            "SELECT COUNT(*) AS cnt FROM users WHERE email = ?",
+            [email],
         );
 
         if ((existing[0]?.cnt ?? 0) > 0) {
-            this.ctx.sendError(res, "Username already exists");
+            this.ctx.sendError(res, "That email address is already registered.", 409);
 
             return;
         }
 
-        const groupCollision = await this.ctx.auth.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM `groups` WHERE name = ?",
-            [username],
-        );
+        // The account starts without a password: the link in its mail asks the person to choose one, so the
+        // administrator never has to know it.
+        const { id } = await PortableIds.withGeneratedIdRetry(async (userId) => {
+            await this.ctx.auth.adapter.execute(
+                "INSERT INTO users (id, email, password_hash, display_name) VALUES (?, ?, NULL, ?)",
+                [userId, email, displayName],
+            );
+        });
 
-        if ((groupCollision[0]?.cnt ?? 0) > 0) {
-            this.ctx.sendError(res, "A group with this name already exists");
+        const sent = await EmailConfirmation.request(this.ctx, req, {
+            email,
+            purpose: ConfirmationReason.Activation,
+            displayName,
+            invitedBy: await this.creatorName(authUser.userId),
+        });
+
+        if (!sent) {
+            // The account never existed without a confirmation link, so the failed attempt leaves nothing behind.
+            await this.ctx.auth.adapter.execute("DELETE FROM users WHERE id = ?", [id]);
+            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
 
             return;
         }
 
-        const passwordHash = await Auth.hashPassword(password);
-        const result = await this.ctx.auth.adapter.insertReturningId(
-            `INSERT INTO users (username, password_hash, display_name)
-         VALUES (?, ?, ?)`,
-            [username, passwordHash, displayName],
+        this.ctx.sendJson(res, { success: true, id });
+    };
+
+    /**
+     * Mails a fresh confirmation link to an account whose address has not been confirmed yet. The link is the one an
+     * administrator-created account activates itself with; an earlier link stops working, because only the newest
+     * confirmation of an address is kept.
+     *
+     * @param req The incoming HTTP request.
+     * @param res The response to write to.
+     */
+    public async handleResendVerification(req: IncomingMessage, res: ServerResponse) {
+        const authUser = this.ctx.getAuthUser(req);
+
+        if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
+            this.ctx.sendError(res, "Forbidden", 403);
+
+            return;
+        }
+
+        if (!EmailConfirmation.isAvailable(this.ctx)) {
+            this.ctx.sendError(
+                res,
+                "Sending a confirmation mail needs a mail account. Add the mail settings to backend-config.json and "
+                + "restart the backend.",
+                503,
+                "mailMissing",
+            );
+
+            return;
+        }
+
+        const body = await this.ctx.readJsonBody(req);
+        const id = PortableIds.parsePortableId(body.id);
+
+        if (id === undefined) {
+            this.ctx.sendError(res, "id required");
+
+            return;
+        }
+
+        const rows = await this.ctx.auth.adapter.query<{
+            email: string; displayName: string; emailVerified: number;
+        }>(
+            "SELECT email, display_name AS displayName, email_verified AS emailVerified FROM users WHERE id = ?",
+            [id],
         );
 
-        this.ctx.sendJson(res, { success: true, id: result.insertId });
+        if (rows.length === 0) {
+            this.ctx.sendError(res, "That account does not exist any more.", 404);
+
+            return;
+        }
+
+        const account = rows[0];
+        if (account.emailVerified !== 0) {
+            this.ctx.sendError(res, "That email address is already confirmed.", 409);
+
+            return;
+        }
+
+        // The account already exists, so the mail speaks of an administrator in general rather than naming the one
+        // who happened to request this link.
+        const sent = await EmailConfirmation.request(this.ctx, req, {
+            email: account.email,
+            purpose: ConfirmationReason.Activation,
+            displayName: account.displayName,
+        });
+
+        if (!sent) {
+            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+
+            return;
+        }
+
+        this.ctx.sendJson(res, { success: true });
     };
 
     public async handleUpdateUser(req: IncomingMessage, res: ServerResponse) {
@@ -120,7 +216,7 @@ export class AdminRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
             this.ctx.sendError(res, "id required");
@@ -137,10 +233,16 @@ export class AdminRoutes {
         }
 
         if (body.password) {
-            const passwordHash = await Auth.hashPassword(String(body.password));
+            const password = String(body.password);
+
+            if (password.length < 6) {
+                this.ctx.sendError(res, "Password must be at least 6 characters");
+
+                return;
+            }
 
             updates.push("password_hash = ?");
-            params.push(passwordHash);
+            params.push(await Auth.hashPassword(password));
         }
 
         if (updates.length === 0) {
@@ -169,7 +271,7 @@ export class AdminRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
             this.ctx.sendError(res, "id required");
@@ -206,8 +308,8 @@ export class AdminRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query(
-            "SELECT g.id, g.name, g.description, g.color, g.admin_id AS adminId," +
-            " COALESCE(NULLIF(u.display_name, ''), u.username) AS adminName," +
+            "SELECT g.id, g.name, g.description, g.color_index AS colorIndex, g.admin_id AS adminId," +
+            " COALESCE(NULLIF(u.display_name, ''), u.email) AS adminName," +
             " (g.password_hash IS NOT NULL) AS hasPassword," +
             " g.last_login AS lastLogin, g.created_at AS createdAt" +
             " FROM `groups` g LEFT JOIN users u ON u.id = g.admin_id ORDER BY g.name",
@@ -219,7 +321,7 @@ export class AdminRoutes {
                     id: g.id,
                     name: g.name,
                     description: g.description,
-                    color: g.color,
+                    colorIndex: g.colorIndex,
                     adminId: g.adminId,
                     adminName: g.adminName ?? undefined,
                     hasPassword: Boolean(g.hasPassword),
@@ -254,11 +356,9 @@ export class AdminRoutes {
         const body = await this.ctx.readJsonBody(req);
         const name = String(body.name ?? "").trim();
         const description = body.description !== undefined ? String(body.description).trim() : "";
-        const color = typeof body.color === "string" && body.color
-            ? body.color
-            : this.ctx.randomGroupColor();
+        const colorIndex = body.colorIndex === undefined ? 0 : TagPalette.optionalIndex(body.colorIndex);
         const password = typeof body.password === "string" && body.password ? body.password : undefined;
-        const adminId = body.adminId !== undefined ? Number(body.adminId) || null : null;
+        const adminId = body.adminId === undefined ? null : PortableIds.parsePortableId(body.adminId) ?? null;
 
         if (!name) {
             this.ctx.sendError(res, "Group name required");
@@ -266,13 +366,8 @@ export class AdminRoutes {
             return;
         }
 
-        const userCollision = await this.ctx.auth.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM users WHERE username = ?",
-            [name],
-        );
-
-        if ((userCollision[0]?.cnt ?? 0) > 0) {
-            this.ctx.sendError(res, "A user with this name already exists");
+        if (colorIndex === undefined) {
+            this.ctx.sendError(res, "Invalid colour index");
 
             return;
         }
@@ -293,20 +388,22 @@ export class AdminRoutes {
             passwordHash = await Auth.hashPassword(password);
         }
 
-        const result = await this.ctx.auth.adapter.insertReturningId(
-            "INSERT INTO `groups` (name, description, color, password_hash, admin_id)" +
-            " VALUES (?, ?, ?, ?, ?)",
-            [name, description, color, passwordHash, adminId],
-        );
+        const { id } = await PortableIds.withGeneratedIdRetry(async (groupId) => {
+            await this.ctx.auth.adapter.execute(
+                "INSERT INTO `groups` (id, name, description, color_index, password_hash, admin_id)" +
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                [groupId, name, description, colorIndex, passwordHash, adminId],
+            );
+        });
 
-        this.ctx.sendJson(res, { success: true, id: result.insertId, color });
+        this.ctx.sendJson(res, { success: true, id, colorIndex });
     };
 
     public async handleUpdateGroup(req: IncomingMessage, res: ServerResponse) {
         const user = this.ctx.getAuthUser(req);
 
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
             this.ctx.sendError(res, "id required");
@@ -314,8 +411,8 @@ export class AdminRoutes {
             return;
         }
 
-        const groupRow = await this.ctx.auth.adapter.query<{ admin_id: number | null; }>(
-            "SELECT admin_id FROM `groups` WHERE id = ?",
+        const groupRow = await this.ctx.auth.adapter.query<{ adminId: PortableId | null; }>(
+            "SELECT admin_id AS adminId FROM `groups` WHERE id = ?",
             [id],
         );
 
@@ -325,7 +422,7 @@ export class AdminRoutes {
             return;
         }
 
-        const isGroupAdmin = groupRow[0].admin_id === user?.userId;
+        const isGroupAdmin = groupRow[0].adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
             this.ctx.sendError(res, "Forbidden", 403);
@@ -346,11 +443,25 @@ export class AdminRoutes {
 
         const name = body.name !== undefined ? String(body.name).trim() : undefined;
         const description = body.description !== undefined ? String(body.description).trim() : undefined;
-        const color = body.color !== undefined ? String(body.color) : undefined;
+        const colorIndex = body.colorIndex === undefined ? undefined : TagPalette.optionalIndex(body.colorIndex);
         const password = body.password !== undefined
             ? (typeof body.password === "string" && body.password ? body.password : null)
             : undefined;
-        const adminId = body.adminId !== undefined ? (Number(body.adminId) || null) : undefined;
+        const adminId = body.adminId === undefined
+            ? undefined
+            : body.adminId === null ? null : PortableIds.parsePortableId(body.adminId);
+
+        if (body.adminId !== undefined && body.adminId !== null && adminId === undefined) {
+            this.ctx.sendError(res, "Invalid admin id");
+
+            return;
+        }
+
+        if (colorIndex === undefined && body.colorIndex !== undefined) {
+            this.ctx.sendError(res, "Invalid colour index");
+
+            return;
+        }
 
         if (adminId !== undefined) {
             if (!await this.ctx.auth.isUserInAdminGroup(user.userId)) {
@@ -360,24 +471,11 @@ export class AdminRoutes {
             }
         }
 
-        if (!name && description === undefined && color === undefined
+        if (!name && description === undefined && colorIndex === undefined
             && password === undefined && adminId === undefined) {
             this.ctx.sendError(res, "No fields to update");
 
             return;
-        }
-
-        if (name) {
-            const userCollision = await this.ctx.auth.adapter.query<{ cnt: number; }>(
-                "SELECT COUNT(*) AS cnt FROM users WHERE username = ?",
-                [name],
-            );
-
-            if ((userCollision[0]?.cnt ?? 0) > 0) {
-                this.ctx.sendError(res, "A user with this name already exists");
-
-                return;
-            }
         }
 
         const updates: string[] = [];
@@ -393,9 +491,9 @@ export class AdminRoutes {
             params.push(description);
         }
 
-        if (color !== undefined) {
-            updates.push("color = ?");
-            params.push(color);
+        if (colorIndex !== undefined) {
+            updates.push("color_index = ?");
+            params.push(colorIndex);
         }
 
         if (password !== undefined) {
@@ -443,7 +541,7 @@ export class AdminRoutes {
         }
 
         const body = await this.ctx.readJsonBody(req);
-        const id = body.id !== undefined ? Number(body.id) : undefined;
+        const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
             this.ctx.sendError(res, "id required");
@@ -462,7 +560,10 @@ export class AdminRoutes {
             return;
         }
 
-        await this.ctx.auth.adapter.execute("DELETE FROM `groups` WHERE id = ?", [id]);
+        const statements = await this.tagTransferStatements(id);
+        statements.push({ sql: "DELETE FROM `groups` WHERE id = ?", params: [id] });
+
+        await this.ctx.auth.adapter.executeTransaction(statements);
 
         this.ctx.sendJson(res, { success: true });
     };
@@ -471,17 +572,17 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         const body = await this.ctx.readJsonBody(req);
-        const groupId = body.groupId !== undefined ? Number(body.groupId) : undefined;
+        const groupId = PortableIds.parsePortableId(body.groupId);
 
         if (groupId === undefined) {
             return;
         }
 
-        const groupRow = await this.ctx.auth.adapter.query<{ admin_id: number | null; }>(
-            "SELECT admin_id FROM `groups` WHERE id = ?",
+        const groupRow = await this.ctx.auth.adapter.query<{ adminId: PortableId | null; }>(
+            "SELECT admin_id AS adminId FROM `groups` WHERE id = ?",
             [groupId],
         );
-        const isGroupAdmin = groupRow[0]?.admin_id === user?.userId;
+        const isGroupAdmin = groupRow[0]?.adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
             this.ctx.sendError(res, "Forbidden", 403);
@@ -489,7 +590,7 @@ export class AdminRoutes {
             return;
         }
 
-        const userId = body.userId !== undefined ? Number(body.userId) : undefined;
+        const userId = PortableIds.parsePortableId(body.userId);
 
         if (userId === undefined) {
             this.ctx.sendError(res, "userId and groupId required");
@@ -509,17 +610,17 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         const body = await this.ctx.readJsonBody(req);
-        const groupId = body.groupId !== undefined ? Number(body.groupId) : undefined;
+        const groupId = PortableIds.parsePortableId(body.groupId);
 
         if (groupId === undefined) {
             return;
         }
 
-        const groupRow = await this.ctx.auth.adapter.query<{ admin_id: number | null; }>(
-            "SELECT admin_id FROM `groups` WHERE id = ?",
+        const groupRow = await this.ctx.auth.adapter.query<{ adminId: PortableId | null; }>(
+            "SELECT admin_id AS adminId FROM `groups` WHERE id = ?",
             [groupId],
         );
-        const isGroupAdmin = groupRow[0]?.admin_id === user?.userId;
+        const isGroupAdmin = groupRow[0]?.adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
             this.ctx.sendError(res, "Forbidden", 403);
@@ -527,7 +628,7 @@ export class AdminRoutes {
             return;
         }
 
-        const userId = body.userId !== undefined ? Number(body.userId) : undefined;
+        const userId = PortableIds.parsePortableId(body.userId);
 
         if (userId === undefined) {
             this.ctx.sendError(res, "userId and groupId required");
@@ -565,19 +666,19 @@ export class AdminRoutes {
         const authUser = this.ctx.getAuthUser(req);
 
         const url = this.ctx.getRequestUrl(req);
-        const groupId = Number(url.searchParams.get("groupId"));
+        const groupId = PortableIds.parsePortableId(url.searchParams.get("groupId"));
 
-        if (!groupId) {
+        if (groupId === undefined) {
             this.ctx.sendError(res, "groupId required");
 
             return;
         }
 
-        const groupRow = await this.ctx.auth.adapter.query<{ admin_id: number | null; }>(
-            "SELECT admin_id FROM `groups` WHERE id = ?",
+        const groupRow = await this.ctx.auth.adapter.query<{ adminId: PortableId | null; }>(
+            "SELECT admin_id AS adminId FROM `groups` WHERE id = ?",
             [groupId],
         );
-        const isGroupAdmin = groupRow[0]?.admin_id === authUser?.userId;
+        const isGroupAdmin = groupRow[0]?.adminId === authUser?.userId;
 
         if (!authUser || (!(await this.ctx.auth.isUserInAdminGroup(authUser.userId)) && !isGroupAdmin)) {
             this.ctx.sendError(res, "Forbidden", 403);
@@ -586,11 +687,11 @@ export class AdminRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query(
-            `SELECT u.id, u.username, u.display_name
+            `SELECT u.id, u.email, u.display_name
          FROM users u
          JOIN user_groups ug ON u.id = ug.user_id
          WHERE ug.group_id = ?
-         ORDER BY u.username`,
+         ORDER BY u.email`,
             [groupId],
         );
 
@@ -598,7 +699,7 @@ export class AdminRoutes {
             members: rows.map((u) => {
                 return {
                     id: u.id,
-                    username: u.username,
+                    email: u.email,
                     displayName: u.display_name,
                 };
             }),
@@ -610,9 +711,9 @@ export class AdminRoutes {
         const url = this.ctx.getRequestUrl(req);
         const entityType = url.searchParams.get("entityType") ?? "";
         const entityIdStr = url.searchParams.get("entityId");
-        const entityId = entityIdStr !== null ? Number(entityIdStr) : null;
+        const entityId = PortableIds.parsePortableId(entityIdStr);
 
-        if (!entityType || entityId === null) {
+        if (!entityType || entityId === undefined) {
             this.ctx.sendError(res, "entityType and entityId required");
 
             return;
@@ -658,13 +759,27 @@ export class AdminRoutes {
 
         const body = await this.ctx.readJsonBody(req);
         const entityType = String(body.entityType ?? "");
-        const entityId = body.entityId !== undefined && body.entityId !== null
-            ? Number(body.entityId) : null;
+        const entityId = PortableIds.parsePortableId(body.entityId);
 
-        if (!isValidEntityType(entityType) || entityId === null) {
+        if (!isValidEntityType(entityType) || entityId === undefined) {
             this.ctx.sendError(res, "entityType and entityId required");
 
             return;
+        }
+
+        if (entityType === EntityType.SetList) {
+            const worldGroupId = await this.ctx.auth.getWorldGroupId();
+            const requested = Array.isArray(body.addGroups)
+                ? body.addGroups as Array<{ groupId: PortableId; }> : [];
+            const sharesWorld = requested.some((group) => {
+                return group.groupId === worldGroupId;
+            });
+
+            if (sharesWorld) {
+                this.ctx.sendError(res, "A set list cannot be shared with the World group.", 400);
+
+                return;
+            }
         }
 
         const isAdmin = await this.ctx.auth.isUserInAdminGroup(user.userId);
@@ -676,24 +791,205 @@ export class AdminRoutes {
             return;
         }
 
+        if (entityType === EntityType.SetList && !await this.checkSetListShare(res, entityId, body.addGroups)) {
+            return;
+        }
+
+        if (entityType === EntityType.Score && await this.withdrawsDemoAccess(entityId, body.removeGroups)) {
+            this.ctx.sendError(res,
+                "This score is in the demo catalog, so everybody may read it. Remove its Demo tag to withdraw that.",
+                409);
+
+            return;
+        }
+
+        if (entityType === EntityType.SetList) {
+            const revision = body.revision === undefined ? undefined : Number(body.revision);
+            const row = await SetListAccess.find(this.ctx.auth.adapter, entityId);
+
+            if (row === undefined) {
+                this.ctx.sendError(res, "Set list not found", 404);
+
+                return;
+            }
+
+            if (revision !== undefined && revision !== row.revision) {
+                this.ctx.sendJson(res, {
+                    error: "The set list was changed in the meantime.", conflict: true, revision: row.revision,
+                }, 409);
+
+                return;
+            }
+        }
+
         if (body.ownerId !== undefined) {
-            const newOwnerId = body.ownerId !== null ? Number(body.ownerId) : null;
+            const newOwnerId = body.ownerId === null ? null : PortableIds.parsePortableId(body.ownerId);
+
+            if (newOwnerId === undefined) {
+                this.ctx.sendError(res, "Invalid owner id");
+
+                return;
+            }
 
             await this.ctx.auth.setOwner(entityType, entityId, newOwnerId);
         }
 
-        if (Array.isArray(body.addGroups)) {
-            for (const g of body.addGroups as Array<{ groupId: number; writable: boolean; }>) {
-                await this.ctx.auth.addEntityGroup(entityType, entityId, g.groupId, g.writable);
-            }
-        }
-
         if (Array.isArray(body.removeGroups)) {
-            for (const g of body.removeGroups as Array<{ groupId: number; }>) {
+            for (const g of body.removeGroups as Array<{ groupId: PortableId; }>) {
                 await this.ctx.auth.removeEntityGroup(entityType, entityId, g.groupId);
             }
         }
 
+        if (Array.isArray(body.addGroups)) {
+            for (const g of body.addGroups as Array<{ groupId: PortableId; writable: boolean; }>) {
+                await this.ctx.auth.addEntityGroup(entityType, entityId, g.groupId, g.writable);
+            }
+        }
+
+        if (entityType === EntityType.SetList) {
+            const changed = body.ownerId !== undefined
+                || (Array.isArray(body.addGroups) && body.addGroups.length > 0)
+                || (Array.isArray(body.removeGroups) && body.removeGroups.length > 0);
+
+            // A changed audience is a changed list: the next edit has to see this revision.
+            if (changed) {
+                await this.ctx.auth.adapter.execute(
+                    "UPDATE set_lists SET revision = revision + 1 WHERE id = ?", [entityId],
+                );
+            }
+
+            const updated = await SetListAccess.find(this.ctx.auth.adapter, entityId);
+            this.ctx.sendJson(res, { success: true, revision: updated?.revision });
+
+            return;
+        }
+
         this.ctx.sendJson(res, { success: true });
     };
+
+    /**
+     * @param scoreId The score whose permissions change.
+     * @param removeGroups The `removeGroups` field of the request body.
+     *
+     * @returns Whether the request takes World read access away from a score in the demo catalog, which only removing
+     * its `Demo` tag may do.
+     */
+    private async withdrawsDemoAccess(scoreId: PortableId, removeGroups: unknown): Promise<boolean> {
+        if (!Array.isArray(removeGroups)) {
+            return false;
+        }
+
+        const worldGroupId = await this.ctx.auth.getWorldGroupId();
+        const removesWorld = (removeGroups as Array<{ groupId: PortableId; }>).some((group) => {
+            return group.groupId === worldGroupId;
+        });
+
+        return removesWorld && await DemoScores.isDemoScore(this.ctx.auth, scoreId);
+    }
+
+    /**
+     * Checks the audience a set list is about to gain: every named group has to exist, and no group may end up
+     * holding two lists of the same name. Its members pick their lists by that name, so a second one would be
+     * indistinguishable there.
+     *
+     * @param res The response to report a refusal to.
+     * @param listId The list whose audience changes.
+     * @param addGroups The `addGroups` field of the request body.
+     *
+     * @returns Whether the share may be stored.
+     */
+    private async checkSetListShare(res: ServerResponse, listId: PortableId, addGroups: unknown): Promise<boolean> {
+        if (!Array.isArray(addGroups) || addGroups.length === 0) {
+            return true;
+        }
+
+        const groupIds = Array.from(new Set((addGroups as Array<{ groupId: PortableId; }>).map((group) => {
+            return group.groupId;
+        })));
+
+        const placeholders = groupIds.map(() => {
+            return "?";
+        }).join(", ");
+        const existing = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            `SELECT id FROM \`groups\` WHERE id IN (${placeholders})`, [...groupIds],
+        );
+
+        if (existing.length !== groupIds.length) {
+            this.ctx.sendError(res, "Forbidden", 403);
+
+            return false;
+        }
+
+        const entry = await SetListAccess.load(this.ctx.auth.adapter, listId);
+        if (entry === undefined) {
+            this.ctx.sendError(res, "Set list not found", 404);
+
+            return false;
+        }
+
+        const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, entry.tag.name, groupIds,
+            listId);
+        if (conflicting !== undefined) {
+            this.ctx.sendError(res, `The group "${conflicting}" already holds a set list with that name.`, 409);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Builds the statements that hand the tags of a group over to the administrators, so that deleting the group
+     * does not take them with it. A tag whose name an existing global tag already uses is merged into it.
+     *
+     * @param groupId The group that is about to be deleted.
+     *
+     * @returns The statements to run inside the deletion's transaction.
+     */
+    private async tagTransferStatements(groupId: PortableId): Promise<IDbStatement[]> {
+        const statements: IDbStatement[] = [];
+        const tags = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
+            "SELECT id, name FROM tags WHERE owner_group_id = ?", [groupId],
+        );
+
+        for (const tag of tags) {
+            const globalRows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+                "SELECT id FROM tags WHERE owner_user_id IS NULL AND owner_group_id IS NULL AND name = ?", [tag.name],
+            );
+
+            if (globalRows.length === 0) {
+                // The scope column mirrors the owner, which is what the unique key over the name runs on.
+                statements.push({
+                    sql: "UPDATE tags SET owner_group_id = NULL, name_group_scope = '' WHERE id = ?",
+                    params: [tag.id],
+                });
+
+                continue;
+            }
+
+            // The assignments move to the global tag; the ones it already has are dropped as duplicates.
+            statements.push({
+                sql: "UPDATE IGNORE score_tags SET tag_id = ? WHERE tag_id = ?", params: [globalRows[0].id, tag.id],
+            });
+            statements.push({ sql: "DELETE FROM score_tags WHERE tag_id = ?", params: [tag.id] });
+            statements.push({ sql: "DELETE FROM tags WHERE id = ?", params: [tag.id] });
+        }
+
+        return statements;
+    }
+
+    /**
+     * @param userId The administrator who creates an account.
+     *
+     * @returns The name to mention in the mail that announces the account, or undefined when the row is gone.
+     */
+    private async creatorName(userId: PortableId): Promise<string | undefined> {
+        const rows = await this.ctx.auth.adapter.query<{ displayName: string; email: string; }>(
+            "SELECT display_name AS displayName, email FROM users WHERE id = ?",
+            [userId],
+        );
+        const name = rows[0] as { displayName: string; email: string; } | undefined;
+
+        return name === undefined ? undefined : (name.displayName.trim() || name.email);
+    }
 }

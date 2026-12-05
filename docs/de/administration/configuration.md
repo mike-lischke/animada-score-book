@@ -8,9 +8,9 @@ Das Backend liest eine Datei, `backend-config.json`, aus dem Verzeichnis, in dem
 | ---------------------- | --------------- | -------------------------------------------------------------------------------------- |
 | `host`                 | `0.0.0.0`       | Interface, an dem der Prozess lauscht                                                  |
 | `port`                 | `3100`          | Port, an dem er lauscht                                                                |
-| `database.engine`      | `mysql`         | Eines von `mysql`, `mariadb`, `postgres`                                               |
+| `database.engine`      | `mysql`         | `mysql` oder `mariadb`; andere Werte machen die Konfiguration ungültig                 |
 | `database.host`        | leer            | Datenbankserver                                                                        |
-| `database.port`        | `0`             | Datenbankport; ausdrücklich setzen (`3306` für MySQL/MariaDB, `5432` für PostgreSQL)   |
+| `database.port`        | `0`             | Datenbankport; ausdrücklich setzen, üblicherweise `3306`                              |
 | `database.database`    | leer            | Datenbankname                                                                          |
 | `database.user`        | leer            | Datenbankkonto                                                                         |
 | `database.password`    | leer            | Passwort dieses Kontos                                                                 |
@@ -18,9 +18,17 @@ Das Backend liest eine Datei, `backend-config.json`, aus dem Verzeichnis, in dem
 | `allowedOrigins`       | keiner          | Origins, die CORS-Header erhalten                                                      |
 | `trustProxy`           | `false`         | Ob weitergeleiteten Headern eines Proxys getraut wird                                  |
 | `registration.enabled` | `false`         | Ob `?action=register` Konten anlegen darf                                              |
-| `demo.scoreIds`        | leer            | Partituren, die eine Demo ohne Sitzung öffnen darf, in der Reihenfolge des Headers     |
+| `mail.host`            | leer            | SMTP-Server; für das Anlegen von Konten erforderlich                                  |
+| `mail.port`            | `587`           | SMTP-Port                                                                             |
+| `mail.secure`          | `false`         | Implizites TLS bei true (meist Port 465), sonst STARTTLS                               |
+| `mail.user`            | leer            | SMTP-Konto                                                                            |
+| `mail.password`        | leer            | SMTP-Passwort                                                                         |
+| `mail.from`            | leer            | Absenderadresse; für das Anlegen von Konten erforderlich                               |
+| `mail.publicUrl`       | nicht gesetzt   | Öffentliche Basis-URL für Bestätigungslinks; sonst aus der Anfrage abgeleitet           |
 
-Die Beispieldatei `backend-config.example.json` im Paket listet alle mit diesen Standardwerten. Kopiere sie und passe den Datenbankblock an; das [Installationskapitel](installation.md) zeigt eine minimale Konfiguration.
+Kopiere `backend-config.example.json` und passe Datenbank und Mail-Konfiguration an.
+Die Vorlage enthält eine Beispiel-Absenderadresse, die du ersetzen musst.
+Das [Installationskapitel](installation.md) zeigt eine Konfiguration.
 
 Der Installationsdialog im Browser zeigt diese Werte nur an. Sie zu ändern bedeutet, die Datei zu bearbeiten und den Prozess neu zu starten.
 
@@ -34,26 +42,51 @@ Alle Werte außer `soundLibPath` lassen sich aus der Umgebung überschreiben. Di
 | `PORT`                 | `port`                 | Port, als Zahl                                                   |
 | `ALLOWED_ORIGINS`      | `allowedOrigins`       | Kommagetrennte Liste, umgebende Leerzeichen werden entfernt      |
 | `TRUST_PROXY`          | `trustProxy`           | Nur der Wert `true` aktiviert es                                 |
-| `DB_ENGINE`            | `database.engine`      | Ignoriert, wenn es keiner der drei bekannten Engines ist         |
+| `DB_ENGINE`            | `database.engine`      | Nur `mysql` oder `mariadb`; eine unbekannte Engine ist ein Fehler |
 | `DB_HOST`              | `database.host`        |                                                                  |
 | `DB_PORT`              | `database.port`        | Als Zahl                                                         |
 | `DB_NAME`              | `database.database`    |                                                                  |
 | `DB_USER`              | `database.user`        |                                                                  |
 | `DB_PASSWORD`          | `database.password`    |                                                                  |
 | `REGISTRATION_ENABLED` | `registration.enabled` | Nur der Wert `true` öffnet die Registrierung                     |
-| `DEMO_SCORE_IDS`       | `demo.scoreIds`        | Kommagetrennte Partitur-IDs; ungültige Einträge werden verworfen |
+| `MAIL_HOST`            | `mail.host`            | SMTP-Server                                                      |
+| `MAIL_PORT`            | `mail.port`            | SMTP-Port als Zahl                                               |
+| `MAIL_SECURE`          | `mail.secure`          | Nur `true` aktiviert implizites TLS                              |
+| `MAIL_USER`            | `mail.user`            | SMTP-Konto                                                       |
+| `MAIL_PASSWORD`        | `mail.password`        | SMTP-Passwort                                                    |
+| `MAIL_FROM`            | `mail.from`            | Absenderadresse                                                  |
+| `MAIL_PUBLIC_URL`      | `mail.publicUrl`       | Öffentliche Basis-URL für Bestätigungslinks                       |
 | `JWT_SECRET`           | —                      | Erforderlich; siehe unten                                        |
 
 ## Registrierung und der Demo-Katalog
 
-Zwei optionale Einstellungen entscheiden, was ein Besucher ohne Sitzung tun darf:
+`registration.enabled` erlaubt öffentliche Registrierung mit E-Mail-Adresse und Passwort. Standard ist `false`.
+Die Registrierung sendet einen Bestätigungslink; erst nach der Bestätigung wird das Konto angelegt.
+SMTP ist auch bei geschlossener Registrierung nötig: Der erste Administrator und von Administratoren angelegte
+Konten benötigen ebenfalls eine Bestätigungsmail.
 
-- `registration.enabled` öffnet die öffentliche Aktion `register`, die aus Benutzername und Passwort ein Konto anlegt. Standard ist `false`, und nur der Wert `true` aktiviert sie. Das Beispiel einer kombinierten Auslieferung schaltet sie ein; eine Installation nur der Anwendung bleibt geschlossen, bis ihr Betreiber sie freigibt.
-- `demo.scoreIds` listet die Partituren, die eine Demo öffnen darf, in der Reihenfolge der Auswahlliste im Header. Der erste Eintrag ist das, was ein erster Demo-Start öffnet. Eine leere Liste schaltet den Katalog ab, und eine Demo beginnt dann mit einem leeren Takt.
+Eine Demo bietet nur diese Partituren an: Das Zuweisen des eingebauten Tags `Demo` veröffentlicht eine Partitur,
+indem es der Gruppe `World` Lesezugriff gewährt; `listDemoScores` veröffentlicht die IDs und Namen dieser Partituren,
+und `getScore` prüft wie bei jeder anderen Partitur die gewöhnlichen Berechtigungszeilen. Das Entfernen des Tags nimmt
+die `World`-Freigabe wieder zurück. Jede Partitur außerhalb des Katalogs bleibt dort, wohin die Berechtigungen sie
+stellen, für einen Aufrufer ohne Sitzung also bei den `World`-Freigaben.
 
-Eine Demo bietet nur diese Partituren an: `listDemoScores` veröffentlicht ihre IDs und Namen, und `getScore` gewährt ohne Sitzung Lesezugriff auf eine ID aus der Liste, unabhängig von den Berechtigungszeilen. Jede andere Partitur bleibt dort, wohin die Berechtigungen sie stellen, für einen Aufrufer ohne Sitzung also bei den `World`-Freigaben.
+Der Demo-Katalog wird über Tags verwaltet, nicht über konfigurierte IDs. `demo.scoreIds` und `DEMO_SCORE_IDS` werden
+nicht mehr verwendet. Ohne verwendbare Demo-Partituren öffnet die Anwendung einen leeren Takt.
 
-Einen Katalog, den es nicht ausliefern kann, benennt der Server: Eine leere Liste erzeugt einen Hinweis beim Start, und konfigurierte IDs ohne passende Partitur werden als fehlend gemeldet.
+## Bestätigungsmail
+
+Konfiguriere `mail.host`, `mail.from` und die SMTP-Zugangsdaten deines Anbieters. Verwende für STARTTLS Port 587 mit
+`secure: false`, für implizites TLS den passenden Port mit `secure: true`.
+Setze `mail.publicUrl` auf die öffentlich erreichbare Anwendungsadresse, wenn die aus der Anfrage abgeleitete
+Adresse ungeeignet ist. Der Link muss für den Empfänger erreichbar sein, nicht nur für den Backend-Rechner.
+
+Bestätigungslinks gelten 24 Stunden und sind nur einmal verwendbar. Ein von einem Administrator angelegtes Konto
+wählt sein Passwort auf der Bestätigungsseite. Registrierung und Ersteinrichtung liefern das Passwort bereits mit.
+Die Seite wird vom Backend ausgeliefert und braucht keine separate Website.
+
+Fehlende Mail-Konfiguration verweigert das Anlegen mit Status 503. Zustellfehler werden mit Status 502 gemeldet,
+nicht als erfolgreiche Registrierung behandelt.
 
 ## Das JWT-Secret
 
@@ -63,7 +96,7 @@ Wird das Secret ersetzt, werden alle Token ungültig, die mit dem alten ausgeste
 
 ## Datenbankeinstellungen
 
-- `engine` wählt den Adapter. `mysql` und `mariadb` teilen einen Adapter; `postgres` nutzt den anderen.
+- `mysql` und `mariadb` teilen einen Adapter und SQL-Dialekt. PostgreSQL wird nicht unterstützt.
 - `host`, `port`, `database`, `user` und `password` werden unverändert an diesen Adapter übergeben, die Datenbank muss
   also bereits existieren, zusammen mit einem Konto, das Tabellen, Indizes und Fremdschlüssel darin anlegen darf.
 - Beim Start prüft das Backend die Verbindung. Gelingt sie, wendet es die ausstehenden Migrationen aus `migrations/` an,

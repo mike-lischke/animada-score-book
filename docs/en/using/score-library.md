@@ -1,43 +1,100 @@
 # The Score Library
 
-The Score Library is the drawer that holds every score you can reach. It organizes scores in folders, opens them for playback and editing, hands out share links, and shows who may change an entry.
+The Score Library opens a collection of score cards in the `Scores and Repertoires` dialog. Use tags and title search
+to find a piece, or select a set list to see a concert's running order. There is no folder tree.
 
 ## Opening the Library
 
-Press the `Score Library` button in the header. The library opens over the score area, so the score stays loaded while you browse. Press `Escape` or click outside the drawer to close it.
+Press `Score Library` in the header. The current score stays loaded behind the modal dialog. `Escape`, the close
+button or a click on the backdrop closes it. Each opening refreshes the collection from the backend.
 
-The drawer's title row carries the `Add New Folder` button, which creates a folder at the top level.
+![The Scores and Repertoires dialog with the filter field, the set list chips and the first score cards](../../images/en/library/collection.png)
 
-![Score Library with two opened folders and their scores](../../images/en/library/library-tree.png)
+*The collection over the open score: the filter field with the score count, `Active set list` with `All Scores`, and
+the score cards; the first card has its `Lineup` expanded.*
 
-*The drawer over the score: folders, their scores, and the globe that marks an entry shared with `World`.*
+## Browsing Score Cards
 
-On a phone the drawer takes most of the width, and the score stays dimmed behind it:
+Each card shows the title, tags, permission indicators and read-only badges for tempo, meter, bar count and duration.
+`Lineup` expands the instruments and their individual voices; repeated instruments remain separate tracks.
+Click the title to open the score and close the collection.
 
-![The Score Library on a phone](../../images/en/library/mobile-library.png)
+The card actions include `Edit Tags`, `Copy Score URL`, `Group Access` and `Remove Score`, where permitted.
+Read-only access never becomes write access merely because a button is visible.
 
-*The library on a 390 pixel wide screen: the title row, the folders, and the row menus stay reachable.*
+On a phone the dialog fills the screen and the cards stack in one column. Long titles are shortened so the card
+actions stay reachable.
 
-## Browsing Folders and Scores
+![The collection on a phone with stacked score cards](../../images/en/library/mobile-collection.png)
 
-Every row shows an icon, the entry name, a permission indicator when the entry is special, and a menu button at its right end:
+*The collection on a phone: the set list chips scroll sideways, and each card keeps its actions next to the title.*
 
-- **Folders** have a closed or open folder icon and hold other folders and scores.
-- **Scores** have a music icon.
-- Rows in a loading state show a progress indicator until their contents arrive.
+## Filtering with Tags and Titles
 
-![The row menu of a score](../../images/en/library/score-menu.png)
+Pick existing tags in the filter field and type text to search titles. Every condition within one row must match:
+two tags and a title fragment mean **tag A AND tag B AND title contains the text**.
+`Add a further tag group` adds an alternative row. The rows are combined with **OR**.
+For example, one row with Caixa and another with Repinique finds scores with either instrument.
 
-*The menu of a score row: `Load Score`, `Copy Score URL`, `Remove Score`, and `Group Access`.
+![Two filter rows: Carnival and Caixa in the first, Beginner in the second](../../images/en/library/tag-filter.png)
 
-Double-click a score, or choose `Load Score` from its menu, to open it. The drawer closes and the score replaces the one currently loaded.
+*Two tag groups: scores tagged both `Carnival` and `Caixa`, or scores tagged `Beginner`. `Reset` clears both rows.*
 
-## Creating Folders
+`Reset` clears the manual filter. While a set list is selected, the manual filter narrows that list rather than
+switching back to all scores. An unavailable or refused tag produces an explicit message instead of silently
+returning a wider result; remove it or choose `Reset filter`.
 
-- `Add New Folder` in the library title row creates a top-level folder.
-- `Add New Sub Folder` in a folder's menu creates a folder inside it.
+## Assigning Tags
 
-Both open the `Add New Folder` dialog with a single `Name` field. An empty name is ignored.
+Use `Edit Tags` on a score card to add existing tags or remove assignments. Instrument tags are maintained
+automatically from the score's instrumentation. The picker only offers tags the signed-in user may use; identical
+names are distinguished by their owner scope.
+
+Tags and score permissions are independent. Sharing a tag does not make its scores readable, and being able to read
+a score does not reveal private tags. Creating ordinary tags is administrator-only through the backend API;
+the card and filter pickers select existing tags, not new ones.
+
+The built-in `Demo` tag is a publication action: only the score owner or an administrator may add or remove it.
+Adding it also grants `World` read access and puts the score in the demo catalog. Removing it removes that World
+grant, including one that existed before publication; other group grants stay unchanged. While the tag is present,
+the permission editor cannot remove World access independently.
+
+## Set Lists and Running Order
+
+`Active set list` starts with `All Scores` and lists the set lists you may read, with their readable score counts.
+Selecting a list shows its shared running order and any pauses or announcements between scores.
+
+![The Summer Concert set list with an announcement before the first score](../../images/en/library/set-list.png)
+
+*`Summer Concert` selected: the running order starts with an announcement, and a score can carry a description such
+as the call that starts the groove.*
+
+Administrators can create a list with `Add set list`. Its dedicated tag determines membership: assigning that tag
+adds a score; removing it takes the score out. No copy of the score is created.
+Owners and administrators may edit, rename, delete and share the list. Group sharing is read-only, never public
+through `World`, and grants no access to the member scores themselves.
+
+To prepare a running order:
+
+1. Select the list and press `Edit`.
+2. Tick score cards on the left to add or remove members.
+3. Arrange the entries in the editor using its move controls or drag-and-drop.
+4. Add descriptions or icons to scores, and insert elements for announcements, breaks or instrument changes.
+   Elements can carry a duration entered in minutes.
+5. Leave editing with the same switch. Choose `Save Changes`, `Ignore Changes` or `Stay in Edit Mode`.
+
+![The set list editor with score cards on the left and the running order on the right](../../images/en/library/set-list-editor.png)
+
+*Editing `Summer Concert`: ticked cards on the left are members; on the right the running order with move and remove
+buttons, `Edit` for descriptions, and `Insert element` to drag in an announcement or a break.*
+
+![The confirmation asking whether to save the set list before leaving edit mode](../../images/en/library/set-list-save-prompt.png)
+
+*Leaving edit mode with unsaved changes asks what to do with them.*
+
+Unsaved changes remain drafts until saved. If another session changed the list, the backend refuses a stale update
+instead of overwriting the newer order. Unreadable scores are not disclosed to readers and retain their saved slots;
+new members are appended deterministically.
 
 ## Creating a Score
 
@@ -57,30 +114,35 @@ The dialog remembers the time signature, tempo, bar count, and instrument select
 
 *`New Song` with `Tamborim`, `Repinique`, and `Caixa` selected; `Create` starts the score, `Cancel` leaves the current one untouched.*
 
-A new score exists only in your browser at this point. The first `Save Score` creates the entry in the library, at the top level, and from then on the score is served by the backend like any other.
+A new score exists only in your browser at this point. The first `Save Score` creates its entry in the collection.
+Creating from the collection can carry the active filter's tags into the new score where assignment is permitted.
 
 `New Score` is disabled while edit mode is active, because leaving edit mode is what saves and unlocks the current score.
 
 ## Importing a Score
 
-A folder's menu opens `Import Score` with a single `Score URL` field. It accepts a BananaDrum share link (`https://<host-name>/?t=...`) and is pre-filled from the clipboard when the clipboard holds a URL. The import creates a new score inside that folder, named after the link's `t` parameter, or `Imported Score` when the parameter is missing.
+`Import Score` in the collection asks for a `Score URL`. It accepts a BananaDrum share link and can pre-fill the URL
+from the clipboard. The new score uses the link's `t` title, or `Imported Score` without one. The collection refreshes
+after import; the import does not change the server identity of the score already open in the editor.
 
-![The Import Score dialog](../../images/en/library/import-score.png)
+![The Import Score dialog with a BananaDrum link](../../images/en/library/import-score.png)
 
-*`Import Score` asks for one URL; `OK` imports it into the folder the menu belongs to.*
+*`Import Score` with a BananaDrum link in `Score URL`; `OK` imports it into the collection.*
+
+BananaDrum can store a subdivision over all the notes of an earlier subdivision. The importer resolves the replaced
+layer to the same rhythm rather than inventing a nested subdivision. Empty pulses after subdivisions keep their
+correct rest durations. Previously imported scores are not repaired automatically; import the source URL again.
 
 ## Sharing a Score
 
 `Copy Score URL` in a score's menu copies a link of the form `https://<host>/?score=<id>` and confirms it with `Score URL copied to clipboard.` The link opens the score directly; whether the recipient can open it depends on the permissions described below.
 
-## Renaming and Removing Entries
+## Renaming and Removing Scores
 
-- `Rename Folder` opens a dialog with the current name as its starting value. Renaming a score happens through its title
-  while edit mode is active.
-- `Remove Folder` removes a folder, but only while it is empty.
-- `Remove Score` deletes a score.
-
-Removal asks for confirmation with the entry name, the buttons `Delete` and `Cancel`, and two hints: the action cannot be undone, and you should export the content if you want to keep a copy. Export the score as PDF or MP3 before removing it if you may need it again.
+Rename a score through its title in edit mode. `Remove Score` deletes it after confirmation and cannot be undone.
+Take a [content archive or database backup](../administration/backup-restore-upgrades.md) if you need an editable
+copy later; a PDF or MP3 preserves the output, not the editable arrangement.
+Deleting a set list removes the list, not its scores.
 
 ## Permission Indicators
 
@@ -96,14 +158,12 @@ Owners and administrators get a `Group Access` tooltip on the indicator and can 
 
 ## The Group Access Editor
 
-`Group Access` in a row's menu opens the editor for that entry:
+`Group Access` on a card opens the editor for that score:
 
-- The header names the owner, or `Inherited` when the entry takes its permissions from its parent.
+- The header names the owner.
 - `Read` and `Write` list the groups that hold that access; each chip can be removed again.
 - `Groups` lists the remaining groups. Drag a group onto `Read` or `Write` to grant access.
 - `Write` always includes read access, and the editor keeps the `World` group read-only.
-- `Reset Children`, available on folders, removes the explicit permissions of every folder and score below that folder,
-  so all of them inherit again. The folder itself keeps its own permissions.
 
 ![The Group Access editor with World in Read](../../images/en/library/group-access.png)
 
@@ -116,7 +176,7 @@ Owners and administrators get a `Group Access` tooltip on the indicator and can 
 The backend decides, not the browser:
 
 - **Read access** lets you open, play, print, and export a score, and it is enough to edit it in this browser.
-- **Write access** is required to save a score, to remove entries, and to create folders or imports inside a folder.
+- **Write access** is required to save or remove an existing score. Creation and import require a signed-in session.
 - **Ownership** adds the `Group Access` editor.
 - **Administrators** may manage and remove every entry and every permission.
 - **Callers without a session** see every entry in the `World` group and nothing else. They have no library at all: the header of a demo offers the curated catalog instead, and only a direct `?score=<id>` link reaches a score that `World` grants.

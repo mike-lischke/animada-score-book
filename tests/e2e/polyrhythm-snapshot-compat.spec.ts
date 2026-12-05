@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { tryParsePackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { bateriaInstrumentKeys } from "../instrument-ids.js";
 import {
     beijaFlorImportPath, beijaFlorTitle, beijaFlorDisplayedTitle, expectImportedPolyrhythmSong, expectPlaybackToMove,
     readStoredCurrentScore, routeApi,
@@ -22,7 +23,7 @@ test.describe("Snapshot compatibility polyrhythm flow", () => {
         await expectImportedPolyrhythmSong(page);
 
         const storedCurrentScore = await readStoredCurrentScore(page);
-        const storedSnapshot = tryParsePackedArrangement(storedCurrentScore);
+        const storedSnapshot = tryParsePackedArrangement(storedCurrentScore, bateriaInstrumentKeys);
         expect(storedSnapshot).toBeDefined();
 
         expect(storedSnapshot!.version).toBe(arrangementSnapshotVersion);

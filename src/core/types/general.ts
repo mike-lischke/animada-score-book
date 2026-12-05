@@ -4,6 +4,7 @@
  */
 
 import type { ISoundStyleMeta, ISbDmInstrument, INoteArticulation } from "../ScoreBookDataModel.js";
+import type { PortableId } from "../../supplement/PortableIds.js";
 
 export interface IRect {
     x: number;
@@ -168,7 +169,7 @@ export interface IArrangementSnapshot {
     tracks: ITrackSnapshot[];
 
     /** The database score ID, if this arrangement is backed by a DB score. */
-    scoreId?: number;
+    scoreId?: PortableId;
 
     /** Feature-owned extension data, keyed by chunk name. See {@link IArrangementExtensions}. */
     extensions?: IArrangementExtensions;
@@ -176,7 +177,9 @@ export interface IArrangementSnapshot {
 
 export interface ITrackSnapshot {
     id: number;
-    instrumentId: string;
+
+    /** The portable ID of the instrument the track plays. */
+    instrumentId: PortableId;
     measures: ITrackPieceSnapshot[];
 }
 

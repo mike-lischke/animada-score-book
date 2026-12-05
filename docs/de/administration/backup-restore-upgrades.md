@@ -6,7 +6,7 @@ Alles, was sich nicht neu erzeugen lässt, liegt in der Datenbank oder in den Da
 
 | Ort                | Inhalt                                                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Datenbank          | Ordner, Partituren (englisch: score) und ihr Inhalt, Benutzer, Gruppen, Gruppenmitgliedschaften, Berechtigungsfreigaben, die Migrationshistorie und das Login-Audit |
+| Datenbank          | Partituren, Set-Listen, Instrumente, Tags, Benutzer, Gruppen, Mitgliedschaften, Freigaben, Migrationshistorie und Login-Audit |
 | `public/uploads`   | Dateien, die über den Endpunkt für Instrumentenbilder hochgeladen wurden                                                                                            |
 | Browser            | Oberflächeneinstellungen, die aktuelle Partitur als lokale Kopie und die Auswahl                                                                                    |
 | deployment package | Anwendung, Musikfonts, Klangsamples und Migrationen — jederzeit ersetzbar                                                                                           |
@@ -23,19 +23,79 @@ MySQL oder MariaDB:
 mysqldump --single-transaction --routines --triggers -u animada -p animada > animada-$(date +%F).sql
 ```
 
-PostgreSQL:
-
-```bash
-pg_dump -U animada -Fc animada > animada-$(date +%F).dump
-```
-
-Beide Befehle enthalten das Schema, die Daten und die Tabelle `migration_history`, auf die sich der nächste Start verlässt. `--single-transaction` hält einen MySQL-Dump konsistent, ohne die Tabellen zu sperren, solange sie InnoDB nutzen.
+Der Dump enthält Schema, Daten und `migration_history`, worauf sich der nächste Start verlässt.
+`--single-transaction` hält ihn ohne Sperren von InnoDB-Tabellen konsistent. Unterstützt werden nur MySQL und MariaDB.
 
 Kopiere auch das Upload-Verzeichnis, wenn je Dateien hochgeladen wurden:
 
 ```bash
 tar -czf animada-uploads-$(date +%F).tar.gz public/uploads
 ```
+
+## Inhaltsarchive
+
+Ein Administrator kann den Inhalt einer Installation als eine einzelne JSON-Datei in eine andere laufende
+Installation übernehmen, ohne Datenbank-Dump. Der Eintrag `Backup & Restore` im Benutzermenü öffnet den Ablauf; das
+Backend prüft die Administratorrolle bei jedem Aufruf.
+
+Ein Archiv enthält Partituren mit ihrem gepackten Inhalt, Set-Listen mit ihrer Laufreihenfolge, Gruppen, Instrumente,
+Tags, Tag-Zuordnungen und Berechtigungen. Es enthält **keine Konten**, keine Mitgliedschaften, keine Passwörter, keine
+Sitzungen, keine Score-Sperren und keine Dateien aus `public/uploads`; es kann also keinen Login wiederherstellen und
+niemanden zum Administrator machen.
+
+![Der Dialog Backup & Restore mit den Karten Export und Restore](../../images/en/administration/backup-restore.png)
+
+*`Export` speichert das Archiv; `Restore` nimmt eine Datei und die wiederherzustellenden Bereiche entgegen.
+`Preview Restore` bleibt deaktiviert, bis eine Datei gewählt ist.*
+
+### Exportieren
+
+Wähle `Save Archive`. Das Backend liest alle Bereiche auf einem konsistenten Datenbank-Snapshot, die Datei
+beschreibt also einen einzigen Zeitpunkt. Ein Archiv ist auf 256 MiB und 500 000 Datensätze pro Bereich begrenzt.
+
+### Wiederherstellen
+
+1. Wähle die Archivdatei und die Bereiche, die wiederhergestellt werden sollen; voreingestellt sind alle.
+2. Wähle `Preview Restore`. Sobald das Ergebnis bereitsteht, scrollt der Dialog dorthin.
+   Eine Tabelle zeigt je Bereich, wie viele Objekte angelegt, wiederverwendet oder gebunden
+   würden. Zähler zeigen die gesamte Objektzahl und die Zahl der anzulegenden Objekte sowie die ungelösten
+   blockierenden Konflikte; Hinweise erscheinen unterhalb der Tabelle. Objekte, die eine Auswahl mit sich zieht,
+   stehen mit dem Objekt zusammen, das sie angefordert hat, damit eine Set-Liste die mitgebrachten Partituren und
+   Tags erklärt. Beim Vorschauen wird nichts geschrieben.
+
+   ![Die Vorschau der Wiederherstellung mit Zählern je Bereich, Abhängigkeiten und einem Hinweis](../../images/en/administration/backup-restore-preview.png)
+
+   *Die Vorschau eines Archivs mit zwei Partituren: Ihre Tag-Zuordnungen stehen als Abhängigkeiten in der Liste, und
+   ein Hinweis erklärt, dass ein Instrument-Tag an den vorhandenen gebunden wird.*
+
+3. Ein blockierender Konflikt nennt Name und ID des Objekts und erklärt den nächsten Schritt. Wo eine Bindung möglich
+   ist, wähle `Use destination object`; die Vorschau aktualisiert sich automatisch. Gleiche Namen begründen keine
+   Identität. Ein Tag, dessen
+   Instrument im Ziel bereits einen Tag hat, wird automatisch daran gebunden, weil die Datenbank nur einen Tag pro
+   Instrument führt.
+4. `Apply Confirmed Plan` fragt nach einer Bestätigung und schreibt dann alles in einer Transaktion. Hat sich das Ziel
+   seit der Vorschau geändert, wird das Anwenden als veraltet abgelehnt und eine neue Vorschau verlangt. Ein Fehler
+   rollt die gesamte Wiederherstellung zurück.
+
+   ![Die Ergebniskarte nach einer abgeschlossenen Wiederherstellung](../../images/en/administration/backup-restore-result.png)
+
+   *Nach dem Anwenden listet `Result` je Bereich, wie viele Objekte angelegt, wiederverwendet und gebunden wurden.*
+
+Admins und World stammen aus der Zielinstallation und lassen sich weder importieren noch binden. Enthält ein älteres
+Archiv die passenden Systemgruppen als Datensätze, weist die Vorschau darauf hin, dass stattdessen die Gruppen der
+Zielinstallation verwendet werden. Stimmen reservierter Name und ID einer Gruppe nicht überein, bleibt das ein
+Konflikt; korrigiere ihn an der Quelle, bevor du ein neues Archiv erstellst.
+
+Importierte Partituren und Set-Listen gehören dem Administrator, der das Archiv anwendet; ein zuvor privater Tag wird
+für dieses Konto privat. Vorhandener Inhalt wird nie überschrieben, und derselbe Plan lässt sich nicht zweimal
+anwenden.
+
+### Was ein Inhaltsarchiv nicht ist
+
+Es ergänzt einen Datenbank-Dump, es ersetzt ihn nicht. Es enthält kein Schema, keine Migrationshistorie, kein
+Login-Audit, keine Sitzungen, keine Score-Sperren und keine hochgeladenen Bilder, und es kann eine beschädigte
+Installation nicht reparieren. Das Ziel muss eine laufende Installation mit einem Administrator, den eingebauten
+Gruppen Admins und World sowie den Deployment-Dateien sein.
 
 ## Wiederherstellen
 
@@ -44,7 +104,6 @@ tar -czf animada-uploads-$(date +%F).tar.gz public/uploads
 
    ```bash
    mysql -u animada -p animada < animada-2026-10-27.sql
-   pg_restore -U animada -d animada animada-2026-10-27.dump
    ```
 
 3. Stelle `public/uploads` neben der Anwendung wieder her.
@@ -62,8 +121,7 @@ Das Backend wendet das Schema selbst an:
 - Beim Start legt es `migration_history` an oder liest sie und wendet jede Datei aus `migrations/` an, die es noch nicht
   aufgezeichnet hat, in der Reihenfolge der Dateinamen.
 - Jede angewendete Datei wird mit ihrer SHA-256-Checksumme gespeichert.
-- Eine Migrationsdatei kann Abschnitte mit `-- @mysql` und `-- @postgres` tragen; der Runner führt nur die Abschnitte für
-  die konfigurierte Engine aus, plus alles außerhalb solcher Markierungen.
+- SQL-Dateien nutzen den gemeinsamen Dialekt von MySQL und MariaDB, ohne enginespezifische Abschnitte.
 - Ausstehende Migrationen laufen direkt nach dem Start des Prozesses, bevor er Anfragen annimmt. Das Protokoll listet
   sie, und `Backend initialised: …` erscheint, sobald das Schema bereit ist.
 
@@ -78,7 +136,28 @@ Drop the branch database and restart the server to re-apply all migrations.
 
 Es gibt keine Down-Migrationen und keinen Reparaturschritt. Die einzigen Wege vorwärts sind das Wiederherstellen eines Backups, das zum Code passt, oder ein Neuaufbau der Datenbank, der jeden Benutzer und jede Partitur verliert. Deshalb wird `migrations/` als append-only behandelt.
 
-## Zwischen Releases aktualisieren
+## Die 3.0.0-Baseline und ältere Repository-Versionen
+
+**3.0.0 ist die erste Version, die als installierte Auslieferung betrachtet wird.**
+Es gibt keine unterstützten Installationen vor 3.0.0. Die vorherigen Schemaänderungen wurden weitgehend in
+`migrations/00000000T000000_baseline.sql` zusammengefasst; spätere Migrationsdateien ergänzen diese Baseline.
+Sie bilden keine Upgrade-Kette von älteren Repository-Versionen.
+
+Wenn du einen älteren Tag oder Commit aus dem Repository betrieben hast, musst du **vor dem Start von 3.0.0 die
+gesamte Anwendungsdatenbank leeren**. Alle alten Tabellen, Daten und `migration_history` müssen entfernt werden.
+Nur Datensätze oder nur die Migrationshistorie zu löschen genügt nicht.
+Der neue Start wendet die Baseline auf eine leere Datenbank an und führt durch die Ersteinrichtung.
+
+Das ist destruktiv: Alte Konten, Gruppen, Freigaben und serverseitige Partituren werden nicht migriert.
+Sichere vorher bei Bedarf einen Datenbank-Dump und hochgeladene Dateien separat. Stelle diesen alten Dump nicht in
+die 3.0.0-Datenbank zurück. Bisher unterstützte Arrangement-Snapshots bleiben lesbar, aber alte numerische
+Datenbank-IDs verbinden sie nicht mit neuen Objekten. Einzelne Arrangements können über ihr unterstütztes
+Importformat erneut eingelesen werden.
+
+## Ab 3.0.0 zwischen Releases aktualisieren
+
+Der reguläre Ablauf setzt eine Quellinstallation von **3.0.0 oder neuer** voraus.
+Ab dieser Baseline bleiben veröffentlichte Migrationen unverändert; spätere Schemaänderungen erhalten neue Dateien.
 
 1. Stoppe das Backend.
 2. Entpacke das neue Paket in ein neues Verzeichnis.

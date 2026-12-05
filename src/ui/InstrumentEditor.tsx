@@ -8,6 +8,7 @@ import { Container } from "../components/ui/framework/Container.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type { ISbDmInstrument, ISbDmInstrumentImage } from "../core/ScoreBookDataModel.js";
 
 export interface IInstrumentEditorProps extends ICommonUIProperties {
@@ -38,7 +39,7 @@ export class InstrumentEditor extends UIComponent<IInstrumentEditorProps> {
         );
     }
 
-    private async uploadInstrumentImage(instrumentId: number, file: File): Promise<ISbDmInstrumentImage> {
+    private async uploadInstrumentImage(instrumentId: PortableId, file: File): Promise<ISbDmInstrumentImage> {
         const formData = new FormData();
         formData.append("file", file);
 

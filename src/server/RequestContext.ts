@@ -64,9 +64,10 @@ export class RequestContext {
      * @param res The HTTP response.
      * @param message The error message.
      * @param status The HTTP status code (default 400).
+     * @param code A machine-readable reason the client can branch on, if the message alone is not enough.
      */
-    public sendError(res: ServerResponse, message: string, status = 400): void {
-        this.sendJson(res, { error: message }, status);
+    public sendError(res: ServerResponse, message: string, status = 400, code?: string | number): void {
+        this.sendJson(res, code === undefined ? { error: message } : { error: message, code }, status);
     };
 
     /**
@@ -77,41 +78,31 @@ export class RequestContext {
      *
      * @returns The parsed JSON object, or an empty object for an empty body.
      */
-    public readJsonBody(req: IncomingMessage, maxSize = 10 * 1024 * 1024): Promise<Record<string, unknown>> {
-        return new Promise((resolve, reject) => {
-            const chunks: Buffer[] = [];
-            let totalSize = 0;
+    public async readJsonBody(req: IncomingMessage, maxSize = 10 * 1024 * 1024): Promise<Record<string, unknown>> {
+        const raw = await this.readRawBody(req, maxSize);
 
-            req.on("data", (chunk: Buffer) => {
-                totalSize += chunk.length;
+        if (!raw) {
+            return {};
+        }
 
-                if (totalSize > maxSize) {
-                    req.destroy();
+        try {
+            return JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+            throw new Error("Invalid JSON body");
+        }
+    };
 
-                    reject(new Error("Request body too large"));
-
-                    return;
-                }
-
-                chunks.push(chunk);
-            });
-            req.on("end", () => {
-                const raw = Buffer.concat(chunks).toString("utf-8");
-
-                if (!raw) {
-                    resolve({});
-
-                    return;
-                }
-
-                try {
-                    resolve(JSON.parse(raw) as Record<string, unknown>);
-                } catch {
-                    reject(new Error("Invalid JSON body"));
-                }
-            });
-            req.on("error", reject);
-        });
+    /**
+     * Reads a body a browser form sends, which is URL-encoded instead of JSON. A request without a body, such as the
+     * plain opening of a link, yields no fields.
+     *
+     * @param req The incoming HTTP request.
+     * @param maxSize Maximum allowed body size in bytes (default 64 KB).
+     *
+     * @returns The fields of the form.
+     */
+    public async readFormBody(req: IncomingMessage, maxSize = 64 * 1024): Promise<URLSearchParams> {
+        return new URLSearchParams(await this.readRawBody(req, maxSize));
     };
 
     /**
@@ -251,53 +242,9 @@ export class RequestContext {
     };
 
     /**
-     * Generates a random hex colour string using the golden-angle distribution
-     * for visually pleasing hue spacing.
-     *
-     * @returns A hex colour string like "#a1b2c3".
-     */
-    public randomGroupColor(): string {
-        const goldenAngle = 137.508;
-        const hue = ((Math.random() * 360) + (goldenAngle * Math.random())) % 360;
-        const saturation = 45 + (Math.random() * 20);
-        const lightness = 40 + (Math.random() * 15);
-
-        const h = hue / 60;
-        const c = ((1 - Math.abs((2 * lightness / 100) - 1)) * saturation) / 100;
-        const x = c * (1 - Math.abs((h % 2) - 1));
-        const m = (lightness / 100) - (c / 2);
-
-        let r: number;
-        let g: number;
-        let b: number;
-
-        if (h < 1) {
-            r = c; g = x; b = 0;
-        } else if (h < 2) {
-            r = x; g = c; b = 0;
-        } else if (h < 3) {
-            r = 0; g = c; b = x;
-        } else if (h < 4) {
-            r = 0; g = x; b = c;
-        } else if (h < 5) {
-            r = x; g = 0; b = c;
-        } else {
-            r = c; g = 0; b = x;
-        }
-
-        const toHex = (v: number): string => {
-            const hex = Math.round((v + m) * 255).toString(16);
-
-            return hex.length === 1 ? "0" + hex : hex;
-        };
-
-        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-    };
-
-    /**
      * Checks whether a key is currently rate-limited.
      *
-     * @param key The rate-limit key (e.g. `ip:username` or `ip:groupName`).
+     * @param key The rate-limit key (e.g. `ip:email` or `ip:groupName`).
      *
      * @returns True if the request should be blocked (HTTP 429).
      */
@@ -359,10 +306,10 @@ export class RequestContext {
     };
 
     /**
-     * Builds a rate-limit key from client IP and a discriminator (username or group name).
+     * Builds a rate-limit key from client IP and a discriminator (e-mail address or group name).
      *
      * @param req           The incoming HTTP request.
-     * @param discriminator The username or group name to include in the key.
+     * @param discriminator The e-mail address or group name to include in the key.
      *
      * @returns The rate-limit key.
      */
@@ -370,6 +317,37 @@ export class RequestContext {
         const ip = this.getClientIp(req) ?? "unknown";
 
         return `${ip}:${discriminator}`;
+    };
+
+    /**
+     * @param req The incoming HTTP request.
+     * @param maxSize Maximum allowed body size in bytes.
+     *
+     * @returns The body as text, or an empty string when the request carries none.
+     */
+    private readRawBody(req: IncomingMessage, maxSize: number): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const chunks: Buffer[] = [];
+            let totalSize = 0;
+
+            req.on("data", (chunk: Buffer) => {
+                totalSize += chunk.length;
+
+                if (totalSize > maxSize) {
+                    req.destroy();
+
+                    reject(new Error("Request body too large"));
+
+                    return;
+                }
+
+                chunks.push(chunk);
+            });
+            req.on("end", () => {
+                resolve(Buffer.concat(chunks).toString("utf-8"));
+            });
+            req.on("error", reject);
+        });
     };
 
     static {

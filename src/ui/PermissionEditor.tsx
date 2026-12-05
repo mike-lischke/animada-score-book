@@ -8,7 +8,6 @@ import { createRef, type ComponentChild, type RefObject } from "preact";
 import { Button } from "../components/ui/framework/Button.js";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { ConfirmDialog } from "../components/ui/composites/ConfirmDialog.js";
-import { DialogResponseClosure } from "../components/ui/framework/Dialog.js";
 import { Container } from "../components/ui/framework/Container.js";
 import { Icon } from "../components/ui/framework/Icon.js";
 import { Label } from "../components/ui/framework/Label.js";
@@ -16,11 +15,11 @@ import { Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, ComponentPlacement, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { Popup } from "../components/ui/framework/Popup.js";
 import type {
-    IGroupRow, ISbDmPermissionInfo, ISbDmScore, ISbDmScoreFolder, ScoreBookDataModel,
+    IGroupRow, ISbDmPermissionInfo, ISbDmScore, ScoreBookDataModel,
 } from "../core/ScoreBookDataModel.js";
-import { SbDmEntityType } from "../core/ScoreBookDataModel.js";
+import { TagPalette } from "../core/TagPalette.js";
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { Mutable } from "../core/types/general.js";
-import { requisitions } from "../supplement/Requisitions.js";
 
 /** The well-known name of the World group, matching the backend constant. */
 const worldGroupName = "World";
@@ -32,7 +31,7 @@ interface IPermissionEditorProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
 
     /** Called after permissions are saved, with the updated entry. */
-    onSaved: (entry: ISbDmScoreFolder | ISbDmScore) => void;
+    onSaved: (entry: ISbDmScore) => void;
 
     /** Ref to the app-level ConfirmDialog for confirmation prompts. */
     confirmRef: RefObject<ConfirmDialog | null>;
@@ -42,26 +41,23 @@ interface IPermissionEditorState {
     errorMessage: string;
 
     /** The entry whose permissions we are editing. */
-    entry?: ISbDmScoreFolder | ISbDmScore;
+    entry?: ISbDmScore;
 
     ownerName: string;
     allGroups: IGroupRow[];
 
     /** Group IDs with read access. */
-    readGroupIds: Set<number>;
+    readGroupIds: Set<PortableId>;
 
     /** Group IDs with write access (subset of readGroupIds). */
-    writeGroupIds: Set<number>;
-
-    /** True while a recursive child-permission reset is in progress. */
-    resetting: boolean;
+    writeGroupIds: Set<PortableId>;
 }
 
 const dragType = "application/x-perm-group";
 
 export class PermissionEditor extends UIComponent<IPermissionEditorProperties, IPermissionEditorState> {
     private popupRef = createRef<Popup | null>();
-    private dragGroupId: number | undefined;
+    private dragGroupId: PortableId | undefined;
 
     public constructor(props: IPermissionEditorProperties) {
         super(props);
@@ -72,7 +68,6 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             allGroups: [],
             readGroupIds: new Set(),
             writeGroupIds: new Set(),
-            resetting: false,
         };
     }
 
@@ -82,9 +77,9 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
      * @param target The viewport rectangle of the score entry.
      * @param entry The data model entry whose permissions are being edited.
      */
-    public async open(target: DOMRect, entry: ISbDmScoreFolder | ISbDmScore): Promise<void> {
+    public async open(target: DOMRect, entry: ISbDmScore): Promise<void> {
         const { dataModel } = this.props;
-        const entityType = entry.type === SbDmEntityType.ScoreFolder ? "folder" : "score";
+        const entityType = "score";
 
         this.setState({ errorMessage: "", entry }, () => {
             this.popupRef.current?.openAtRect(target);
@@ -107,8 +102,8 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 ownerName = owner ? owner.displayName : `User #${perm.ownerId}`;
             }
 
-            const readGroupIds = new Set<number>();
-            const writeGroupIds = new Set<number>();
+            const readGroupIds = new Set<PortableId>();
+            const writeGroupIds = new Set<PortableId>();
 
             if (perm?.groups) {
                 // The World group must never have write access.
@@ -148,9 +143,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
     }
 
     public render(): ComponentChild {
-        const { errorMessage, ownerName, allGroups, readGroupIds, writeGroupIds, entry, resetting } = this.state;
-
-        const isFolder = entry?.type === SbDmEntityType.ScoreFolder;
+        const { errorMessage, ownerName, allGroups, readGroupIds, writeGroupIds } = this.state;
 
         const poolGroups = allGroups.filter((g) => {
             return !readGroupIds.has(g.id) && g.name !== adminGroupName;
@@ -171,7 +164,10 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 showArrow
                 focusOnOpen
                 header={<Label id="permissionEditorHeader" caption={`Owner: ${ownerName}`} />}
-                placement={ComponentPlacement.RightCenter}
+                placement={ComponentPlacement.LeftCenter}
+
+                /* The arrow sticks out 6 px, so this gap makes its tip touch the button that opened the editor. */
+                offset={6}
             >
                 {errorMessage && <Label caption={errorMessage} />}
                 {!errorMessage && (
@@ -239,24 +235,13 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                         </Container>
                     </Container>
                 )}
-                {!errorMessage && isFolder && (
-                    <Container style={{ marginTop: "8px" }}>
-                        <Button
-                            className="du-btn-sm"
-                            caption={resetting ? "Resetting…" : "Reset Children"}
-                            disabled={resetting}
-                            title="Removes explicit permissions from all sub-folders and scores"
-                            onClick={() => {
-                                void this.handleResetChildren();
-                            }}
-                        />
-                    </Container>
-                )}
             </Popup>
         );
     }
 
     private renderGroupChip(group: IGroupRow, draggable: boolean, onRemove?: () => void): ComponentChild {
+        const colour = TagPalette.colourAt(group.colorIndex).color;
+
         return (
             <span
                 class="perm-chip"
@@ -265,7 +250,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                     this.handleDragStart(e, group.id);
                 } : undefined}
                 onDragEnd={draggable ? this.handleDragEnd : undefined}
-                style={{ borderColor: group.color, backgroundColor: group.color + "20" }}
+                style={{ borderColor: colour, backgroundColor: `color-mix(in srgb, ${colour} 20%, transparent)` }}
             >
                 {group.name}
                 {onRemove && (
@@ -284,7 +269,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         );
     }
 
-    private handleDragStart = (e: DragEvent, groupId: number): void => {
+    private handleDragStart = (e: DragEvent, groupId: PortableId): void => {
         e.dataTransfer!.setData(dragType, String(groupId));
         (e.target as HTMLElement).classList.add("dragging");
         this.dragGroupId = groupId;
@@ -303,9 +288,9 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return;
         }
 
-        const groupId = Number(raw);
+        const groupId = PortableIds.parsePortableId(raw);
 
-        if (!groupId) {
+        if (groupId === undefined) {
             return;
         }
 
@@ -322,9 +307,9 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return;
         }
 
-        const groupId = Number(raw);
+        const groupId = PortableIds.parsePortableId(raw);
 
-        if (!groupId) {
+        if (groupId === undefined) {
             return;
         }
 
@@ -362,7 +347,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         e.preventDefault();
     };
 
-    private addGroup(groupId: number, writable: boolean): void {
+    private addGroup(groupId: PortableId, writable: boolean): void {
         const { readGroupIds, writeGroupIds } = this.state;
 
         const nextRead = new Set(readGroupIds);
@@ -380,7 +365,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         });
     }
 
-    private removeReadGroup(groupId: number): void {
+    private removeReadGroup(groupId: PortableId): void {
         const { readGroupIds, writeGroupIds } = this.state;
 
         const nextRead = new Set(readGroupIds);
@@ -396,7 +381,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
         });
     }
 
-    private removeWriteGroup(groupId: number): void {
+    private removeWriteGroup(groupId: PortableId): void {
         const { writeGroupIds } = this.state;
 
         const nextWrite = new Set(writeGroupIds);
@@ -416,19 +401,19 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             return;
         }
 
-        const entityType = entry.type === SbDmEntityType.ScoreFolder ? "folder" : "score";
+        const entityType = "score";
         const prevGroupIds = entry.perm?.groupIds ?? [];
         const worldGroup = allGroups.find((g) => {
             return g.name === worldGroupName;
         });
 
-        const addGroups: Array<{ groupId: number; writable: boolean; }> = [];
+        const addGroups: Array<{ groupId: PortableId; writable: boolean; }> = [];
 
         for (const id of readGroupIds) {
             addGroups.push({ groupId: id, writable: id !== worldGroup?.id && writeGroupIds.has(id) });
         }
 
-        const removeGroups: Array<{ groupId: number; }> = [];
+        const removeGroups: Array<{ groupId: PortableId; }> = [];
 
         for (const id of prevGroupIds) {
             if (!readGroupIds.has(id)) {
@@ -451,54 +436,6 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
             onSaved(entry);
         } catch (e) {
             this.setState({ errorMessage: (e as Error).message });
-        }
-    };
-
-    private handleResetChildren = async (): Promise<void> => {
-        const { dataModel, onSaved } = this.props;
-        const { entry, allGroups } = this.state;
-
-        if (entry?.type !== SbDmEntityType.ScoreFolder) {
-            return;
-        }
-
-        const { confirmRef } = this.props;
-        const confirmed = await confirmRef.current?.show(
-            "Remove explicit permissions from all sub-folders and scores inside this folder,"
-            + " so they inherit from their parents?",
-            { accept: "Reset Children", refuse: "Cancel" },
-            "Reset Child Permissions",
-        );
-
-        if (confirmed !== DialogResponseClosure.Accept) {
-            return;
-        }
-
-        this.setState({ resetting: true, errorMessage: "" });
-
-        try {
-            const result = await dataModel.resetChildPermissions(entry.id);
-
-            this.setState({ resetting: false });
-
-            const worldGroup = allGroups.find((g) => {
-                return g.name === worldGroupName;
-            });
-
-            // Update the entry's perm to match the current editor state so the UI stays in sync.
-            const { readGroupIds } = this.state;
-            const perm = entry.perm as Mutable<ISbDmPermissionInfo>;
-
-            perm.groupIds = [...readGroupIds];
-            perm.isWorld = worldGroup !== undefined && readGroupIds.has(worldGroup.id);
-
-            onSaved(entry);
-
-            void requisitions.execute("showInfo",
-                `Reset ${result.resetFolders} sub-folders and ${result.resetScores} scores.`,
-            );
-        } catch (e) {
-            this.setState({ errorMessage: (e as Error).message, resetting: false });
         }
     };
 }

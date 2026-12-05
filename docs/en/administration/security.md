@@ -12,7 +12,8 @@ Group passwords are hashed the same way. They only enable the group login descri
 
 A login returns two things:
 
-- An **access token**: a JWT signed with `JWT_SECRET`, valid for 15 minutes. It carries the user id, the user name, the admin flag, the authentication type, and — for group logins — the group id.
+- An **access token**: a JWT signed with `JWT_SECRET`, valid for 15 minutes. It carries the user id, email address,
+  admin flag, authentication type and — for group logins — group id.
 - A **refresh token**: a random value whose hash is stored in the user's row. It lets the browser obtain a new access token without a password.
 
 Two consequences follow from the single refresh slot per account:
@@ -39,12 +40,12 @@ Two limitations belong here as well:
 
 ## Brute-Force Limiting
 
-The `login` and `groupLogin` endpoints count failed attempts per key — `clientIP:username` and `clientIP:groupName`:
+The `login` and `groupLogin` endpoints count failed attempts per key — client IP with email address or group name:
 
 - After seven failures in a row, the key is blocked for 15 minutes.
 - A successful login clears the counter.
 - The counters live in memory, one set per backend process, and a restart clears them.
-- No other endpoint is rate limited.
+- Public registration and initial administrator setup also use rate limiting to prevent repeated confirmation mail.
 
 The client IP comes from the connection unless `trustProxy` is enabled — see [Configuring the Backend](configuration.md).
 
@@ -66,7 +67,13 @@ Entering edit mode locks the score for 30 minutes, without a heartbeat. The lock
 | Password change    | Only through `Reset Password` by an administrator                                                             |
 | Health endpoint    | `api?action=health` answers without a session and names the engine, host, port, and database                  |
 | Setup endpoints    | `setup` and `testConnection` are reachable without a session while no user exists                             |
-| Rate limiting      | Only the two login endpoints, in memory per process                                                           |
+| Rate limiting      | Login, group login, registration and initial administrator setup; counters are in memory per process          |
+
+## Account Confirmation
+
+Accounts require a confirmed email address. Verification tokens are stored as hashes, expire after 24 hours and are
+single-use. Administrator-created accounts begin without a password and choose one on the confirmation page.
+SMTP credentials belong in the protected configuration or service environment, never in source control.
 
 ## Hardening Checklist
 

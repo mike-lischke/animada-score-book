@@ -5,6 +5,7 @@
 
 import { uuid } from "../string-helpers.js";
 import type { Articulation } from "./articulation.js";
+import type { PortableId } from "../supplement/PortableIds.js";
 import type { INoteValue } from "./rest-notation.js";
 import { RunMode } from "./RunMode.js";
 import type { EditEntryMode, IPoint, TrackViewMode } from "./types/general.js";
@@ -49,14 +50,14 @@ export interface IScoreCreationSettings {
     /** The initial number of bars for the new score. */
     barCount?: number;
 
-    /** The instrument to pre-select in the new score dialog. */
-    instruments?: number[];
+    /** The instruments to pre-select in the new score dialog. */
+    instruments?: PortableId[];
 }
 
 /** Where a score was last scrolled to, so a session picks up where it was left. */
 export interface IScoreScrollPosition {
-    /** The score the position belongs to. */
-    scoreId: number;
+    /** The saved score the position belongs to; absent for the session's current unsaved score. */
+    scoreId?: PortableId;
 
     /** Horizontal scroll position in px, as the score's scroll host reports it. */
     x: number;

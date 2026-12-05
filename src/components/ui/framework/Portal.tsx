@@ -21,11 +21,30 @@ export interface IPortalOptions {
     closeOnPortalClick?: boolean;
 
     /**
+     * Asked before Escape or a click on the background closes the portal. Returning false keeps it open, which lets
+     * the owner refuse a close it would lose work by - a dialog with unsaved changes among them.
+     */
+    canClose?: () => boolean;
+
+    /**
      * When true, mouse events are blocked from reaching elements behind the portal
      * (default: true).
      */
     blockMouseEvents?: boolean;
+
+    /** Moves the focus into the portal, keeps Tab there and gives the focus back when it closes (default: true). */
+    trapFocus?: boolean;
 }
+
+/** The elements a Tab press can reach inside a portal, in DOM order. */
+const focusableSelector = [
+    "a[href]",
+    "button:not([disabled])",
+    "input:not([disabled]):not([type='hidden'])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    "[tabindex]:not([tabindex='-1'])",
+].join(", ");
 
 export enum PortalCloseReason {
     Escape,
@@ -70,6 +89,9 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
 
     private host?: HTMLDivElement;
 
+    /** The element that had the focus before the portal opened, which gets it back when the portal closes. */
+    private previouslyFocused?: HTMLElement;
+
     public constructor(props: IPortalProperties) {
         super(props);
 
@@ -97,6 +119,7 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
         const { open, options } = this.state;
 
         if (open) {
+            let hostCreated = false;
             if (!this.host) {
                 const blockMouseEvents = options.blockMouseEvents ?? true;
                 const className = this.generateFinalClassName([
@@ -109,16 +132,26 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
                     this.host.id = id;
                 }
 
+                // The host itself is a focus target, so a portal without a focusable element still takes the focus.
+                this.host.tabIndex = -1;
                 this.host.className = className;
                 this.host.style.setProperty(
                     "--background-opacity", String(options.backgroundOpacity ?? 0.5),
                 );
 
                 this.host.addEventListener("mousedown", this.handlePortalMouseDown);
+                this.host.addEventListener("keydown", this.handleHostKeyDown);
                 container.appendChild(this.host);
+
+                hostCreated = true;
             }
 
             render(children, this.host);
+
+            // Only a new host takes the focus; a later render of the same portal must not pull it away again.
+            if (hostCreated && (options.trapFocus ?? true)) {
+                this.focusFirstElement();
+            }
         } else {
             this.host?.remove();
             this.host = undefined;
@@ -157,8 +190,16 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
                 closeOnEscape: true,
                 closeOnPortalClick: false,
                 blockMouseEvents: true,
+                trapFocus: true,
                 ...options,
             };
+
+            // Only a layer that takes the focus gives it back. A layer without the trap leaves the focus where it
+            // is, so closing it must not pull the focus back from wherever the user moved it meanwhile.
+            const activeElement = document.activeElement;
+            this.previouslyFocused = activeOptions.trapFocus && activeElement instanceof HTMLElement
+                ? activeElement
+                : undefined;
 
             this.setState({ open: true, options: activeOptions }, () => {
                 Portal.portalStack.push(this);
@@ -178,6 +219,9 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
 
             onClose?.(cancelled, this.props, reason);
 
+            // The focus goes back before the host disappears: by the time a close handler unmounts this portal,
+            // a later callback would never run.
+            this.restoreFocus();
             this.setState({ open: false, options: {} });
             const index = Portal.portalStack.findIndex((portal) => {
                 return portal === this;
@@ -201,7 +245,7 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
     private handlePortalMouseDown = (event: MouseEvent): void => {
         const { open, options } = this.state;
 
-        if (open && options.closeOnPortalClick && event.target === this.host) {
+        if (open && options.closeOnPortalClick && event.target === this.host && this.mayClose()) {
             this.close(true, PortalCloseReason.OutsideClick);
         }
     };
@@ -209,10 +253,87 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
     private handleEscape = (): void => {
         const { open, options } = this.state;
 
-        if (open && options.closeOnEscape) {
+        if (open && options.closeOnEscape && this.mayClose()) {
             this.close(true, PortalCloseReason.Escape);
         }
     };
+
+    /**
+     * @returns Whether the owner allows the portal to close itself, which it may refuse while it holds work that is
+     * not stored yet.
+     */
+    private mayClose(): boolean {
+        const { canClose } = this.state.options;
+
+        return canClose === undefined || canClose();
+    }
+
+    /**
+     * Keeps Tab inside the portal: from the last element it wraps to the first and back.
+     *
+     * @param event The keydown event of an element inside the portal.
+     */
+    private handleHostKeyDown = (event: KeyboardEvent): void => {
+        const { open, options } = this.state;
+
+        if (!open || event.key !== "Tab" || !(options.trapFocus ?? true)) {
+            return;
+        }
+
+        const elements = this.focusableElements();
+        const first = elements[0];
+        const last = elements[elements.length - 1];
+
+        if (elements.length === 0) {
+            // Nothing can take the focus, so Tab must not leave the portal either.
+            event.preventDefault();
+
+            return;
+        }
+
+        const active = document.activeElement;
+
+        // The layer itself can hold the focus, which is where it starts. Any focus that no Tab press can reach is a
+        // boundary, so both directions have to wrap from there.
+        const atBoundary = active === null || !elements.includes(active as HTMLElement);
+
+        if (event.shiftKey) {
+            if (atBoundary || active === first) {
+                event.preventDefault();
+                last.focus();
+            }
+        } else if (atBoundary || active === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
+
+    /**
+     * @returns The elements inside the portal that a Tab press can reach.
+     */
+    private focusableElements(): HTMLElement[] {
+        if (!this.host) {
+            return [];
+        }
+
+        return Array.from(this.host.querySelectorAll<HTMLElement>(focusableSelector));
+    }
+
+    private focusFirstElement(): void {
+        const elements = this.focusableElements();
+        const target = elements.length > 0 ? elements[0] : this.host;
+
+        target?.focus();
+    }
+
+    private restoreFocus(): void {
+        const target = this.previouslyFocused;
+        this.previouslyFocused = undefined;
+
+        if (target?.isConnected) {
+            target.focus();
+        }
+    }
 
     static {
         // A single keydown handler for all portals. Enter is forwarded to the topmost portal's onEnter

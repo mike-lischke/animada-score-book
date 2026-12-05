@@ -20,14 +20,14 @@ A score is written for a bateria. Eleven instrument types, from Agogô 2-Bell to
 
 | Area           | What you get                                                                                                                                                                                                        |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Score library  | A folder tree of every score you can reach, with permission indicators for own, group-shared, and `World` entries, share links, and score locks that keep two people from editing the same score at once.           |
+| Score library  | A modal collection of score cards, title and tag filters, instrument lineups, share links and explicit group permissions. Ordered set lists add pauses, announcements and per-score notes. |
 | Two views      | A grid view with one symbol per step, for learning and scanning, and a staff view with percussion notation, for playing; switch with `G` and `S`, also during playback.                                             |
 | Notation       | Percussion clef, instrument-specific noteheads, accents, ghost and damped notes, crescendo and decrescendo hairpins with `f` markings, tuplets and nested tuplets, repeats, one-bar repeats, and bars of any width. |
 | Editing        | Note entry with a note-length toolbar, dotted values, rests, overwrite and insert, note styles, articulations, clipboard, undo and redo, and automatic bar extension; both views edit the same score.               |
 | Playback       | Transport, tempo, master volume, a per-track mixer with mute and focus, metronome, count-in, looping, `Play Focus` on a bar range, a scrolling playhead, and single-note preview.                                   |
 | Presentation   | Seven SMuFL music fonts, thirteen color themes plus `Auto`, zoom from 50 % to 150 %, Zen mode, the score navigator, the notification center, and layouts for phones and tablets.                                    |
 | Export         | A print preview with page setup for the browser's PDF output, and an MP3 export of the playback, including tempo, volume, and count-in.                                                                             |
-| Administration | Users, groups, group login, fine-grained read and write access, brute-force limiting on logins, schema migrations, and documented backup, restore, and upgrade paths.                                               |
+| Administration | Email-confirmed accounts, searchable group membership, group login, permissions, application-level content archives, database backups and schema migrations. |
 
 ### Editing
 
@@ -62,9 +62,19 @@ The English handbook in [`docs/en/`](docs/en/index.md) is the reference for ever
 
 ## Installation
 
-Animada Score Book runs on one server. The backend serves the browser application and talks to MySQL, MariaDB, or PostgreSQL; it needs Node.js 24.15 or 26, a database account that may create tables, indexes, and foreign keys, and HTTPS in front of it, because the session cookie is `Secure`.
+Animada Score Book runs on one server with Node.js 24.15 or 26 and MySQL or MariaDB. The database account must be able
+to create tables, indexes and foreign keys. HTTPS is required for session cookies; SMTP is required to confirm
+accounts, including the first administrator.
 
-Build the deployment package with `npm run package`, unpack it on the server with `tar -xzf animada-score-book-<version>.tar.gz`, `cd` into the resulting directory, copy `backend-config.example.json` to `backend-config.json` and fill in the database block, then start it with `JWT_SECRET="<long random value>" node server.js`. A successful start logs `Backend server listening on http://127.0.0.1:3100 (bound to 0.0.0.0:3100)`, and the browser wizard afterwards creates the schema and the first administrator account.
+Build with `npm run package`, unpack the archive, enter its directory, and copy `backend-config.example.json` to
+`backend-config.json`. Fill in the database and mail blocks, then start with
+`JWT_SECRET="<long random value>" node server.js`. Startup creates the schema and seed data; the browser wizard
+requests the first administrator's confirmation email.
+
+**3.0.0 is the installation baseline.** There is no supported upgrade from an older repository database:
+completely empty it before starting 3.0.0 and repeat setup. Regular upgrades assume 3.0.0 or newer;
+[Backup, Restore and Upgrades](docs/en/administration/backup-restore-upgrades.md) explains the destructive reset
+and the separate backup precautions.
 
 The backend serves the interface itself, so a deployment needs two things: `node server.js` started **with the unpacked package as the working directory**, and the domain pointed at that process as a reverse proxy. The package carries no `index.html` in its root and `dist/` is not a document root; a statically served folder cannot answer `/api`, `/soundLib/`, or `/public/uploads/`.
 
@@ -77,8 +87,8 @@ The development environment needs the same Node.js and database, plus the local 
 ```bash
 npm install
 cp backend-config.example.json backend-config.json   # then fill in the database block
-npm run start-debug                                  # backend on port 3100, JWT_SECRET="for-debugging"
-npm run dev                                          # frontend on https://localhost:5173
+npm run start-backend-debug                          # backend on port 3100, JWT_SECRET="for-debugging"
+npm run dev-server                                   # frontend on https://localhost:5173
 ```
 
 The dev server terminates TLS itself and proxies `/api` and `/soundLib` to the backend, so the browser only ever talks HTTPS; the self-signed certificate warns once.
@@ -92,7 +102,9 @@ The dev server terminates TLS itself and proxies `/api` and `/soundLib` to the b
 | `npm run build`    | Builds fonts and themes, bundles the client, and checks the bundle budget |
 | `npm run package`  | Writes `dist-package/animada-score-book-<version>.tar.gz`                 |
 
-The project is written in TypeScript with Preact for the UI, SCSS and Tailwind for styling, and DaisyUI for components; the backend is a plain Node.js HTTP server with MySQL, MariaDB, and PostgreSQL adapters. [Development Setup](docs/en/development/setup.md) covers the toolchain, the branch-specific databases, and debugging in VS Code, and [Architecture and Decisions](docs/en/development/architecture.md) maps the codebase.
+The project uses TypeScript, Preact, SCSS, Tailwind and DaisyUI. Its Node.js HTTP backend uses one MySQL/MariaDB
+adapter. [Development Setup](docs/en/development/setup.md) covers tooling and branch databases;
+[Architecture and Decisions](docs/en/development/architecture.md) maps the codebase.
 
 ## Support
 

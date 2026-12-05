@@ -140,7 +140,7 @@ Das Layout passt sich der verfügbaren Breite an:
 
 - Auf schmalen Bildschirmen faltet die playback bar Loop, Metronom, Count-in und Lautstärke in das Menü
   `More playback controls`, und der Footer faltet Zoom und Versionsschaltfläche in ein eigenes Menü.
-- Die Score Library öffnet sich als Drawer über der Partitur statt daneben.
+- Die Score Library öffnet sich als responsive modale Sammlung über der Partitur.
 - Der Partiturbereich behält dieselben Ansichten, grid view und staff view bleiben also nutzbar.
 
 ![Die staff view auf einem Telefon](../../images/en/presentation/mobile-staff.png)

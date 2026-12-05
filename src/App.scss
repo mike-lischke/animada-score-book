@@ -8,14 +8,6 @@
 @use "ui/app-ui" as ui;
 
 @font-face {
-    font-family: "Fairytale";
-    src: url("/fonts/FairytaleSerif-MediumItalic.woff2") format("woff2");
-    font-weight: 600;
-    font-style: italic;
-    font-display: swap;
-}
-
-@font-face {
     font-family: "Petaluma Script";
     src: url("/fonts/PetalumaScript.woff2") format("woff2");
     font-weight: 400;
@@ -58,7 +50,7 @@ body {
     padding: var(--page-gap);
     background-color: var(--color-base-200);
 
-    font-family: system-ui, 'Open Sans', 'Helvetica Neue', 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: 'Open Sans', 'Helvetica Neue', 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     line-height: 1.5;
     font-weight: 400;
     font-size: 14px;
@@ -351,16 +343,6 @@ h6 {
     }
 }
 
-#mainDrawer {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
-#mainDrawer > .du-drawer-content {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
 #appContent {
     flex: 1 1 auto;
     min-height: 0;
@@ -494,7 +476,7 @@ h6 {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    gap: 0;
+    gap: 1px;
 }
 
 .arrangementIdentityRow {
@@ -528,12 +510,23 @@ h6 {
 }
 
 .arrangementIdentityStats {
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 100%;
     font-size: 11px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     opacity: 0.65;
+}
+
+/* The tags of the loaded score, on a line below the title. */
+.arrangementIdentityTags {
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    width: 100%;
 }
 
 .arrangement-save-chip {
@@ -1026,7 +1019,8 @@ h6 {
         position: absolute;
         top: 4px;
         left: 16px;
-        height: 28px;
+        min-height: 28px;
+        max-height: 64px;
         max-width: calc(100% - 32px);
         overflow: hidden;
         background: var(--color-base-100);

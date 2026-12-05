@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 test.beforeEach(async ({ page }) => {
@@ -46,7 +47,7 @@ const openScore = async (page: Page, sessionId: string, barCount = 1): Promise<v
         version: arrangementSnapshotVersion,
         title: "E2E music font",
         timeParams: { timeSignature: "4/4", tempo: 120, length: barCount, pulse: "1/4" },
-        tracks: [{ id: 100, instrumentId: "1", measures: bars }],
+        tracks: [{ id: 100, instrumentId: instrumentIdOf("1"), measures: bars }],
     };
 
     await page.addInitScript(({ packed, id }: { packed: string; id: string; }) => {

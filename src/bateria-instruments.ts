@@ -31,8 +31,9 @@ import tamborimIcon from "./assets/images/instrument-icons/tamborim.svg";
 import timbauIcon from "./assets/images/instrument-icons/timbau.svg";
 
 import {
-    Damping, ExcitationMode, HandTechnique, NoteDisplayType, StickTechnique, type IInstrumentMeta
+    Damping, ExcitationMode, HandTechnique, InstrumentRole, NoteDisplayType, StickTechnique, type IInstrumentMeta
 } from "./core/ScoreBookDataModel.js";
+import { builtInInstrumentIds } from "./core/BuiltInIds.js";
 
 export const pastelColors: string[] = [
     "hsl(  0, 100%, 75%)",
@@ -83,12 +84,17 @@ const summerColors = [
 const colorOffset = 0;
 const colors = summerColors;
 
+/**
+ * The instruments of a bateria. Each `id` is fixed: the baseline schema creates the instrument tags with these IDs, and
+ * snapshots refer to the instruments by them. `typeId` is the instrument key of BananaDrum.
+ */
 export const bateriaInstruments: IInstrumentMeta[] = [{
-    id: 0,
+    id: builtInInstrumentIds.agogo2Bell,
     typeId: "0",
     icon: agogo2Icon,
     displayOrder: 0,
     displayName: "Agogô 2-Bell",
+    role: InstrumentRole.Voice,
     variants: [
         {
             id: "1",
@@ -125,11 +131,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 0) % colors.length],
 }, {
-    id: 10,
+    id: builtInInstrumentIds.agogo4Bell,
     typeId: "a",
     icon: agogo4Icon,
     displayOrder: 1,
     displayName: "Agogô 4-Bell",
+    role: InstrumentRole.Voice,
     variants: [
         {
             id: "1",
@@ -198,11 +205,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 1) % colors.length],
 }, {
-    id: 1,
+    id: builtInInstrumentIds.chocalho,
     typeId: "1",
     icon: chocalhoIcon,
     displayOrder: 2,
     displayName: "Chocalho",
+    role: InstrumentRole.Voice,
     variants: [
         {
             id: "1",
@@ -235,11 +243,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 2) % colors.length]
 }, {
-    id: 2,
+    id: builtInInstrumentIds.tamborim,
     typeId: "2",
     icon: tamborimIcon,
     displayOrder: 3,
     displayName: "Tamborim",
+    role: InstrumentRole.Voice,
     variants: [
         {
             id: "1",
@@ -274,11 +283,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 3) % colors.length]
 }, {
-    id: 3,
+    id: builtInInstrumentIds.repinique,
     typeId: "3",
     icon: repiStickIcon,
     displayOrder: 4,
     displayName: "Repinique",
+    role: InstrumentRole.Carpet,
     variants: [
         {
             id: "1",
@@ -381,11 +391,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 4) % colors.length]
 }, {
-    id: 4,
+    id: builtInInstrumentIds.repiniqueWhippySticks,
     typeId: "4",
     icon: repiWithWhippiesIcon,
     displayOrder: 5,
     displayName: "Repinique (Whippy Sticks)",
+    role: InstrumentRole.Carpet,
     variants: [
         {
             id: "1",
@@ -418,11 +429,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 5) % colors.length]
 }, {
-    id: 5,
+    id: builtInInstrumentIds.caixa,
     typeId: "5",
     icon: caixaIcon,
     displayOrder: 6,
     displayName: "Caixa",
+    role: InstrumentRole.Carpet,
     variants: [
         {
             id: "1",
@@ -483,11 +495,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 6) % colors.length]
 }, {
-    id: 6,
+    id: builtInInstrumentIds.timbau,
     typeId: "6",
     icon: timbauIcon,
     displayOrder: 7,
     displayName: "Timbau",
+    role: InstrumentRole.HandRhythm,
     variants: [
         {
             id: "1",
@@ -534,11 +547,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 7) % colors.length]
 }, {
-    id: 7,
+    id: builtInInstrumentIds.surdoThird,
     typeId: "7",
     icon: highSurdoIcon,
     displayOrder: 8,
-    displayName: "Surdo Terceira",
+    displayName: "Surdo 3ª",
+    role: InstrumentRole.GroundRhythm,
     variants: [
         {
             id: "1",
@@ -571,11 +585,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 8) % colors.length]
 }, {
-    id: 8,
+    id: builtInInstrumentIds.surdoSecond,
     typeId: "8",
     icon: midSurdoIcon,
     displayOrder: 9,
-    displayName: "Surdo Segunda",
+    displayName: "Surdo 2ª",
+    role: InstrumentRole.GroundRhythm,
     variants: [
         {
             id: "1",
@@ -608,11 +623,12 @@ export const bateriaInstruments: IInstrumentMeta[] = [{
     ],
     color: colors[(colorOffset + 9) % colors.length]
 }, {
-    id: 9,
+    id: builtInInstrumentIds.surdoFirst,
     typeId: "9",
     icon: lowSurdoIcon,
     displayOrder: 10,
-    displayName: "Surdo Primeira",
+    displayName: "Surdo 1ª",
+    role: InstrumentRole.GroundRhythm,
     variants: [
         {
             id: "1",

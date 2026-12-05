@@ -8,25 +8,24 @@
  *
  * ## Authentication Flow
  *
- * 1. **Login**: Client sends username + password → server verifies via scrypt, returns a JWT access token.
+ * 1. **Login**: Client sends email + password → server verifies via scrypt, returns a JWT access token.
  * 2. **Request**: Client sends `Authorization: Bearer <token>` header on every subsequent request.
  * 3. **Refresh**: When the access token expires, client calls `/api?action=refresh` with the refresh token
  *    cookie to get a new access token.
  *
+ * Every account starts unconfirmed: registration and the initial admin send a mail with a link, and only opening
+ * that link creates (or enables) the account. See `Mailer`.
+ *
  * ## Permission Model
  *
- * Each entity (score, folder) has an optional `permissions` row with:
- * - `owner_id` — the owning user (NULL = inherited from parent)
+ * Each entity (a score, a feature) has an optional `permissions` row with:
+ * - `owner_id` — the owning user (NULL = no owner)
  *
  * Groups are assigned via the `entity_groups` junction table:
  * - `entity_type`, `entity_id`, `group_id` — composite PK
  * - `writable` — whether the group has write access (read is implicit)
  *
- * Inheritance:
- * - An entity without its own `permissions` row inherits the owner from its parent.
- * - An entity inherits ALL group assignments from its ancestors (additive).
- * - An entity can add its own group assignments on top of inherited ones.
- * - Group assignments can never be removed from ancestors — only added.
+ * Permissions are flat: an entity's access comes from its own rows only.
  *
  * Special groups:
  * - **Admins**: Members bypass all permission checks. The group always exists, is editable (name, members),
@@ -43,34 +42,37 @@
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 
+import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { IDatabaseAdapter } from "./database.js";
 
 /** A single group assignment on an entity (from entity_groups). */
 interface IEntityGroupEntry {
-    groupId: number;
+    groupId: PortableId;
     writable: boolean;
 }
 
-/** The fully resolved permission state for an entity (after inheritance). */
+/** The fully resolved permission state for an entity. */
 interface IResolvedPermission {
-    /** The effective owner id, or null if no owner is set anywhere in the chain. */
-    ownerId: number | null;
-    /** All group assignments, collected from the entity and all ancestors (groupId → writable). */
-    groupEntries: Map<number, boolean>;
+    /** The owner id, or null if the entity has no owner. */
+    ownerId: PortableId | null;
+
+    /** All group assignments of the entity (groupId → writable). */
+    groupEntries: Map<PortableId, boolean>;
+
     /** The World group id, or undefined if the group does not exist. */
-    worldGroupId?: number;
+    worldGroupId?: PortableId;
 }
 
 export interface ITokenPayload {
-    userId: number;
-    username: string;
+    userId: PortableId;
+    email: string;
     isAdmin: boolean;
 
     /** "user" for normal login, "group" for group-shared login. */
     authType?: string;
 
     /** The authenticated group ID (only set for group login). */
-    groupId?: number;
+    groupId?: PortableId;
 }
 
 interface ICapabilities {
@@ -89,8 +91,9 @@ export const enum AccessLevel {
 /** Entity types used in the permissions table. */
 export enum EntityType {
     Score = "score",
-    Folder = "folder",
     Feature = "feature",
+    SetList = "setlist",
+    Tag = "tag",
 }
 
 const entityTypeValues = Object.values(EntityType) as string[];
@@ -113,14 +116,16 @@ export enum LoginAuditEvent {
 }
 
 /** Summary of a user's relationship to an entity's permissions. */
-interface IPermissionSummary {
+export interface IPermissionSummary {
     isOwner: boolean;
     canRead: boolean;
     canWrite: boolean;
+
     /** Whether the entity is assigned to the World group (publicly readable). */
     isWorld: boolean;
+
     /** Group IDs that the entity is assigned to. */
-    groupIds: number[];
+    groupIds: PortableId[];
 }
 
 export class Auth {
@@ -131,6 +136,12 @@ export class Auth {
     public static readonly worldGroupName = "World";
 
     public static readonly refreshTokenExpirySeconds = 7 * 24 * 60 * 60; // 7 days
+
+    /** How long a confirmation link stays usable. */
+    public static readonly emailVerificationExpiryHours = 24;
+
+    /** Address of the system account a group login runs as. It is never a deliverable address. */
+    public static readonly anonymousEmail = "anonymous@system.invalid";
 
     private static readonly accessTokenExpiry = "15m";
 
@@ -146,8 +157,6 @@ export class Auth {
 
         return secret;
     })();
-
-    private static readonly noUser = "anonymous";
 
     private currentAdapter: IDatabaseAdapter;
 
@@ -198,6 +207,8 @@ export class Auth {
                 return false;
             }
 
+            // The options come from the stored hash record and keep Node's `ScryptOptions` names.
+            // eslint-disable-next-line @typescript-eslint/naming-convention
             const options = opts as { N: number; r: number; p: number; };
 
             const salt = Buffer.from(parts[3], "hex");
@@ -224,6 +235,45 @@ export class Auth {
         return jwt.sign(payload, Auth.jwtSecret, { expiresIn: Auth.accessTokenExpiry });
     }
 
+    /**
+     * @param value The address as a visitor typed it.
+     *
+     * @returns The address as it is stored and compared: trimmed and lower case.
+     */
+    public static normalizeEmail(value: string): string {
+        return value.trim().toLowerCase();
+    }
+
+    /**
+     * @param value The address to check.
+     *
+     * @returns Whether the value has the shape of an e-mail address.
+     */
+    public static isValidEmail(value: string): boolean {
+        return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    }
+
+    /**
+     * Creates the secret of a confirmation link. Only its hash is stored, so reading the table does not allow
+     * confirming an address.
+     *
+     * @returns The token to place in the link and the hash to store.
+     */
+    public static createEmailVerificationToken(): { raw: string; hash: string; } {
+        const raw = crypto.randomBytes(32).toString("hex");
+
+        return { raw, hash: Auth.hashVerificationToken(raw) };
+    }
+
+    /**
+     * @param raw The token from a confirmation link.
+     *
+     * @returns The hash under which the token is stored.
+     */
+    public static hashVerificationToken(raw: string): string {
+        return crypto.createHash("sha256").update(raw).digest("hex");
+    }
+
     public static createRefreshToken(): { raw: string; hash: string; maxAge: number; } {
         const raw = crypto.randomBytes(32).toString("hex");
         const hash = crypto.createHash("sha256").update(raw).digest("hex");
@@ -239,19 +289,21 @@ export class Auth {
             }
 
             const payload = decoded as unknown as Record<string, unknown>;
+            const userId = PortableIds.parsePortableId(payload.userId);
+            const groupId = PortableIds.parsePortableId(payload.groupId);
             if (payload.type === "refresh"
-                || typeof payload.userId !== "number"
-                || typeof payload.username !== "string"
+                || userId === undefined
+                || typeof payload.email !== "string"
                 || typeof payload.isAdmin !== "boolean") {
                 return undefined;
             }
 
             return {
-                userId: payload.userId,
-                username: payload.username,
+                userId,
+                email: payload.email,
                 isAdmin: payload.isAdmin,
                 authType: typeof payload.authType === "string" ? payload.authType : undefined,
-                groupId: typeof payload.groupId === "number" ? payload.groupId : undefined,
+                groupId,
             };
         } catch {
             return undefined;
@@ -265,7 +317,7 @@ export class Auth {
      */
     public async hasUsers(): Promise<boolean> {
         const rows = await this.adapter.query<{ cnt: number; }>(
-            "SELECT COUNT(*) AS cnt FROM users WHERE username != ?", [Auth.noUser],
+            "SELECT COUNT(*) AS cnt FROM users WHERE email != ?", [Auth.anonymousEmail],
         );
 
         return (rows[0]?.cnt ?? 0) > 0;
@@ -310,7 +362,7 @@ export class Auth {
      * For features without explicit permissions, only admins have access.
      *
      * @param user The authenticated user, or undefined for anonymous.
-     * @param entityType The type of entity ("score", "folder", "feature").
+     * @param entityType The type of entity ("score", "feature", "setlist").
      * @param entityId The entity id, or null for features.
      * @param requiredLevel The required access level (Read or Write).
      * @param isAdmin Optional. If true, skips the admin group DB query.
@@ -318,7 +370,7 @@ export class Auth {
      * @returns True if the user has the required access.
      */
     public async checkPermission(user: ITokenPayload | undefined, entityType: EntityType,
-        entityId: number | null, requiredLevel: AccessLevel, isAdmin?: boolean,): Promise<boolean> {
+        entityId: PortableId | null, requiredLevel: AccessLevel, isAdmin?: boolean,): Promise<boolean> {
         // Admin users always have full access.
         const admin = isAdmin ?? (user ? await this.isUserInAdminGroup(user.userId) : false);
         if (admin) {
@@ -341,29 +393,7 @@ export class Auth {
             return true;
         }
 
-        // Collect all group IDs the user belongs to.
-        const userGroupIds = new Set<number>();
-
-        if (user) {
-            // Group login: user belongs only to the authenticated group.
-            if (user.authType === "group" && user.groupId !== undefined) {
-                userGroupIds.add(user.groupId);
-            } else {
-                // Normal login: collect all group memberships.
-                const memberRows = await this.getUserGroups(user.userId);
-
-                for (const r of memberRows) {
-                    userGroupIds.add(r.group_id);
-                }
-            }
-        }
-
-        // Also include the World group — everyone is a member.
-        const worldId = resolved.worldGroupId;
-
-        if (worldId !== undefined) {
-            userGroupIds.add(worldId);
-        }
+        const userGroupIds = await this.memberGroupIds(user);
 
         // Check group assignments.
         for (const [groupId, writable] of resolved.groupEntries) {
@@ -387,84 +417,92 @@ export class Auth {
 
     /**
      * Computes a permission summary for a user on an entity.
-     * Used by list endpoints that need to attach permission metadata to each returned row.
+     * Used by endpoints that need to attach permission metadata to a single row.
      *
      * @param user The authenticated user, or undefined for anonymous.
-     * @param entityType The type of entity ("score", "folder").
+     * @param entityType The type of entity ("score", "setlist").
      * @param entityId The entity id.
      * @param isAdmin Optional. If true, skips the admin group DB query.
      *
      * @returns A summary of the user's access.
      */
     public async getPermissionSummary(user: ITokenPayload | undefined, entityType: EntityType,
-        entityId: number, isAdmin?: boolean,): Promise<IPermissionSummary> {
-        const admin = isAdmin ?? (user ? await this.isUserInAdminGroup(user.userId) : false);
+        entityId: PortableId, isAdmin?: boolean,): Promise<IPermissionSummary> {
+        const summaries = await this.getPermissionSummaries(user, entityType, [entityId], isAdmin);
 
-        const resolved = await this.resolvePermission(entityType, entityId);
-
-        const isOwner = resolved.ownerId !== null && resolved.ownerId === user?.userId;
-
-        // Collect user's group memberships.
-        const userGroupIds = new Set<number>();
-
-        if (user) {
-            if (user.authType === "group" && user.groupId !== undefined) {
-                userGroupIds.add(user.groupId);
-            } else {
-                const memberRows = await this.getUserGroups(user.userId);
-
-                for (const r of memberRows) {
-                    userGroupIds.add(r.group_id);
-                }
-            }
-        }
-
-        const worldId = resolved.worldGroupId;
-
-        if (worldId !== undefined) {
-            userGroupIds.add(worldId);
-        }
-
-        let canRead = admin || isOwner;
-        let canWrite = admin || isOwner;
-
-        const isWorld = worldId !== undefined && resolved.groupEntries.has(worldId);
-
-        for (const [groupId, writable] of resolved.groupEntries) {
-            if (!userGroupIds.has(groupId)) {
-                continue;
-            }
-
-            canRead = true;
-
-            if (writable) {
-                canWrite = true;
-            }
-        }
-
-        const groupIds = Array.from(resolved.groupEntries.keys());
-
-        return {
-            isOwner,
-            canRead,
-            canWrite,
-            isWorld,
-            groupIds,
-        };
+        return summaries.get(entityId)!;
     }
 
     /**
-     * Sets the owner for an entity. An explicit NULL means "inherit from parent"
-     * (the row is deleted, so the inheritance chain takes over).
+     * Computes the permission summaries of a user for several entities of the same type, with one query per table
+     * instead of one query per entity.
+     *
+     * @param user The authenticated user, or undefined for anonymous.
+     * @param entityType The type of entity ("score", "feature", "setlist").
+     * @param entityIds The entity ids to summarise.
+     * @param isAdmin Optional. If true, skips the admin group DB query.
+     *
+     * @returns The summary of every requested entity, keyed by its id.
+     */
+    public async getPermissionSummaries(user: ITokenPayload | undefined, entityType: EntityType,
+        entityIds: PortableId[], isAdmin?: boolean,): Promise<Map<PortableId, IPermissionSummary>> {
+        const summaries = new Map<PortableId, IPermissionSummary>();
+
+        if (entityIds.length === 0) {
+            return summaries;
+        }
+
+        const admin = isAdmin ?? (user ? await this.isUserInAdminGroup(user.userId) : false);
+        const placeholders = entityIds.map(() => {
+            return "?";
+        }).join(", ");
+
+        const [ownerRows, groupRows, worldGroupId] = await Promise.all([
+            this.adapter.query<{ entityId: PortableId; ownerId: PortableId | null; }>(
+                `SELECT entity_id AS entityId, owner_id AS ownerId FROM permissions WHERE entity_type = ? ` +
+                `AND entity_id IN (${placeholders})`, [entityType, ...entityIds],
+            ),
+            this.adapter.query<{ entityId: PortableId; groupId: PortableId; writable: number; }>(
+                `SELECT entity_id AS entityId, group_id AS groupId, writable FROM entity_groups ` +
+                `WHERE entity_type = ? AND entity_id IN (${placeholders})`, [entityType, ...entityIds],
+            ),
+            this.getWorldGroupId(),
+        ]);
+
+        const owners = new Map<PortableId, PortableId | null>();
+        for (const row of ownerRows) {
+            owners.set(row.entityId, row.ownerId);
+        }
+
+        const groupEntries = new Map<PortableId, Map<PortableId, boolean>>();
+        for (const row of groupRows) {
+            const entityId = row.entityId;
+            const entries = groupEntries.get(entityId) ?? new Map<PortableId, boolean>();
+            entries.set(row.groupId, Boolean(row.writable));
+            groupEntries.set(entityId, entries);
+        }
+
+        const userGroupIds = await this.memberGroupIds(user);
+
+        for (const entityId of entityIds) {
+            const entries = groupEntries.get(entityId) ?? new Map<PortableId, boolean>();
+            summaries.set(entityId, Auth.summarize(owners.get(entityId) ?? null, entries, worldGroupId, userGroupIds,
+                user, admin));
+        }
+
+        return summaries;
+    }
+
+    /**
+     * Sets the owner for an entity. An explicit NULL removes the owner row.
      *
      * @param entityType The entity type.
      * @param entityId The entity id.
-     * @param ownerId The new owner id, or null to remove the explicit owner (inherit).
+     * @param ownerId The new owner id, or null to remove the owner.
      */
-    public async setOwner(entityType: EntityType, entityId: number,
-        ownerId: number | null): Promise<void> {
+    public async setOwner(entityType: EntityType, entityId: PortableId,
+        ownerId: PortableId | null): Promise<void> {
         if (ownerId === null) {
-            // Remove the explicit row — inheritance takes over.
             await this.adapter.execute("DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
                 [entityType, entityId]);
 
@@ -487,8 +525,8 @@ export class Auth {
      * @param groupId The group id.
      * @param writable Whether the group has write access.
      */
-    public async addEntityGroup(entityType: EntityType, entityId: number,
-        groupId: number, writable: boolean): Promise<void> {
+    public async addEntityGroup(entityType: EntityType, entityId: PortableId,
+        groupId: PortableId, writable: boolean): Promise<void> {
         const worldGroupId = await this.getWorldGroupId();
 
         if (groupId === worldGroupId) {
@@ -515,8 +553,8 @@ export class Auth {
      * @param entityId The entity id.
      * @param groupId The group id.
      */
-    public async removeEntityGroup(entityType: EntityType, entityId: number,
-        groupId: number): Promise<void> {
+    public async removeEntityGroup(entityType: EntityType, entityId: PortableId,
+        groupId: PortableId): Promise<void> {
         await this.adapter.execute(
             "DELETE FROM entity_groups WHERE entity_type = ? AND entity_id = ? AND group_id = ?",
             [entityType, entityId, groupId],
@@ -530,33 +568,33 @@ export class Auth {
      * @param entityId The entity id.
      */
     public async getExplicitEntityGroups(entityType: EntityType,
-        entityId: number): Promise<IEntityGroupEntry[]> {
-        const rows = await this.adapter.query<{ group_id: number; writable: number; }>(
-            "SELECT group_id, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+        entityId: PortableId): Promise<IEntityGroupEntry[]> {
+        const rows = await this.adapter.query<{ groupId: PortableId; writable: number; }>(
+            "SELECT group_id AS groupId, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
             [entityType, entityId],
         );
 
         return rows.map((r) => {
-            return { groupId: r.group_id, writable: Boolean(r.writable) };
+            return { groupId: r.groupId, writable: Boolean(r.writable) };
         });
     }
 
     /**
-     * Returns the explicit owner for an entity (or null if inherited/deleted).
+     * Returns the explicit owner for an entity.
      *
      * @param entityType The entity type.
      * @param entityId The entity id.
      *
-     * @returns The owner id, or null.
+     * @returns The owner id, or null when the entity has no owner.
      */
     public async getExplicitOwner(entityType: EntityType,
-        entityId: number): Promise<number | null> {
-        const rows = await this.adapter.query<{ owner_id: number | null; }>(
-            "SELECT owner_id FROM permissions WHERE entity_type = ? AND entity_id = ?",
+        entityId: PortableId): Promise<PortableId | null> {
+        const rows = await this.adapter.query<{ ownerId: PortableId | null; }>(
+            "SELECT owner_id AS ownerId FROM permissions WHERE entity_type = ? AND entity_id = ?",
             [entityType, entityId],
         );
 
-        return rows[0]?.owner_id ?? null;
+        return rows[0]?.ownerId ?? null;
     }
 
     /**
@@ -567,7 +605,7 @@ export class Auth {
      * @param groupId   The group ID (only for group_login events).
      * @param ipAddress The client IP address (optional).
      */
-    public async recordLoginAudit(userId: number, event: LoginAuditEvent, groupId?: number,
+    public async recordLoginAudit(userId: PortableId, event: LoginAuditEvent, groupId?: PortableId,
         ipAddress?: string): Promise<void> {
         await this.adapter.execute(`INSERT INTO login_audit (user_id, event, group_id, ip_address) VALUES (?, ?, ?, ?)`,
             [userId, event, groupId ?? null, ipAddress ?? null],
@@ -580,7 +618,7 @@ export class Auth {
      * @param userId  The user id.
      * @returns True if the user is in the Admins group.
      */
-    public async isUserInAdminGroup(userId: number): Promise<boolean> {
+    public async isUserInAdminGroup(userId: PortableId): Promise<boolean> {
         const rows = await this.adapter.query<{ cnt: number; }>(
             `SELECT COUNT(*) AS cnt FROM user_groups ug JOIN \`groups\` g ON ug.group_id = g.id WHERE ug.user_id = ? ` +
             `AND g.name = ?`, [userId, Auth.adminGroupName],
@@ -594,7 +632,7 @@ export class Auth {
      *
      * @returns The World group id, or undefined if it does not exist.
      */
-    public async getWorldGroupId(): Promise<number | undefined> {
+    public async getWorldGroupId(): Promise<PortableId | undefined> {
         return this.firstMatchingGroupId(Auth.worldGroupName);
     }
 
@@ -603,7 +641,7 @@ export class Auth {
      *
      * @returns The Admins group id, or undefined if it does not exist.
      */
-    public async getAdminGroupId(): Promise<number | undefined> {
+    public async getAdminGroupId(): Promise<PortableId | undefined> {
         return this.firstMatchingGroupId(Auth.adminGroupName);
     }
 
@@ -617,12 +655,12 @@ export class Auth {
      * @returns The userId and new raw token if valid, or undefined.
      */
     public async verifyAndRotateRefreshToken(rawToken: string,): Promise<{
-        userId: number; newRawToken: string; authType?: string; groupId?: number;
+        userId: PortableId; newRawToken: string; authType?: string; groupId?: PortableId;
     } | undefined> {
         const hash = crypto.createHash("sha256").update(rawToken).digest("hex");
 
         const rows = await this.adapter.query<{
-            userId: number; authType: string | null; groupId: number | null;
+            userId: PortableId; authType: string | null; groupId: PortableId | null;
         }>("SELECT id AS userId, auth_type AS authType, group_id AS groupId FROM users WHERE refresh_token_hash = ?",
             [hash]);
 
@@ -645,135 +683,71 @@ export class Auth {
     }
 
     /**
-     * Resolves the effective owner for an entity by walking up the tree.
-     * Returns the first non-null owner_id found, or null if none exists.
+     * @param ownerId The owner of the entity, or null.
+     * @param groupEntries The entity's group assignments.
+     * @param worldGroupId The World group id, or undefined when the group does not exist.
+     * @param memberGroupIds The groups the user belongs to.
+     * @param user The authenticated user, or undefined for anonymous.
+     * @param isAdmin Whether the user is an administrator.
      *
-     * @param entityType The type of entity.
-     * @param entityId   The entity id.
-     * @param visited    Set of already-visited entity keys to detect cycles.
-     * @returns The resolved owner id, or null.
+     * @returns The permission summary for that entity.
      */
-    private async resolveOwner(entityType: EntityType, entityId: number,
-        visited = new Set<string>(),): Promise<number | null> {
-        const key = `${entityType}:${entityId}`;
-        if (visited.has(key)) {
-            return null;
-        }
+    private static summarize(ownerId: PortableId | null, groupEntries: Map<PortableId, boolean>,
+        worldGroupId: PortableId | undefined, memberGroupIds: Set<PortableId>, user: ITokenPayload | undefined,
+        isAdmin: boolean): IPermissionSummary {
+        const isOwner = ownerId !== null && ownerId === user?.userId;
+        const isWorld = worldGroupId !== undefined && groupEntries.has(worldGroupId);
 
-        visited.add(key);
+        let canRead = isAdmin || isOwner;
+        let canWrite = isAdmin || isOwner;
 
-        // Check for an explicit owner on this entity.
-        const rows = await this.adapter.query<{ owner_id: number | null; }>(
-            "SELECT owner_id FROM permissions WHERE entity_type = ? AND entity_id = ?",
-            [entityType, entityId],
-        );
+        for (const [groupId, writable] of groupEntries) {
+            if (!memberGroupIds.has(groupId)) {
+                continue;
+            }
 
-        if (rows.length > 0 && rows[0].owner_id !== null) {
-            return rows[0].owner_id;
-        }
+            canRead = true;
 
-        // For scores, walk up to the parent folder.
-        if (entityType === EntityType.Score) {
-            const scoreRows = await this.adapter.query<{ folderid: number | null; }>(
-                "SELECT folderid FROM scores WHERE id = ?",
-                [entityId],
-            );
-
-            if (scoreRows[0]?.folderid !== null) {
-                return this.resolveOwner(EntityType.Folder, scoreRows[0].folderid, visited);
+            // Everybody is a member of World, so a write grant there would open the entity to the public.
+            if (writable && groupId !== worldGroupId) {
+                canWrite = true;
             }
         }
 
-        // For folders, walk up to the parent folder.
-        if (entityType === EntityType.Folder) {
-            const folderRows = await this.adapter.query<{ parentid: number | null; }>(
-                "SELECT parentid FROM folders WHERE id = ?",
-                [entityId],
-            );
-
-            if (folderRows[0]?.parentid !== null) {
-                return this.resolveOwner(EntityType.Folder, folderRows[0].parentid, visited);
-            }
-        }
-
-        return null;
+        return {
+            isOwner,
+            canRead,
+            canWrite,
+            isWorld,
+            groupIds: Array.from(groupEntries.keys()),
+        };
     }
 
     /**
-     * Collects all group assignments for an entity by walking up the tree.
-     * Groups are additive: the entity inherits all groups from all ancestors
-     * plus any explicitly assigned groups.
+     * Resolves the permission state of an entity from its own rows.
      *
      * @param entityType The type of entity.
-     * @param entityId   The entity id.
-     * @param collected  Accumulator map (groupId → writable). Pass a new Map() on first call.
-     * @param visited    Set of already-visited entity keys to detect cycles.
-     * @returns A map of groupId → writable.
-     */
-    private async collectGroupEntries(entityType: EntityType, entityId: number,
-        collected: Map<number, boolean>, visited = new Set<string>(),): Promise<Map<number, boolean>> {
-        const key = `${entityType}:${entityId}`;
-        if (visited.has(key)) {
-            return collected;
-        }
-
-        visited.add(key);
-
-        // Collect explicit group assignments for this entity.
-        const rows = await this.adapter.query<{ group_id: number; writable: number; }>(
-            "SELECT group_id, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
-            [entityType, entityId],
-        );
-
-        for (const r of rows) {
-            // Children can upgrade from read to write but never downgrade from write to read.
-            const existing = collected.get(r.group_id);
-
-            if (existing === undefined || (!existing && Boolean(r.writable))) {
-                collected.set(r.group_id, Boolean(r.writable));
-            }
-        }
-
-        // Walk up to the parent.
-        if (entityType === EntityType.Score) {
-            const scoreRows = await this.adapter.query<{ folderid: number | null; }>(
-                "SELECT folderid FROM scores WHERE id = ?",
-                [entityId],
-            );
-
-            if (scoreRows[0]?.folderid !== null) {
-                return this.collectGroupEntries(EntityType.Folder, scoreRows[0].folderid, collected, visited);
-            }
-        }
-
-        if (entityType === EntityType.Folder) {
-            const folderRows = await this.adapter.query<{ parentid: number | null; }>(
-                "SELECT parentid FROM folders WHERE id = ?",
-                [entityId],
-            );
-
-            if (folderRows[0]?.parentid !== null) {
-                return this.collectGroupEntries(EntityType.Folder, folderRows[0].parentid, collected, visited);
-            }
-        }
-
-        return collected;
-    }
-
-    /**
-     * Resolves the full effective permission state for an entity by combining
-     * the inherited owner and the additive group assignments.
+     * @param entityId The entity id.
      *
-     * @param entityType The type of entity.
-     * @param entityId   The entity id.
      * @returns The resolved permission state.
      */
-    private async resolvePermission(entityType: EntityType, entityId: number): Promise<IResolvedPermission> {
-        const [ownerId, groupEntries, worldGroupId] = await Promise.all([
-            this.resolveOwner(entityType, entityId),
-            this.collectGroupEntries(entityType, entityId, new Map()),
+    private async resolvePermission(entityType: EntityType, entityId: PortableId): Promise<IResolvedPermission> {
+        const [ownerRows, groupRows, worldGroupId] = await Promise.all([
+            this.adapter.query<{ ownerId: PortableId | null; }>(
+                "SELECT owner_id AS ownerId FROM permissions WHERE entity_type = ? AND entity_id = ?",
+                [entityType, entityId],
+            ),
+            this.adapter.query<{ groupId: PortableId; writable: number; }>(
+                "SELECT group_id AS groupId, writable FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+                [entityType, entityId],
+            ),
             this.getWorldGroupId(),
         ]);
+
+        const groupEntries = new Map<PortableId, boolean>();
+        for (const row of groupRows) {
+            groupEntries.set(row.groupId, Boolean(row.writable));
+        }
 
         // Everybody is a member of the World group, so a write grant there would open the entity to the public.
         if (worldGroupId !== undefined && groupEntries.has(worldGroupId)) {
@@ -781,21 +755,51 @@ export class Auth {
         }
 
         return {
-            ownerId,
+            ownerId: ownerRows[0]?.ownerId ?? null,
             groupEntries,
             worldGroupId,
         };
     }
 
-    private async getUserGroups(userId: number): Promise<Array<{ group_id: number; }>> {
-        return this.adapter.query<{ group_id: number; }>(
-            "SELECT group_id FROM user_groups WHERE user_id = ?",
+    /**
+     * @param user The authenticated user, or undefined for anonymous.
+     *
+     * @returns The ids of the groups the user belongs to, including World, which counts as a membership for
+     * everybody. The result does not grant anything by itself; it is set against an entity's group assignments.
+     */
+    private async memberGroupIds(user: ITokenPayload | undefined): Promise<Set<PortableId>> {
+        const groupIds = new Set<PortableId>();
+
+        if (user) {
+            // Group login: the user belongs only to the authenticated group.
+            if (user.authType === "group" && user.groupId !== undefined) {
+                groupIds.add(user.groupId);
+            } else {
+                const memberRows = await this.getUserGroups(user.userId);
+
+                for (const row of memberRows) {
+                    groupIds.add(row.groupId);
+                }
+            }
+        }
+
+        const worldGroupId = await this.getWorldGroupId();
+        if (worldGroupId !== undefined) {
+            groupIds.add(worldGroupId);
+        }
+
+        return groupIds;
+    }
+
+    private async getUserGroups(userId: PortableId): Promise<Array<{ groupId: PortableId; }>> {
+        return this.adapter.query<{ groupId: PortableId; }>(
+            "SELECT group_id AS groupId FROM user_groups WHERE user_id = ?",
             [userId],
         );
     }
 
-    private async firstMatchingGroupId(groupName: string): Promise<number | undefined> {
-        const rows = await this.adapter.query<{ id: number; }>("SELECT id FROM `groups` WHERE name = ?",
+    private async firstMatchingGroupId(groupName: string): Promise<PortableId | undefined> {
+        const rows = await this.adapter.query<{ id: PortableId; }>("SELECT id FROM `groups` WHERE name = ?",
             [groupName]);
 
         return rows[0]?.id;

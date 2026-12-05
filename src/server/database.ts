@@ -7,7 +7,6 @@
 export enum DatabaseEngine {
     MySQL = "mysql",
     MariaDB = "mariadb",
-    Postgres = "postgres",
 }
 
 const databaseEngineValues = Object.values(DatabaseEngine) as string[];
@@ -28,6 +27,18 @@ export interface IDatabaseConfig {
 /** Generic row type returned by queries. */
 export type DbRow = Record<string, unknown>;
 
+/** A read of a SELECT-like statement, running against one consistent state of the database. */
+export type DbRead = <T extends DbRow = DbRow>(sql: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * A connection-scoped transaction: every statement runs on the one connection that holds the transaction, so reads
+ * and writes see and lock the same state.
+ */
+export interface IDbTransaction {
+    query<T extends DbRow = DbRow>(sql: string, params?: unknown[]): Promise<T[]>;
+    execute(sql: string, params?: unknown[]): Promise<IDbExecuteResult>;
+}
+
 /** Result of an INSERT/UPDATE/DELETE operation. */
 export interface IDbExecuteResult {
     affectedRows: number;
@@ -40,8 +51,14 @@ export interface ITestConnectionResult {
     error?: string;
 }
 
+/** One statement of a transaction. */
+export interface IDbStatement {
+    sql: string;
+    params?: unknown[];
+}
+
 /**
- * Abstraction over different database engines (MySQL, MariaDB, PostgreSQL).
+ * Abstraction over the MariaDB and MySQL engines, which one adapter serves.
  */
 export interface IDatabaseAdapter {
     /**
@@ -88,6 +105,26 @@ export interface IDatabaseAdapter {
     query<T extends DbRow = DbRow>(sql: string, params?: unknown[]): Promise<T[]>;
 
     /**
+     * Runs several reads on one connection whose transaction sees a single, consistent state of the database. A
+     * caller that needs related data to match — an export, for example — must use this instead of separate queries.
+     *
+     * @param work The reads to run, in the order the caller needs them.
+     *
+     * @returns What the work function returned.
+     */
+    withConsistentRead<T>(work: (read: DbRead) => Promise<T>): Promise<T>;
+
+    /**
+     * Runs work on one connection inside a transaction, so that reads and writes see and lock the same state and
+     * either all writes take effect or none does. Use it when a decision depends on what the same connection read.
+     *
+     * @param work The statements to run on the transaction connection.
+     *
+     * @returns What the work function returned, after the transaction committed.
+     */
+    withTransaction<T>(work: (transaction: IDbTransaction) => Promise<T>): Promise<T>;
+
+    /**
      * Executes an INSERT/UPDATE/DELETE statement.
      *
      * @param sql    The SQL statement.
@@ -98,7 +135,6 @@ export interface IDatabaseAdapter {
 
     /**
      * Executes an INSERT statement and returns the generated id.
-     * For MySQL this delegates to execute(); for Postgres it appends RETURNING id.
      *
      * @param sql    The INSERT statement.
      * @param params The statement parameters.
@@ -112,6 +148,14 @@ export interface IDatabaseAdapter {
      * @param sql The SQL string containing multiple statements.
      */
     executeMultiple(sql: string): Promise<void>;
+
+    /**
+     * Runs the given statements inside one transaction on a single connection, so that either all of them take
+     * effect or none does.
+     *
+     * @param statements The statements to run, in order.
+     */
+    executeTransaction(statements: IDbStatement[]): Promise<void>;
 
     /**
      * Closes the connection pool.

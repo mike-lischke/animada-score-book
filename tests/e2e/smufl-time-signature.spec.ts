@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { stringifyPackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { arrangementSnapshotVersion } from "../../src/core/serialisation/snapshots.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import { routeApi } from "./e2e-test-helpers.js";
 
 test.beforeEach(async ({ page }) => {
@@ -29,7 +30,7 @@ const buildSnapshot = (timeSignature: string) => {
         timeParams: { timeSignature, tempo: 120, length: 1, pulse: "1/4" },
         tracks: [{
             id: 100,
-            instrumentId: "1",
+            instrumentId: instrumentIdOf("1"),
             measures: [{
                 number: 1,
                 meter: {

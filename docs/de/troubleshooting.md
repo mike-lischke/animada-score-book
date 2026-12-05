@@ -1,6 +1,6 @@
 # Fehlerbehebung und bekannte Einschränkungen
 
-Dieses Kapitel listet die Probleme, die in der Praxis auftreten, mit Ursache und Abhilfe, und sammelt das, was die Version 2.1.0 dokumentiert, statt es zu beheben.
+Dieses Kapitel beschreibt häufige Probleme und die bekannten Einschränkungen von 3.0.0.
 
 ## Das Backend ist nicht erreichbar
 
@@ -65,6 +65,13 @@ Scheitert eine Ansicht beim Rendern, ersetzt die Anwendung die ganze Oberfläche
 
 ## Fehlgeschlagene Anmeldungen und Sperren
 
+- Persönliche Anmeldung verwendet die E-Mail-Adresse, nicht einen Benutzernamen.
+- Unbestätigte Konten können sich nicht anmelden. Öffne die Bestätigungsmail; von Administratoren angelegte Konten
+  wählen dort auch ihr Passwort. Für ein ausstehendes Konto kann der Administrator die Bestätigung erneut senden.
+- Meldet Einrichtung oder Kontoanlage eine fehlende Mail-Konfiguration, richte SMTP ein und starte das Backend neu.
+  Bei Zustellfehlern wurde die Mail nicht gesendet; korrigiere SMTP und wiederhole die Anfrage.
+- Bestätigungslinks laufen nach 24 Stunden ab und sind nur einmal verwendbar. Fordere einen neuen Link an.
+
 - `Invalid group name or password` wird sowohl für eine unbekannte Gruppe als auch für ein falsches Passwort zurückgegeben. Prüfe zuerst den Gruppennamen, dann das geteilte Passwort.
 - Nach sieben Fehlversuchen für dieselbe Client-Adresse und dasselbe Konto antwortet das Backend 15 Minuten lang mit `Too many attempts. Try again later.` Ein Neustart löscht die Zähler; eine erfolgreiche Anmeldung löscht sie ebenfalls.
 - Hinter einem Proxy, der nicht mit `trustProxy` konfiguriert ist, teilen sich alle Benutzer die Adresse des Proxys, eine Sperre trifft also alle. Siehe [Das Backend konfigurieren](administration/configuration.md).
@@ -114,18 +121,20 @@ Vergleiche diese Einstellungen:
 | Instrumente       | Im Code definiert; es gibt keine Instrumentenverwaltung und keine Oberfläche für eine Klangbibliothek pro Installation               |
 | Auditierung       | `login_audit` wird geschrieben, aber von keiner Ansicht gelesen                                                                      |
 | Konten            | Kein Self-Service-Passwortwechsel und keine Verwaltung von Sitzungen oder Geräten                                                    |
-| Backups           | Keine Backup- oder Restore-Werkzeuge in der Anwendung; `build/dump-seed.ts` deckt nur Ordner und Partituren ab                       |
-| Datenbank-Engines | Kein Migrationspfad von MySQL nach PostgreSQL oder zurück                                                                            |
+| Backups           | Inhaltsarchive enthalten keine Konten, Mitgliedschaften, Sitzungen oder Uploads; zusätzlich Datenbank und Dateien sichern             |
+| Datenbank-Engines | Nur MySQL und MariaDB; PostgreSQL wird nicht unterstützt                                                                             |
 | Partiturhistorie  | Partituren werden pro Speichern als ein Block abgelegt; keine Versionshistorie, und gleichzeitige Speicherungen sind last-write-wins |
 | Sitzungen         | Undo-Historie und Wiedergabeposition gelten nur für die Sitzung                                                                      |
 | PDF               | Keine PDF-Erzeugung in der Anwendung                                                                                                 |
 | MP3               | Braucht die MP3-Kodierung des Browsers; kein Loop- und kein Bereichsexport                                                           |
 | Gruppen-Login     | Gruppen-Logins teilen das Konto `anonymous`, und ein neuer Gruppen-Login beendet die vorherige Gruppensitzung                        |
 | Partitursperren   | 30 Minuten, kein Heartbeat, nur beim Speichern oder Verlassen des edit mode freigegeben                                              |
-| Demo-Modus        | Nur die Partituren aus `demo.scoreIds`; jede andere Partitur erreicht man ohne Sitzung nur über eine `World`-Freigabe                |
+| Demo-Modus        | Katalog über den Tag `Demo` und World-Lesefreigaben; andere öffentliche Partituren brauchen ihren direkten Link                     |
 | Listen            | Benutzer- und Gruppenlisten sind nicht seitenweise aufgeteilt                                                                        |
 | HTTPS             | Das Backend selbst liefert HTTP; das Cookie zur Sitzungserneuerung braucht TLS davor                                                 |
 | Migrationsdateien | Eine nach ihrem Lauf geänderte Migrationsdatei blockiert den Start; es gibt keine Down-Migrationen                                   |
+| Ältere Versionen  | Datenbanken vor 3.0.0 müssen vollständig geleert werden; kein In-place-Upgrade                                                        |
+| Tags             | Gewöhnliche Tags können nur Administratoren über die API anlegen; Karten wählen vorhandene Tags                                     |
 
 ## Verwandte Kapitel
 

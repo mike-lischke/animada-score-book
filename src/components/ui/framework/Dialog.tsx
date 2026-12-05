@@ -51,8 +51,17 @@ interface IDialogProperties extends ICommonUIProperties {
 
     actions?: ComponentChild[];
 
+    /** Names the dialog for assistive technology when the caption alone does not describe it. */
+    ariaLabel?: string;
+
     /** When true, clicking the backdrop closes the dialog (default: false). ESC always closes. */
     closeOnBackdropClick?: boolean;
+
+    /**
+     * Asked before Escape or a click beside the dialog closes it. Returning false keeps it open, so an owner can
+     * refuse the close while something would be lost by it.
+     */
+    canClose?: () => boolean;
 
     /** Called when the dialog is closed. */
     onClose?: (returnValue: string) => void;
@@ -71,13 +80,14 @@ export class Dialog extends UIComponent<IDialogProperties> {
     private customReturnValue?: string;
 
     public render(): ComponentChild {
-        const { id, children, caption, actions } = this.props;
+        const { id, children, caption, actions, ariaLabel } = this.props;
 
         const className = this.generateFinalClassName(["dialog"]);
 
         return (
             <Portal
                 ref={this.portalRef}
+                onOpen={this.handlePortalOpen}
                 onClose={this.handlePortalClose}
                 onEnter={this.handleEnter}
             >
@@ -85,6 +95,10 @@ export class Dialog extends UIComponent<IDialogProperties> {
                     id={id}
                     ref={this.dialogRef}
                     class={className}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={ariaLabel}
+                    tabIndex={-1}
                     onClick={(e: Event) => {
                         e.stopPropagation();
                     }}
@@ -109,6 +123,9 @@ export class Dialog extends UIComponent<IDialogProperties> {
             backgroundOpacity: 0.5,
             closeOnEscape: true,
             closeOnPortalClick: closeOnBackdropClick ?? false,
+            canClose: () => {
+                return this.props.canClose?.() ?? true;
+            },
         };
 
         this.portalRef.current?.open(options);
@@ -117,6 +134,25 @@ export class Dialog extends UIComponent<IDialogProperties> {
     public close(cancelled: boolean): void {
         this.portalRef.current?.close(cancelled);
     }
+
+    /**
+     * Takes the focus for the dialog itself instead of for its first button. A dialog is not a menu: its first control
+     * is often a close button, and the ring that a scripted focus puts around a button reads as if the keyboard were
+     * in charge to a reader who just clicked. A field the dialog is about still takes the focus, so typing can start
+     * right away; the buttons keep their rings once Tab reaches them.
+     */
+    private handlePortalOpen = (): void => {
+        const dialog = this.dialogRef.current;
+        if (dialog === null) {
+            return;
+        }
+
+        const field = dialog.querySelector<HTMLElement>(
+            "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        );
+
+        (field ?? dialog).focus();
+    };
 
     private handlePortalClose = (cancelled: boolean): void => {
         const { onClose } = this.props;

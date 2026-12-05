@@ -6,6 +6,7 @@ import { EditEntryMode, TrackViewMode, type IArrangementSnapshot } from "../../s
 import type {
     ISerialisedSelectionEntry, ISerialisedSelectionState,
 } from "../../src/ui/SelectionSerializer.js";
+import { instrumentIdOf } from "../instrument-ids.js";
 import {
     ensureStaffBarRendered, findStaffMeasure, playbackBars, readStoredCurrentScore, routeApi,
 } from "./e2e-test-helpers.js";
@@ -18,7 +19,7 @@ const openScore = async (page: Page, mode: TrackViewMode, repeatSecondBar = fals
         tracks: Array.from({ length: 10 }, (_, track) => {
             return {
                 id: 300 + track,
-                instrumentId: String(track % 3),
+                instrumentId: instrumentIdOf(String(track % 3)),
                 measures: Array.from({ length: 3 }, (_, measure) => {
                     return {
                         number: measure + 1,

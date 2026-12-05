@@ -3,6 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import type { PortableId } from "../../../src/supplement/PortableIds.js";
 import {
     Damping, SbDmEntityType, type IInstrumentMeta, type ISbDmInstrument, type ISbDmInstrumentImage,
 } from "../../../src/core/ScoreBookDataModel.js";
@@ -14,7 +15,7 @@ import { getNewId } from "../../../src/core/utils.js";
  */
 export class MockInstrument implements ISbDmInstrument {
     public readonly type = SbDmEntityType.Instrument;
-    public readonly id: number;
+    public readonly id: PortableId;
     public readonly typeId: string;
     public readonly displayOrder: number;
     public readonly displayName: string;
