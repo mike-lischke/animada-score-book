@@ -15,6 +15,7 @@ import { Auth } from "./Auth.js";
 
 import { loadConfig, uploadsPath } from "./config.js";
 import { type IDatabaseAdapter } from "./database.js";
+import { Mailer } from "./Mailer.js";
 import { RequestContext } from "./RequestContext.js";
 import { Router, type IServerConfig } from "./Router.js";
 
@@ -22,6 +23,30 @@ let config: IServerConfig;
 let auth: Auth;
 
 let router: Router;
+
+/**
+ * Tells the operator which SMTP account and sender the confirmation mails use. The configuration is read once at
+ * start, so this line also shows whether a change of `backend-config.json` has taken effect yet.
+ *
+ * @param config The loaded configuration.
+ */
+const reportMailConfiguration = (config: IServerConfig): void => {
+    const { mail } = config;
+    const sender = Mailer.senderOf(mail);
+
+    if (sender === undefined) {
+        console.log(
+            "Mail: no sender address. Confirmation mails need mail.from or mail.user to name an address; "
+            + "until then no account can be created.",
+        );
+
+        return;
+    }
+
+    const senderText = typeof sender === "string" ? sender : `${sender.name} <${sender.address}>`;
+
+    console.log(`Mail: ${mail.host}:${mail.port} as ${mail.user}, sender ${senderText}`);
+};
 
 /**
  * Tells the operator when the demo catalog cannot be served, because no score carries the `Demo Score` tag. A demo
@@ -44,6 +69,7 @@ const reportDemoCatalog = async (adapter: IDatabaseAdapter): Promise<void> => {
 
 const main = (): void => {
     config = loadConfig();
+    reportMailConfiguration(config);
     router = new Router(config);
     auth = new Auth(router.createAdapter());
     router.auth = auth;

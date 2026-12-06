@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { DatabaseEngine, isValidDatabaseEngine, type IDatabaseConfig } from "./database.js";
+import { Mailer } from "./Mailer.js";
 
 const configPath = resolve(process.cwd(), "backend-config.json");
 export const uploadsPath = resolve(process.cwd(), "public", "uploads", "instruments");
@@ -57,7 +58,10 @@ export interface IMailConfig {
     user: string;
     password: string;
 
-    /** The From address of the mails, for example `Animada Score Book <no-reply@example.com>`. */
+    /**
+     * The From of the mails, for example `Animada Score Book <no-reply@example.com>`. A display name without an
+     * address is combined with `user`, because providers reject a sender their SMTP account does not own.
+     */
     from: string;
 
     /**
@@ -73,7 +77,7 @@ export interface IMailConfig {
  * @returns Whether the backend can send mail with it.
  */
 export const isMailConfigured = (mail: IMailConfig): boolean => {
-    return mail.host.length > 0 && mail.from.length > 0;
+    return mail.host.trim().length > 0 && Mailer.senderOf(mail) !== undefined;
 };
 
 /** Whether the loaded configuration holds a usable database connection. */

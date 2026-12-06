@@ -78,6 +78,11 @@ nicht mehr verwendet. Ohne verwendbare Demo-Partituren öffnet die Anwendung ein
 
 Konfiguriere `mail.host`, `mail.from` und die SMTP-Zugangsdaten deines Anbieters. Verwende für STARTTLS Port 587 mit
 `secure: false`, für implizites TLS den passenden Port mit `secure: true`.
+`mail.from` enthält die Absenderadresse, optional mit Anzeigename (`Animada Score Book <no-reply@example.org>`).
+Ein Anzeigename ohne Adresse wird von `mail.user` aus versendet, weil Anbieter Absender ablehnen, die dem
+SMTP-Konto nicht gehören (`550 5.7.1 Sender mismatch`). Die Konfiguration wird einmal beim Start gelesen; das Backend
+protokolliert `Mail: <host>:<port> as <account>, sender <address>`, damit eine geänderte Datei nach dem Neustart
+erkennbar ist.
 Setze `mail.publicUrl` auf die öffentlich erreichbare Anwendungsadresse, wenn die aus der Anfrage abgeleitete
 Adresse ungeeignet ist. Der Link muss für den Empfänger erreichbar sein, nicht nur für den Backend-Rechner.
 
