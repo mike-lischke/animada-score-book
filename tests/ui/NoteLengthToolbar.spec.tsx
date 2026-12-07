@@ -656,7 +656,7 @@ describe("NoteLengthToolbar", { concurrent: false }, () => {
         selectSingleNote(selectionManager);
 
         renderResult = render(
-            <NoteLengthToolbar dataModel={{} as ScoreBookDataModel} selectionManager={selectionManager} />,
+            <NoteLengthToolbar dataModel={{ arrangement: undefined }} selectionManager={selectionManager} />,
         );
 
         const buttons = [...renderResult.container.querySelectorAll<HTMLButtonElement>(".note-length-button")];

@@ -5,7 +5,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { Articulation } from "../../src/core/articulation.js";
 import { NoteLength } from "../../src/core/rest-notation.js";
 import {
@@ -55,7 +54,7 @@ const makeNoteStyle = (id: string, accent: boolean): IAudioData => {
 const setEvents = (model: ScoreBookDataModel, events: IMeasureEvent[]): ISbDmTrackPiece => {
     const measure = model.arrangement!.tracks[0].measures[0];
     measure.events.splice(0, measure.events.length, ...events);
-    hydrateMeasureEvents(model.arrangement! as Arrangement);
+    hydrateMeasureEvents(model.arrangement!);
 
     return measure;
 };

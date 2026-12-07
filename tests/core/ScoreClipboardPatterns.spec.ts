@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 
 import { bateriaInstruments } from "../../src/bateria-instruments.js";
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { ScoreBookDataModel, type ISbDmTrackPiece } from "../../src/core/ScoreBookDataModel.js";
 import { PasteResultKind, ScoreClipboard } from "../../src/core/ScoreClipboard.js";
 import { addFractions, compareFractions } from "../../src/core/serialisation/numeric-functions.js";
@@ -135,7 +134,7 @@ describe("ScoreClipboard pattern tiling", () => {
                                 }
                             }
 
-                            hydrateMeasureEvents(model.arrangement! as Arrangement);
+                            hydrateMeasureEvents(model.arrangement!);
 
                             const groupStart = variant.cells[0];
                             const sourceMeasure = source.measures[0];

@@ -473,7 +473,9 @@ export class ArrangementPlayer {
         let somethingChanged = false;
 
         for (const trackPlayer of this.trackPlayers.values()) {
-            if (!this.dataModel.arrangement!.tracks.includes(trackPlayer.track)) {
+            if (!this.dataModel.arrangement!.tracks.some((track) => {
+                return track === trackPlayer.track;
+            })) {
                 trackPlayer.dispose();
                 this.trackPlayers.delete(trackPlayer.track);
                 somethingChanged = true;

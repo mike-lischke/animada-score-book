@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppStorage } from "../../src/core/AppStorage.js";
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { ScoreLineupStatus } from "../../src/core/DatabaseTypes.js";
 import { MeasureLayout } from "../../src/core/MeasureLayout.js";
 import { HairpinEnd, RangeArticulations } from "../../src/core/RangeArticulations.js";
@@ -2336,7 +2335,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         model.startNewArrangement([createInstrument("a", 0, 0)]);
 
         // A DB-backed id, which puts the model on its "update an existing score" path.
-        (model.arrangement as Arrangement).scoreId = id(10996);
+        model.arrangement!.scoreId = id(10996);
 
         authChangedCalls = 0;
         authChangedHandler = () => {
@@ -2361,7 +2360,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("includes the new score ID in the snapshot returned by the first save", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         const localId = arrangement.id;
         arrangement.scoreId = undefined;
 
@@ -2395,7 +2394,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("recreates a deleted score without retaining its old identity or lock", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         const localId = arrangement.id;
         model.lockToken = "old-lock";
         let updates = 0;
@@ -2437,7 +2436,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("keeps the previous identity and lock if recreating a deleted score fails", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         model.lockToken = "old-lock";
 
         vi.spyOn(globalThis, "fetch")

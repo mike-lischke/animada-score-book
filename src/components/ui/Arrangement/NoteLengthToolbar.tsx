@@ -22,7 +22,7 @@ import { Button } from "../framework/Button.js";
 import { UIComponent, type ICommonUIProperties } from "../framework/UIComponent.js";
 
 export interface INoteLengthToolbarProps extends ICommonUIProperties {
-    dataModel: ScoreBookDataModel;
+    dataModel: Pick<ScoreBookDataModel, "arrangement">;
     selectionManager: SelectionManager;
 
     /**

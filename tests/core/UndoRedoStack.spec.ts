@@ -44,9 +44,16 @@ const makeArrangement = (title: string): ISbDmArrangement => {
         loop: false,
         useMetronome: false,
         countIn: false,
+        toSnapshot: vi.fn(() => {
+            return { version: 2, title, timeParams: stubTimeParams, tracks: [] };
+        }),
         addTrack: vi.fn(),
         removeTrack: vi.fn(),
         duplicateTrack: vi.fn(),
+        insertBars: vi.fn(),
+        deleteBar: vi.fn(),
+        clearBar: vi.fn(),
+        duplicateBar: vi.fn(),
         applyArrangementSnapshot: vi.fn(),
     };
 };

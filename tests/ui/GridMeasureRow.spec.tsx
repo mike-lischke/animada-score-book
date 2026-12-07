@@ -7,7 +7,6 @@ import { act, cleanup, render } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { GridMeasureRow } from "../../src/components/ui/Bar/Grid/GridMeasureRow.js";
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { ScoreBookDataModel, type ISbDmTrackPiece } from "../../src/core/ScoreBookDataModel.js";
 import type { IMeasureEvent, IRepeatBar } from "../../src/core/types/general.js";
 import { PlayerPlayState, type ArrangementPlayer } from "../../src/player/ArrangementPlayer.js";
@@ -39,10 +38,10 @@ const renderRow = (events: IMeasureEvent[], simile = false, repeat?: IRepeatBar)
     measure.events.splice(0, measure.events.length, ...events);
     measure.simile = simile ? true : undefined;
     if (repeat !== undefined) {
-        (model.arrangement! as Arrangement).repeatBars.set(1, repeat);
+        model.arrangement!.repeatBars!.set(1, repeat);
     }
 
-    hydrateMeasureEvents(model.arrangement! as Arrangement);
+    hydrateMeasureEvents(model.arrangement!);
 
     const registry = new ScoreElementRegistry();
     const result = render(<GridMeasureRow measure={measure} track={track} dataModel={model} barNumber={1}
@@ -176,7 +175,7 @@ describe("GridMeasureRow", { concurrent: false }, () => {
             { start: { numerator: 1, denominator: 4 }, duration: { numerator: 3, denominator: 4 } });
         const measure = track.measures[2];
         measure.simile = true;
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
         const registry = new ScoreElementRegistry();
         let playState = PlayerPlayState.Stopped;
         const player = {

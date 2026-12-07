@@ -665,9 +665,14 @@ export interface ISbDmArrangement extends ISbDmCommon {
     /** Indicates whether a count-in should be used before starting playback. */
     countIn: boolean;
 
+    toSnapshot(): IArrangementSnapshot;
     addTrack(instrument: ISbDmInstrument, id?: number): ISbDmTrack;
     removeTrack(track: ISbDmTrack): void;
     duplicateTrack(track: ISbDmTrack): ISbDmTrack;
+    insertBars(barNumber: number, count: number, before: boolean, copyContent: boolean): void;
+    deleteBar(barNumber: number): void;
+    clearBar(barNumber: number): void;
+    duplicateBar(barNumber: number): void;
 
     applyArrangementSnapshot(arrangementSnapshot: IArrangementSnapshot, instruments: ISbDmInstrument[]): void;
 }
@@ -2564,8 +2569,7 @@ export class ScoreBookDataModel {
             return false;
         }
 
-        (arrangement as Arrangement).insertBars(arrangement.timeParams.length,
-            bar - arrangement.timeParams.length, false, false);
+        arrangement.insertBars(arrangement.timeParams.length, bar - arrangement.timeParams.length, false, false);
 
         return true;
     }
@@ -2607,7 +2611,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).insertBars(barNumber, count, before, copyContent);
+        arrangement.insertBars(barNumber, count, before, copyContent);
         // A copied bar can need more room than the default width.
         this.widenMeasuresToFloor();
         void requisitions.execute("arrangementMutated", undefined);
@@ -2628,7 +2632,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).deleteBar(barNumber);
+        arrangement.deleteBar(barNumber);
         void requisitions.execute("arrangementMutated", undefined);
     }
 
@@ -2643,7 +2647,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).clearBar(barNumber);
+        arrangement.clearBar(barNumber);
         void requisitions.execute("arrangementMutated", undefined);
     }
 
@@ -2658,7 +2662,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).duplicateBar(barNumber);
+        arrangement.duplicateBar(barNumber);
         this.widenMeasuresToFloor();
         void requisitions.execute("arrangementMutated", undefined);
     }
@@ -4231,7 +4235,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        AppStorage.saveCurrentScore(stringifyPackedArrangement((arrangement as Arrangement).toSnapshot()));
+        AppStorage.saveCurrentScore(stringifyPackedArrangement(arrangement.toSnapshot()));
     }
 
     /**
@@ -4249,7 +4253,7 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        const snapshot = (arrangement as Arrangement).toSnapshot();
+        const snapshot = arrangement.toSnapshot();
         const content = stringifyPackedArrangement(snapshot);
 
         if (arrangement.scoreId === undefined) {
@@ -4269,7 +4273,7 @@ export class ScoreBookDataModel {
                 return undefined;
             }
 
-            (arrangement as Arrangement).scoreId = data.id;
+            arrangement.scoreId = data.id;
 
             await this.assignNewArrangementTags(data.id);
             await this.reloadTags();
@@ -6062,14 +6066,14 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        (arrangement as Arrangement).scoreId = data.id;
+        arrangement.scoreId = data.id;
         this.lockToken = undefined;
 
         await this.reloadTags();
         await this.queryScores(this.scoreListCombination, this.activeSetList);
 
         // Re-serialize with the new ID so that AppStorage and future saves use the correct ID.
-        return stringifyPackedArrangement((arrangement as Arrangement).toSnapshot());
+        return stringifyPackedArrangement(arrangement.toSnapshot());
     }
 
     /**

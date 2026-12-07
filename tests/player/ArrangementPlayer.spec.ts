@@ -224,9 +224,16 @@ const makeArrangement = (trackCount: number): ISbDmArrangement => {
         title: "Test",
         timeParams,
         tracks,
+        toSnapshot: vi.fn(() => {
+            return { version: 2, title: "Test", timeParams, tracks: [] };
+        }),
         addTrack: vi.fn(),
         removeTrack: vi.fn(),
         duplicateTrack: vi.fn(),
+        insertBars: vi.fn(),
+        deleteBar: vi.fn(),
+        clearBar: vi.fn(),
+        duplicateBar: vi.fn(),
         applyArrangementSnapshot: vi.fn(),
         mainVolume: 1,
         loop: false,

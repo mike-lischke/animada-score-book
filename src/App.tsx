@@ -41,7 +41,7 @@ import { Portal } from "./components/ui/framework/Portal.js";
 import { UIIcon } from "./components/ui/framework/UIIcon.js";
 import { AppStorage, type IUISettings } from "./core/AppStorage.js";
 import { PortableIds, type PortableId } from "./supplement/PortableIds.js";
-import { Arrangement, type IArrangementCreationOptions } from "./core/Arrangement.js";
+import type { IArrangementCreationOptions } from "./core/Arrangement.js";
 import { getSharedAudioContext } from "./core/audio-context.js";
 import { Device } from "./core/Device.js";
 import { EntryHandoff, EntryMode } from "./core/EntryHandoff.js";
@@ -2182,7 +2182,7 @@ export class App extends UIComponent<{}, IAppState> {
         }
 
         AppStorage.saveCurrentScore(
-            stringifyPackedArrangement((arrangement as Arrangement).toSnapshot()),
+            stringifyPackedArrangement(arrangement.toSnapshot()),
         );
 
         this.forceUpdate();
@@ -2585,7 +2585,7 @@ export class App extends UIComponent<{}, IAppState> {
             document.title = arrangement.title + " - Animada Score Book";
         }
 
-        AppStorage.saveCurrentScore(stringifyPackedArrangement((arrangement as Arrangement).toSnapshot()));
+        AppStorage.saveCurrentScore(stringifyPackedArrangement(arrangement.toSnapshot()));
 
         this.forceUpdate();
 

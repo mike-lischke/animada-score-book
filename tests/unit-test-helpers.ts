@@ -6,11 +6,11 @@
 import type { RefObject } from "preact";
 
 import { afterEach } from "vitest";
-import { Arrangement } from "../src/core/Arrangement.js";
 import { modelEventAt } from "../src/core/MeasureProjection.js";
 import { NoteLength, type INoteValue } from "../src/core/rest-notation.js";
 import {
-    SbDmEntityType, type ISbDmInstrument, type ISbDmTrack, type ISbDmTrackPiece, type ScoreBookDataModel,
+    SbDmEntityType, type ISbDmArrangement, type ISbDmInstrument, type ISbDmTrack, type ISbDmTrackPiece,
+    type ScoreBookDataModel,
 } from "../src/core/ScoreBookDataModel.js";
 import { addFractions, reduceFraction } from "../src/core/serialisation/numeric-functions.js";
 import { StepGrid } from "../src/core/StepGrid.js";
@@ -248,7 +248,7 @@ export const createInstrument = (typeId: string, index: number, displayOrder = i
  *
  * @param arrangement The arrangement whose tracks should be hydrated.
  */
-export const hydrateMeasureEvents = (arrangement: Arrangement): void => {
+export const hydrateMeasureEvents = (arrangement: ISbDmArrangement): void => {
     const timeCoordinator = new TimeCoordinator(arrangement.timeParams, {
         state: PlayerPlayState.Stopped,
         get currentTime() {

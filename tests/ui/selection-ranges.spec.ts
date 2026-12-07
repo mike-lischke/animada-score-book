@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from "vitest";
 
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { ScoreBookDataModel, type ISbDmTrackPiece } from "../../src/core/ScoreBookDataModel.js";
 import { selectionToClearRanges } from "../../src/ui/selection-ranges.js";
 import { createInstrument, hydrateMeasureEvents, noteEntry, setCellNote } from "../unit-test-helpers.js";
@@ -18,7 +17,7 @@ describe("selectionToClearRanges", () => {
 
         // The note spans four grid cells; selecting the second one still addresses the whole note.
         model.setNoteAt(track.id, 1, { numerator: 0, denominator: 1 }, { numerator: 1, denominator: 4 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const measure = track.measures[0];
         const ranges = selectionToClearRanges([noteEntry(measure, { numerator: 1, denominator: 16 })]);
@@ -38,7 +37,7 @@ describe("selectionToClearRanges", () => {
 
         // A note placed at cell 0 occupies a single cell (1/16).
         setCellNote(model, track.id, 1, 0, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const ranges = selectionToClearRanges([noteEntry(track.measures[0], { numerator: 0, denominator: 1 })]);
 
@@ -148,7 +147,7 @@ const buildSubdivisionMeasure = (): {
     );
     measure.subdivisions.push({ startIndex: 3, actual: 2, normal: 1, isTuplet: false });
 
-    hydrateMeasureEvents(model.arrangement! as Arrangement);
+    hydrateMeasureEvents(model.arrangement!);
 
     return { model, trackId: track.id, measure };
 };
@@ -182,7 +181,7 @@ const buildSubdivisionMeasureWithRestGap = (): {
     );
     measure.subdivisions.push({ startIndex: 3, actual: 2, normal: 1, isTuplet: false });
 
-    hydrateMeasureEvents(model.arrangement! as Arrangement);
+    hydrateMeasureEvents(model.arrangement!);
 
     return { model, trackId: track.id, measure };
 };
