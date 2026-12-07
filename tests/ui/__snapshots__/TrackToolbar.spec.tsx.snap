@@ -26,7 +26,7 @@ exports[`TrackToolbar > matches the baseline snapshot with all props set 1`] = `
     </div>
     <div
       class="container selection-toolbar-sections"
-      style="flex-direction: row; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;"
+      style="flex-flow: wrap; justify-content: space-between; align-items: flex-start; gap: 10px;"
     >
       <div
         class="container selection-toolbar-group is-tray"
@@ -34,7 +34,7 @@ exports[`TrackToolbar > matches the baseline snapshot with all props set 1`] = `
       >
         <div
           class="container selection-toolbar-actions selection-toolbar-tray"
-          style="flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px;"
+          style="flex-flow: wrap; align-items: center; gap: 6px;"
         >
           <button
             class="btn du-btn selection-toolbar-action"
@@ -100,7 +100,7 @@ exports[`TrackToolbar > matches the baseline snapshot with minimal props 1`] = `
     </div>
     <div
       class="container selection-toolbar-sections"
-      style="flex-direction: row; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;"
+      style="flex-flow: wrap; justify-content: space-between; align-items: flex-start; gap: 10px;"
     >
       <div
         class="container selection-toolbar-group is-tray"
@@ -108,7 +108,7 @@ exports[`TrackToolbar > matches the baseline snapshot with minimal props 1`] = `
       >
         <div
           class="container selection-toolbar-actions selection-toolbar-tray"
-          style="flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px;"
+          style="flex-flow: wrap; align-items: center; gap: 6px;"
         >
           <button
             class="btn du-btn selection-toolbar-action"

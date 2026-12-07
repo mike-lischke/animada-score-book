@@ -312,7 +312,7 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
             .toBe(String.fromCodePoint(SmuflGlyphs.definition(SmuflGlyph.UnpitchedPercussionClef1).codepoint));
 
         // The sample draws in the font it samples, not in the score's font.
-        expect(samples[1].querySelector("text")?.getAttribute("style")).toContain("\"Leipzig\", \"Bravura\"");
+        expect(samples[1].querySelector("text")?.style.fontFamily).toBe("Leipzig, Bravura");
     });
 
     it("describes the font that is in use, including its licence", async () => {

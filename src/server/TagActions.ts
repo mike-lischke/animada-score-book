@@ -785,7 +785,7 @@ export class TagActions {
         await this.ctx.auth.adapter.executeTransaction([
             { sql: "INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)", params: [scoreId, tagId] },
             {
-                sql:                 "INSERT IGNORE INTO set_list_entries (id, set_list_id, kind, score_id, position) "
+                sql: "INSERT IGNORE INTO set_list_entries (id, set_list_id, kind, score_id, position) "
                     + "VALUES (?, ?, ?, ?, ?)",
                 params: [PortableIds.createPortableId(), listId, SetListEntryKind.Score, scoreId, position],
             },
