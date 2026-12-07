@@ -58,6 +58,9 @@ export interface IAppFooterProps extends ICommonUIProperties {
 
     /** Opens the release notes. */
     onShowReleaseNotes: () => void;
+
+    /** Opens the documentation in a new tab, when the build has one. */
+    onShowDocumentation?: () => void;
 }
 
 /** The app's bottom status and navigation strip. */
@@ -78,7 +81,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
 
     public override render(): ComponentChild {
         const { className, barCount, zoom, version, notifications, compact = false, zenMode, onToggleZenMode,
-            onShowReleaseNotes, onToggleNotifications } = this.props;
+            onShowReleaseNotes, onShowDocumentation, onToggleNotifications } = this.props;
         const { viewport } = this.state;
 
         const rangeCaption = viewport.startBar === viewport.endBar
@@ -104,6 +107,17 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         let newCountBadge: ComponentChild;
         if (newCount > 0) {
             newCountBadge = <span className="appFooterNotificationBadge">{newCount}</span>;
+        }
+
+        let documentationButton: ComponentChild;
+        if (onShowDocumentation !== undefined) {
+            documentationButton = <Button
+                className="appFooterDocumentationButton"
+                title="Documentation"
+                onClick={onShowDocumentation}
+            >
+                <Icon src={UIIcon.Book} />
+            </Button>;
         }
 
         let zoomGroup: ComponentChild;
@@ -137,6 +151,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
 
             versionSection = <>
                 <span className="appFooterDivider" />
+                {documentationButton}
                 <Button
                     className="appFooterVersionButton"
                     caption={`v${version}`}
@@ -190,13 +205,18 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         );
     }
 
+    /** Closes the compact footer's menu, which stays open for repeated zoom steps. */
+    private static hideOverflowMenu(): void {
+        document.querySelector<HTMLElement>(".footerOverflowMenu .dropdown-popup")?.hidePopover();
+    }
+
     /**
      * Renders the zoom steps and the version as menu entries.
      *
      * @returns The overflow menu.
      */
     private renderOverflow(): ComponentChild {
-        const { zoom, version, onZoomChange, onShowReleaseNotes } = this.props;
+        const { zoom, version, onZoomChange, onShowReleaseNotes, onShowDocumentation } = this.props;
 
         const items: IDropdownItem[] = [
             {
@@ -227,11 +247,22 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
                 icon: <Icon src={UIIcon.Info} />,
                 onClick: () => {
                     // The menu stays open for repeated zoom steps, so it closes itself before the notes open.
-                    document.querySelector<HTMLElement>(".footerOverflowMenu .dropdown-popup")?.hidePopover();
+                    AppFooter.hideOverflowMenu();
                     onShowReleaseNotes();
                 },
             },
         ];
+
+        if (onShowDocumentation !== undefined) {
+            items.push({
+                label: "Documentation",
+                icon: <Icon src={UIIcon.Book} />,
+                onClick: () => {
+                    AppFooter.hideOverflowMenu();
+                    onShowDocumentation();
+                },
+            });
+        }
 
         return <Dropdown
             className="footerOverflowMenu"

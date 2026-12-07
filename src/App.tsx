@@ -344,6 +344,7 @@ export class App extends UIComponent<{}, IAppState> {
         const editMode = requestedEditMode && !zenMode;
         const entryMode = this.effectiveEntryMode(trackViewMode, preferredEntryMode);
         const isRunning = phase === AppPhase.Running;
+        const documentationUrl = EntryHandoff.documentationUrl();
         const showAnimationDiagnostics = import.meta.env.DEV
             && new URLSearchParams(window.location.search).get("debugAnimation") === "1";
 
@@ -677,6 +678,9 @@ export class App extends UIComponent<{}, IAppState> {
                                 onToggleZenMode={this.handleToggleZenMode}
                                 onToggleNotifications={this.handleToggleNotifications}
                                 onShowReleaseNotes={this.handleShowReleaseNotes}
+                                onShowDocumentation={
+                                    documentationUrl === undefined ? undefined : this.handleShowDocumentation
+                                }
                             />
                         </Container>
 
@@ -2833,6 +2837,16 @@ export class App extends UIComponent<{}, IAppState> {
 
     private handleShowReleaseNotes = (): void => {
         void this.openReleaseNotesDialog();
+    };
+
+    /** Opens the documentation of this build in a new tab, so the running app keeps its state. */
+    private handleShowDocumentation = (): void => {
+        const url = EntryHandoff.documentationUrl();
+        if (url === undefined) {
+            return;
+        }
+
+        window.open(url, "_blank", "noopener,noreferrer");
     };
 
     /**

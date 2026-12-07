@@ -1162,6 +1162,17 @@ h6 {
             background: var(--border-subtle);
         }
 
+        .appFooterDocumentationButton {
+            width: 25px;
+            min-width: 25px;
+            padding: 0;
+
+            .icon {
+                width: 16px;
+                height: 16px;
+            }
+        }
+
         .appFooterZenButton {
             width: 25px;
             min-width: 25px;

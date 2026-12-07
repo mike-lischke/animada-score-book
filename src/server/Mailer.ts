@@ -9,7 +9,7 @@ import { type IMailConfig } from "./config.js";
 
 /** Why a confirmation link was sent, which decides the wording of the mail. */
 export enum ConfirmationReason {
-    /** A visitor created an account on the website. */
+    /** A visitor created an account themselves. */
     Registration = "registration",
 
     /** The operator finishes a fresh installation. */

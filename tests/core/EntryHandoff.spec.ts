@@ -93,4 +93,17 @@ describe("EntryHandoff", { concurrent: false }, () => {
 
         vi.unstubAllEnvs();
     });
+
+    it("offers the documentation only in the combined build", () => {
+        vi.stubEnv("BASE_URL", "/app/");
+
+        expect(EntryHandoff.documentationUrl()).toBe(`${hostOrigin}docs`);
+
+        vi.unstubAllEnvs();
+        vi.stubEnv("BASE_URL", "/");
+
+        expect(EntryHandoff.documentationUrl()).toBeUndefined();
+
+        vi.unstubAllEnvs();
+    });
 });

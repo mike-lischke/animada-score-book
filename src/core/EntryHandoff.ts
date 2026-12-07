@@ -113,6 +113,15 @@ export class EntryHandoff {
     }
 
     /**
+     * @returns The address of the documentation this build serves, or undefined when it has none.
+     */
+    public static documentationUrl(): string | undefined {
+        const site = EntryHandoff.derivedSiteOrigin();
+
+        return site === undefined ? undefined : `${site}docs`;
+    }
+
+    /**
      * @returns The raw value of the handover cookie, if the browser holds one.
      */
     static #cookieValue(): string | undefined {

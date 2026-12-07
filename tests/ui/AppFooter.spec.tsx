@@ -4,7 +4,7 @@
  */
 
 import { cleanup, fireEvent, render, waitFor, type RenderResult } from "@testing-library/preact";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppFooter, type IAppFooterProps } from "../../src/components/ui/Navigation/AppFooter.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
@@ -37,6 +37,16 @@ describe("AppFooter", { concurrent: false }, () => {
         cleanup();
         renderResult = null;
         vi.restoreAllMocks();
+    });
+
+    beforeEach(() => {
+        // jsdom does not implement the popover API, through which a menu entry closes the compact menu.
+        Object.defineProperty(HTMLElement.prototype, "hidePopover", {
+            value: (): void => {
+                // Nothing to do.
+            },
+            configurable: true,
+        });
     });
 
     it("renders with the minimum props", () => {
@@ -134,6 +144,37 @@ describe("AppFooter", { concurrent: false }, () => {
         fireEvent.click(button);
 
         expect(onShowReleaseNotes).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers the documentation only when the build has one", () => {
+        const container = renderFooter();
+
+        expect(container.querySelector(".appFooterDocumentationButton")).toBeNull();
+    });
+
+    it("opens the documentation in its own button", () => {
+        const onShowDocumentation = vi.fn();
+        const container = renderFooter({ onShowDocumentation });
+
+        const button = container.querySelector<HTMLButtonElement>(".appFooterDocumentationButton")!;
+        expect(button.title).toBe("Documentation");
+
+        fireEvent.click(button);
+
+        expect(onShowDocumentation).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the documentation from the compact menu", () => {
+        const onShowDocumentation = vi.fn();
+        const container = renderFooter({ compact: true, onShowDocumentation });
+        const item = Array.from(container.querySelectorAll<HTMLAnchorElement>(".footerOverflowMenu li > a"))
+            .find((link) => {
+                return link.textContent.includes("Documentation");
+            });
+
+        fireEvent.click(item!);
+
+        expect(onShowDocumentation).toHaveBeenCalledTimes(1);
     });
 
     it("toggles the notification history from its button", () => {
