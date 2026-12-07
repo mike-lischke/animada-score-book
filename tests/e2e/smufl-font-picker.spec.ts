@@ -164,7 +164,9 @@ test.describe("SMuFL music font", () => {
         expect(await timeSignatureFontFamily(page)).toContain("Leipzig");
     });
 
-    test("draws the printed score with the picked font", async ({ page }) => {
+    test("draws the printed score with the picked font", async ({ page, browserName }) => {
+        test.skip(browserName !== "chromium", "page.pdf() is a Chromium-only Playwright API.");
+
         await openScore(page, "e2e-smufl-print-font");
 
         await page.locator('[data-tutorial="display-options"]').click();

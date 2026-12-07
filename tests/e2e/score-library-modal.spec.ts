@@ -356,13 +356,17 @@ test.describe("Score library modal", () => {
         await setupLibraryApi(page);
         await page.goto("/");
 
-        await page.locator("#scoreLibraryButton").click();
+        // WebKit does not focus a button the mouse clicks, so the button is opened with the keyboard: only a
+        // trigger that holds the focus has one the dialog can give back.
+        const libraryButton = page.locator("#scoreLibraryButton");
+        await libraryButton.focus();
+        await page.keyboard.press("Enter");
         await expect(page.locator("#scoreLibraryDialog")).toBeVisible();
 
         await page.keyboard.press("Escape");
 
         await expect(page.locator("#scoreLibraryDialog")).toHaveCount(0);
-        await expect(page.locator("#scoreLibraryButton")).toBeFocused();
+        await expect(libraryButton).toBeFocused();
     });
 
     test("closes on a click beside the dialog", async ({ page }) => {

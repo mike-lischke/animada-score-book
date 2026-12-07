@@ -16,6 +16,7 @@ export default defineConfig({
         trace: "on-first-retry",
         screenshot: "only-on-failure",
         video: "retain-on-failure",
+        // The stored settings mute the app: WebKit plays audio through the machine's output, and no test listens.
         storageState: "tests/e2e/storage-state.json",
     },
     webServer: {
@@ -28,6 +29,14 @@ export default defineConfig({
         {
             name: "chromium",
             use: { ...devices["Desktop Chrome"] },
+        },
+        {
+            // The app has to run in Safari, most of all on iOS, where the released engine arrives last. Running the
+            // suite against WebKit catches syntax and engine behaviour the Chromium run cannot see. The viewport
+            // stays the desktop one: the suite asserts the desktop layout, and a phone viewport switches the app to
+            // its compact layout, which these tests do not describe.
+            name: "webkit",
+            use: { ...devices["Desktop Safari"] },
         },
     ],
     snapshotPathTemplate: "tests/__snapshots__/{testFilePath}/{arg}{ext}",

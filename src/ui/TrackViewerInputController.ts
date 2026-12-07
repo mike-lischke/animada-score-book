@@ -78,9 +78,14 @@ export class TrackViewerInputController {
         }
 
         if (event.key === "Delete" || event.key === "Backspace") {
-            const handled = event.key === "Backspace" ? editor.deleteBackward() : editor.deleteForward();
-            if (handled) {
-                event.preventDefault();
+            // The viewer owns both keys even when the editor declines them: WebKit walks back in the history for a
+            // Backspace that nothing consumed, which would leave the app.
+            event.preventDefault();
+
+            if (event.key === "Backspace") {
+                editor.deleteBackward();
+            } else {
+                editor.deleteForward();
             }
 
             return;

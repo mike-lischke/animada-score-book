@@ -27,7 +27,7 @@
         "test:e2e:headed": "NODE_NO_WARNINGS=1 playwright test --headed",
         "test:e2e:ui": "NODE_NO_WARNINGS=1 playwright test --ui",
         "serve:e2e": "tsx build/serve-dist.ts",
-        "playwright:install": "playwright install chromium",
+        "playwright:install": "playwright install chromium webkit",
         "generate-themes": "tsx build/generate-daisyui-themes.ts",
         "generate:fonts": "tsx build/generate-smufl-metrics.ts",
         "generate:mail-assets": "tsx build/generate-mail-assets.ts",
