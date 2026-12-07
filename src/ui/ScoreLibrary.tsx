@@ -17,6 +17,7 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, MessageType, Orientation } from "../components/ui/framework/ui-types.js";
 import { AppStorage, type IUISettings } from "../core/AppStorage.js";
+import { Device } from "../core/Device.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import type { ISetListElement, ISetListInfo, ISetListRunningOrder } from "../core/DatabaseTypes.js";
 import { SetListEntryKind } from "../core/DatabaseTypes.js";
@@ -329,6 +330,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     /**
      * Opens the dialog and puts the cursor into the filter field, which is where a library about scores starts. The
      * content of the dialog lives in the portal it builds while opening, so the field can only be reached afterwards.
+     * A phone leaves the field alone: its on-screen keyboard would cover half of the collection right away.
      */
     private openDialog(): void {
         this.dialogRef.current?.open();
@@ -339,7 +341,10 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         void this.applyFilter();
 
         setTimeout(() => {
-            document.querySelector<HTMLInputElement>("#scoreLibraryDialog .tag-input-field-inline")?.focus();
+            const field = document.querySelector<HTMLInputElement>("#scoreLibraryDialog .tag-input-field-inline");
+            if (field !== null && Device.allowsAutomaticFocus(field)) {
+                field.focus();
+            }
         }, 0);
     }
 

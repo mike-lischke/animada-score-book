@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { Portal, type IPortalOptions } from "./Portal.js";
 import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
 
@@ -139,7 +140,8 @@ export class Dialog extends UIComponent<IDialogProperties> {
      * Takes the focus for the dialog itself instead of for its first button. A dialog is not a menu: its first control
      * is often a close button, and the ring that a scripted focus puts around a button reads as if the keyboard were
      * in charge to a reader who just clicked. A field the dialog is about still takes the focus, so typing can start
-     * right away; the buttons keep their rings once Tab reaches them.
+     * right away; the buttons keep their rings once Tab reaches them. On a phone the field waits for a tap instead,
+     * because the device would raise its on-screen keyboard over the content the dialog just showed.
      */
     private handlePortalOpen = (): void => {
         const dialog = this.dialogRef.current;
@@ -151,7 +153,8 @@ export class Dialog extends UIComponent<IDialogProperties> {
             "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
         );
 
-        (field ?? dialog).focus();
+        const target = field !== null && Device.allowsAutomaticFocus(field) ? field : dialog;
+        target.focus();
     };
 
     private handlePortalClose = (cancelled: boolean): void => {

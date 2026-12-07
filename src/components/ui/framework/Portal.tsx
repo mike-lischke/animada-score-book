@@ -5,6 +5,7 @@
 
 import { ComponentChild, render } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { escapeStack } from "../../../supplement/EscapeStack.js";
 import { Stack } from "../../../supplement/Stack.js";
 import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
@@ -321,7 +322,12 @@ export class Portal extends UIComponent<IPortalProperties, IPortalState> {
 
     private focusFirstElement(): void {
         const elements = this.focusableElements();
-        const target = elements.length > 0 ? elements[0] : this.host;
+
+        // A phone would raise its on-screen keyboard for a field, so the first element that may take the focus
+        // without a tap is used; on a desktop that is always the first focusable element.
+        const target = elements.find((element) => {
+            return Device.allowsAutomaticFocus(element);
+        }) ?? this.host;
 
         target?.focus();
     }

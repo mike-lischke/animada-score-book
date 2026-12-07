@@ -6,6 +6,7 @@
 import cx from "classnames";
 import { createRef, type ComponentChild, type CSSProperties } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { NameText } from "../../../core/NameText.js";
 import type { PortableId } from "../../../supplement/PortableIds.js";
 import { TagPalette } from "../../../core/TagPalette.js";
@@ -494,13 +495,13 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
 
         // The inline field keeps the text it holds: it searches titles, which adding a tag does not finish.
         if (inline) {
-            this.inputRef.current?.focus();
+            this.focusInput();
 
             return;
         }
 
         this.setState({ inputValue: "", activeCompletionIndex: -1 }, () => {
-            this.inputRef.current?.focus();
+            this.focusInput();
         });
     }
 
@@ -562,9 +563,21 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         const { pickerOpen } = this.state;
 
         this.setState({ pickerOpen: !pickerOpen }, () => {
-            this.inputRef.current?.focus();
+            this.focusInput();
         });
     };
+
+    /**
+     * Puts the cursor back into the text. A phone keeps the focus where it is, since the focus alone would raise its
+     * on-screen keyboard although the user tapped a tag button or a completion rather than the field.
+     */
+    private focusInput(): void {
+        const input = this.inputRef.current;
+
+        if (input !== null && Device.allowsAutomaticFocus(input)) {
+            input.focus();
+        }
+    }
 
     private handleFocus = (): void => {
         const { picker = false, inline = false } = this.props;

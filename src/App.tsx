@@ -43,6 +43,7 @@ import { AppStorage, type IUISettings } from "./core/AppStorage.js";
 import { PortableIds, type PortableId } from "./supplement/PortableIds.js";
 import { Arrangement, type IArrangementCreationOptions } from "./core/Arrangement.js";
 import { getSharedAudioContext } from "./core/audio-context.js";
+import { Device } from "./core/Device.js";
 import { EntryHandoff, EntryMode } from "./core/EntryHandoff.js";
 import { AppMode, RunMode } from "./core/RunMode.js";
 import {
@@ -75,7 +76,6 @@ import type { SettingsDialog } from "./ui/SettingsDialog.js";
 import type { ScoreLibrary } from "./ui/ScoreLibrary.js";
 import type { UserGroupEditor } from "./ui/UserGroupEditor.js";
 import type { ArchiveDialog } from "./ui/ArchiveDialog.js";
-import { isMobile } from "./ui/index.js";
 
 // The print document and its preview are only needed while printing, so the initial bundle leaves them out.
 const PrintDocument = lazy(() => {
@@ -2936,7 +2936,8 @@ export class App extends UIComponent<{}, IAppState> {
             const blob = await arrangementPlayer.renderToBlob();
             const fileName = `${arrangement.title}.mp3`;
 
-            if (isMobile && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+            if (Device.isMobile && typeof navigator.share === "function"
+                && typeof navigator.canShare === "function") {
                 const exportFile = new File([blob], fileName, { type: "audio/mpeg" });
                 if (navigator.canShare({ files: [exportFile] })) {
                     try {
