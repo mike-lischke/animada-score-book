@@ -13,6 +13,12 @@ These rules apply to every AI model or automation working in this repository, in
 - Use Node.js and TypeScript for tooling: `tsx`, Vitest, Playwright and the `npm` scripts of this repository. Do not use python, perl, sed or awk for logic or file editing.
 - Read and change files with the editor tools (`view`, `edit`, `create`). Create a file with `create` and change it with `edit`, including a full rewrite: replace the whole previous content with `edit` instead of deleting and recreating the file. Never delete, move or recreate a file or folder with a shell command (`rm`, `mv`, `mkdir`, redirection, heredocs): the IDE's language services cannot follow such changes, so diagnostics go stale. A file that really has to be removed needs the user's explicit instruction. Shell commands run the project's tooling only.
 
+## End-to-end tests
+
+- Run the Playwright end-to-end tests (`npm run test:e2e`, `test:e2e:headed`, `test:e2e:ui`) only when the user asks for them. They build the app and drive two browser projects, which takes minutes.
+- A finished change, a green type check or a green unit test run is no reason to start them. If you believe they are needed, ask the user and wait for the answer.
+- The unit tests (`npm run test`) and the checks (`npm run check`, `npm run lint`) are not covered by this rule.
+
 ## Project conventions
 
 The coding conventions of this repository live in [.github/copilot-instructions.md](.github/copilot-instructions.md). They bind every agent, not only GitHub Copilot.
