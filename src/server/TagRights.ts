@@ -48,7 +48,7 @@ export class TagRights {
             memberGroupIds.add(worldGroupId);
         }
 
-        const shares = await TagRights.shares(auth, tags.map((tag) => {
+        const shares = await TagRights.sharedGroups(auth, tags.map((tag) => {
             return tag.id;
         }));
         const listIds = await SetListAccess.listIdsByTag(auth.adapter);
@@ -107,9 +107,11 @@ export class TagRights {
      * @param auth The authentication helper.
      * @param tagIds The tags whose grants are wanted.
      *
-     * @returns The groups each tag is shared with, keyed by tag id.
+     * @returns The groups each tag is shared with, keyed by tag id. A share grants reading only, so the owner of the
+     * tag's scope stays the one who decides about it.
      */
-    private static async shares(auth: Auth, tagIds: readonly PortableId[]): Promise<Map<PortableId, PortableId[]>> {
+    public static async sharedGroups(auth: Auth,
+        tagIds: readonly PortableId[]): Promise<Map<PortableId, PortableId[]>> {
         const shares = new Map<PortableId, PortableId[]>();
 
         if (tagIds.length === 0) {

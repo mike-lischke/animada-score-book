@@ -56,6 +56,19 @@
         }
     }
 
+    /* The badge list of a field that has no text line: it takes the room the button beside it leaves and scrolls
+       through its badges there, so the button stays where it is however many tags the line carries. */
+    .tag-input-list {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
     /* The inline field holds its tags and the free text in one frame, like a token field. */
     &.tag-input-inline {
         flex: 1 1 auto;
@@ -149,8 +162,22 @@
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
+
+        /* A picker whose text matches no tag keeps the size of one pill, so it never shrinks to its frames. */
+        align-content: flex-start;
+        min-width: 140px;
+        min-height: 22px;
         max-height: min(300px, calc(var(--popup-viewport-height, 100dvh) - 40px));
         overflow: auto;
+    }
+
+    /* The empty state of the pill list: a text that matches no tag says so instead of leaving a bare frame. */
+    .tag-input-picker-empty {
+        flex: 0 0 auto;
+        align-self: center;
+        padding: 2px 8px;
+        font-size: 9pt;
+        color: color-mix(in srgb, var(--color-base-content) 55%, transparent);
     }
 
     .tag-input-picker-pill {

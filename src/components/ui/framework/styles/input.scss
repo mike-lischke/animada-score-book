@@ -31,3 +31,10 @@ input[type="number"] {
         outline-offset: 2px;
     }
 }
+
+/* The browser paints the face of a range slider itself, in an accent colour of its own that no theme reaches. Naming
+   the theme's primary there makes it wear the blue of the buttons and follow every theme. Checkbox and radio buttons
+   draw their own face (see selection.scss), so they need no accent. */
+input[type="range"] {
+    accent-color: var(--color-primary);
+}

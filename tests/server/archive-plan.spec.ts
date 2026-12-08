@@ -34,6 +34,7 @@ const adminUserId = id(101);
 const bateriaGroupId = id(201);
 const instrumentTagId = id(301);
 const setListTagId = id(302);
+const collectionTagId = id(303);
 const sambaScoreId = id(401);
 const rockScoreId = id(402);
 const repertoireListId = id(501);
@@ -212,11 +213,12 @@ const targetFromDocument = (document: IArchiveDocument): Record<string, DbRow[]>
             };
         }),
         tags: sections.tags.map((tag) => {
+            // A tag without an owner is one of the shared vocabulary, which the migration hands to the Admins group.
             return {
                 id: tag.id, name: tag.name, colorIndex: tag.colorIndex,
                 instrumentId: tag.instrumentId ?? null,
                 ownerUserId: tag.userOwned === true ? adminUserId : null,
-                ownerGroupId: tag.ownerGroupId ?? null,
+                ownerGroupId: tag.ownerGroupId ?? (tag.userOwned === true ? null : builtInGroupIds.admins),
             };
         }),
         scoreTags: sections.scoreTags.map((assignment) => {
@@ -377,6 +379,19 @@ describe("Archive planning", () => {
             return binding.kind;
         })).toEqual(["group", "group", "instrument"]);
         expect(plan.ownerAccountId).toBe(adminUserId);
+    });
+
+    it("restores a tag of the shared vocabulary as a tag of the Admins group", async () => {
+        const sections = emptySections();
+        sections.tags = [{ id: collectionTagId, name: "Groovy", colorIndex: 1 }];
+        const document = Archive.build(buildInput(sections));
+        const plan = await ArchivePlan.preview(new FakePlanDatabase(), adminUserId, document);
+
+        expect(plan.blockers).toEqual([]);
+        expect(plan.warnings.map((issue) => {
+            return issue.code;
+        })).toContain("tag-owned-by-administrators");
+        expect(operationOf(plan, ArchiveSection.Tags, collectionTagId)).toBe(ArchiveOperation.Create);
     });
 
     it("reuses objects that already exist identically", async () => {

@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { Auth } from "../../src/server/Auth.js";
+import { Auth, EntityType } from "../../src/server/Auth.js";
 import { PortableIds, type PortableId } from "../../src/supplement/PortableIds.js";
 import type {
     DbRead, DbRow, IDatabaseAdapter, IDbExecuteResult, IDbStatement, IDbTransaction, ITestConnectionResult,
@@ -48,7 +48,7 @@ export const ownerUserId = id(3);
 export const foreignUserId = id(4);
 export const memberUserId = id(8);
 
-export const globalTagId = id(5);
+export const vocabularyTagId = id(5);
 export const memberTagId = id(6);
 export const foreignTagId = id(21);
 export const setListTagId = id(40);
@@ -120,7 +120,8 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
 
     public readonly tags: ITagRow[] = [
         {
-            id: globalTagId, name: "Groovy", colorIndex: 1, ownerUserId: null, ownerGroupId: null, instrumentId: null,
+            id: vocabularyTagId, name: "Groovy", colorIndex: 1, ownerUserId: null, ownerGroupId: adminsGroupId,
+            instrumentId: null,
         },
         {
             id: memberTagId, name: "Bateria Internal", colorIndex: 2, ownerUserId: null,
@@ -150,15 +151,20 @@ export class FakeSetListDatabase implements IDatabaseAdapter {
     ];
 
     public readonly scoreTags: IScoreTagFixture[] = [
-        { scoreId, tagId: globalTagId },
-        { scoreId: otherScoreId, tagId: globalTagId },
+        { scoreId, tagId: vocabularyTagId },
+        { scoreId: otherScoreId, tagId: vocabularyTagId },
     ];
 
     /** Owner per entity, keyed by `<entityType>:<entityId>`. */
     public readonly owners = new Map<string, PortableId | null>();
 
-    /** Group grants per entity, keyed by `<entityType>:<entityId>`. */
-    public readonly grants = new Map<string, Map<PortableId, boolean>>();
+    /**
+     * Group grants per entity, keyed by `<entityType>:<entityId>`. Groovy is the vocabulary of the installation,
+     * which the grant to World makes usable for every signed-in user.
+     */
+    public readonly grants = new Map<string, Map<PortableId, boolean>>([
+        [`${EntityType.Tag}:${vocabularyTagId}`, new Map([[worldGroupId, false]])],
+    ]);
 
     private nextListId = 100;
     private nextTagId = 200;

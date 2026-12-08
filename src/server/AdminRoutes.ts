@@ -940,7 +940,7 @@ export class AdminRoutes {
 
     /**
      * Builds the statements that hand the tags of a group over to the administrators, so that deleting the group
-     * does not take them with it. A tag whose name an existing global tag already uses is merged into it.
+     * does not take them with it. A tag whose name a tag of the Admins group already uses is merged into it.
      *
      * @param groupId The group that is about to be deleted.
      *
@@ -948,28 +948,34 @@ export class AdminRoutes {
      */
     private async tagTransferStatements(groupId: PortableId): Promise<IDbStatement[]> {
         const statements: IDbStatement[] = [];
+        const adminGroupId = await this.ctx.auth.getAdminGroupId();
+
+        if (adminGroupId === undefined) {
+            return statements;
+        }
+
         const tags = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
             "SELECT id, name FROM tags WHERE owner_group_id = ?", [groupId],
         );
 
         for (const tag of tags) {
-            const globalRows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
-                "SELECT id FROM tags WHERE owner_user_id IS NULL AND owner_group_id IS NULL AND name = ?", [tag.name],
+            const keptRows = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+                "SELECT id FROM tags WHERE owner_group_id = ? AND name = ?", [adminGroupId, tag.name],
             );
 
-            if (globalRows.length === 0) {
+            if (keptRows.length === 0) {
                 // The scope column mirrors the owner, which is what the unique key over the name runs on.
                 statements.push({
-                    sql: "UPDATE tags SET owner_group_id = NULL, name_group_scope = '' WHERE id = ?",
-                    params: [tag.id],
+                    sql: "UPDATE tags SET owner_group_id = ?, name_group_scope = ? WHERE id = ?",
+                    params: [adminGroupId, adminGroupId, tag.id],
                 });
 
                 continue;
             }
 
-            // The assignments move to the global tag; the ones it already has are dropped as duplicates.
+            // The assignments move to the administrators' tag; the ones it already has are dropped as duplicates.
             statements.push({
-                sql: "UPDATE IGNORE score_tags SET tag_id = ? WHERE tag_id = ?", params: [globalRows[0].id, tag.id],
+                sql: "UPDATE IGNORE score_tags SET tag_id = ? WHERE tag_id = ?", params: [keptRows[0].id, tag.id],
             });
             statements.push({ sql: "DELETE FROM score_tags WHERE tag_id = ?", params: [tag.id] });
             statements.push({ sql: "DELETE FROM tags WHERE id = ?", params: [tag.id] });

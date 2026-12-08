@@ -38,6 +38,10 @@
     /* Width of one base-grid step, which a measure column is laid out for. Mirrors `measureStepWidthPx` in
        MeasureLayout.ts. It is independent of the grid cell height, which the staff geometry relies on. */
     --measure-step-width: 80px;
+
+    /* Room a focusable field keeps around itself: its focus frame is 2 px wide and lies 2 px outside its border, so a
+       layout leaves this much space free instead of letting the second frame paint over a neighbouring element. */
+    --focus-ring-space: 4px;
 }
 
 body {
@@ -482,6 +486,11 @@ h6 {
 .arrangementIdentityRow {
     min-width: 0;
     gap: 8px;
+
+    /* The tag row below keeps the room of a focus frame at its sides; this one matches it, so both lines start at
+       the same place. */
+    padding: 0 var(--focus-ring-space);
+    box-sizing: border-box;
 }
 
 .arrangementIdentitySection {
@@ -502,6 +511,7 @@ h6 {
     field-sizing: content;
     font-size: 15px;
     font-weight: 700;
+    line-height: 20px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -520,13 +530,43 @@ h6 {
     opacity: 0.65;
 }
 
-/* The tags of the loaded score, on a line below the title. */
-.arrangementIdentityTags {
+/* The tags of the loaded score, on a line below the title. The line shows every tag and scrolls sideways, so the
+   header keeps its height however many tags a score carries. */
+.arrangementIdentityTagRow {
     flex: 0 1 auto;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+
+    /* The field paints its focus frame outside its border, so the row keeps that much room free around it: no
+       neighbour comes within reach of the frame. */
+    padding: var(--focus-ring-space);
+}
+
+.arrangementIdentityTags {
+    flex: 1 1 auto;
     align-items: center;
     gap: 3px;
     min-width: 0;
-    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+/* The tag line of a score the account manages is a plain list: its badges and the button that opens the picker share
+   the one line. The badges scroll sideways once the line is full, without a scrollbar taking height back from them,
+   and the button beside them stays in view. The selector names the header, because the framework's field styles load
+   after this file. */
+#headerContent .arrangementIdentityTags {
+    max-height: 24px;
+    overflow-y: hidden;
+    scrollbar-width: none;
+
+    .tag-input-list {
+        max-height: 18px;
+        scrollbar-width: none;
+    }
 }
 
 .arrangement-save-chip {

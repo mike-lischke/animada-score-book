@@ -76,6 +76,7 @@ import type { SettingsDialog } from "./ui/SettingsDialog.js";
 import type { ScoreLibrary } from "./ui/ScoreLibrary.js";
 import type { UserGroupEditor } from "./ui/UserGroupEditor.js";
 import type { ArchiveDialog } from "./ui/ArchiveDialog.js";
+import type { TagManagerDialog } from "./ui/TagManagerDialog.js";
 
 // The print document and its preview are only needed while printing, so the initial bundle leaves them out.
 const PrintDocument = lazy(() => {
@@ -118,6 +119,7 @@ interface IAppDialogs {
     settingsDialog?: typeof SettingsDialog;
     userGroupEditor?: typeof UserGroupEditor;
     archiveDialog?: typeof ArchiveDialog;
+    tagManager?: typeof TagManagerDialog;
     permissionEditor?: typeof PermissionEditor;
     releaseNotesDialog?: typeof ReleaseNotesDialog;
 }
@@ -182,6 +184,7 @@ export class App extends UIComponent<{}, IAppState> {
     private adminSetupDialogRef = createRef<AdminSetupDialog | null>();
     private userGroupEditorRef = createRef<UserGroupEditor | null>();
     private archiveDialogRef = createRef<ArchiveDialog | null>();
+    private tagManagerRef = createRef<TagManagerDialog | null>();
     private permissionEditorRef = createRef<PermissionEditor | null>();
     private exportDialogRef = createRef<Dialog | null>();
     private valueDialogRef = createRef<ValueDialog | null>();
@@ -721,6 +724,12 @@ export class App extends UIComponent<{}, IAppState> {
                         {dialogs.archiveDialog &&
                             <dialogs.archiveDialog
                                 ref={this.archiveDialogRef}
+                                dataModel={this.dataModel}
+                            />
+                        }
+                        {dialogs.tagManager &&
+                            <dialogs.tagManager
+                                ref={this.tagManagerRef}
                                 dataModel={this.dataModel}
                             />
                         }
@@ -1750,6 +1759,13 @@ export class App extends UIComponent<{}, IAppState> {
                 },
             });
             items.push({
+                label: "Tags",
+                icon: <Icon src={UIIcon.Tag} />,
+                onClick: () => {
+                    void this.openTagManager();
+                },
+            });
+            items.push({
                 label: "Backup & Restore",
                 icon: <Icon src={UIIcon.Server} />,
                 onClick: () => {
@@ -1773,6 +1789,19 @@ export class App extends UIComponent<{}, IAppState> {
                     void this.openUserGroupEditor();
                 },
             });
+
+            // A group administrator manages the tags of that group without administering the installation.
+            if (this.dataModel.tags.some((tag) => {
+                return tag.editable;
+            })) {
+                items.push({
+                    label: "Tags",
+                    icon: <Icon src={UIIcon.Tag} />,
+                    onClick: () => {
+                        void this.openTagManager();
+                    },
+                });
+            }
         }
 
         items.push({
@@ -2880,6 +2909,23 @@ export class App extends UIComponent<{}, IAppState> {
         const { UserGroupEditor } = await import("./ui/UserGroupEditor.js");
         this.setState({ dialogs: { ...dialogs, userGroupEditor: UserGroupEditor } }, () => {
             this.userGroupEditorRef.current?.open();
+        });
+    }
+
+    /**
+     * Opens the tag manager, importing its code on first use.
+     */
+    private async openTagManager(): Promise<void> {
+        const { dialogs } = this.state;
+        if (dialogs.tagManager) {
+            this.tagManagerRef.current?.open();
+
+            return;
+        }
+
+        const { TagManagerDialog } = await import("./ui/TagManagerDialog.js");
+        this.setState({ dialogs: { ...dialogs, tagManager: TagManagerDialog } }, () => {
+            this.tagManagerRef.current?.open();
         });
     }
 

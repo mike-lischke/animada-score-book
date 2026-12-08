@@ -1,0 +1,112 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+/* Checkbox and radio buttons wear the design of the buttons: a framed control one line of text high, which fills with
+   the primary colour while it is on and returns to the frame colour on hover. Both draw their own face, so they look
+   the same in every browser and in every theme, instead of following the system controls - which even change their
+   appearance while the window loses the focus. */
+.checkbox,
+.radio {
+    box-sizing: border-box;
+    display: inline-block;
+    position: relative;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 2px;
+    border: var(--border) solid var(--color-base-300);
+    border-radius: var(--radius-field);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    cursor: pointer;
+    appearance: none;
+    vertical-align: middle;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out;
+
+    /* The mark, drawn in the content colour of the control: a check here, the dot of a radio button below. */
+    &::before {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        background-color: currentColor;
+        clip-path: polygon(14% 44%, 0% 65%, 40% 100%, 100% 16%, 84% 0%, 38% 62%);
+        opacity: 0;
+    }
+
+    /* The frame turns primary under the pointer, as the buttons darken their face. */
+    &:hover:not(:disabled, :checked) {
+        border-color: var(--color-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    &:checked {
+        border-color: var(--color-primary);
+        background-color: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    &:checked::before {
+        opacity: 1;
+    }
+
+    &:checked:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--color-primary) 85%, black);
+        background-color: color-mix(in srgb, var(--color-primary) 85%, black);
+    }
+
+    &:disabled {
+        border-color: var(--color-base-300);
+        background-color: var(--color-base-200);
+        color: color-mix(in srgb, var(--color-base-content) 40%, transparent);
+        cursor: not-allowed;
+    }
+
+    &:checked:disabled {
+        border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
+        background-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
+        color: color-mix(in srgb, var(--color-primary-content) 80%, transparent);
+    }
+}
+
+/* The checkbox alone knows the indeterminate state, in which it shows a dash instead of the check. A radio button is
+   indeterminate whenever no button of its group is chosen, which is the untouched state and stays framed. */
+.checkbox:indeterminate {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
+
+    &::before {
+        opacity: 1;
+        clip-path: polygon(10% 45%, 90% 45%, 90% 60%, 10% 60%);
+    }
+
+    &:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--color-primary) 85%, black);
+        background-color: color-mix(in srgb, var(--color-primary) 85%, black);
+    }
+
+    &:disabled {
+        border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
+        background-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
+        color: color-mix(in srgb, var(--color-primary-content) 80%, transparent);
+    }
+}
+
+/* A radio button is round, and its mark is the dot the fill keeps inside the ring. */
+.radio {
+    padding: 4px;
+    border-radius: 50%;
+
+    &::before {
+        border-radius: 50%;
+        clip-path: none;
+    }
+}

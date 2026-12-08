@@ -2488,8 +2488,9 @@ body.range-articulation-mode #toolsBarHost * {
     }
 }
 
-/* Focused inputs inside form rows get the main background so they don't look disabled. */
-.form-row input:focus,
+/* Focused inputs inside form rows get the main background so they don't look disabled. The selection controls draw
+   their own face and keep their checked fill, so they are left out. */
+.form-row input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus,
 .form-row textarea:focus,
 .form-row select:focus {
     background-color: var(--color-base-100);

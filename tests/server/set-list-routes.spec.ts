@@ -23,7 +23,7 @@ import { TagActions } from "../../src/server/TagActions.js";
 import { TagFilterProblem } from "../../src/server/TagFilter.js";
 import { testPortableId } from "../portable-id.js";
 import {
-    FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, foreignTagId, globalTagId, memberGroupId,
+    FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, foreignTagId, vocabularyTagId, memberGroupId,
     memberTagId, memberUserId, otherGroupId, otherScoreId, ownerUserId, scoreId, unknownTagId, worldGroupId,
 } from "./set-list-fake-database.js";
 
@@ -1085,7 +1085,7 @@ describe("set list routes — cross-session", () => {
         const publicScoreId = testPortableId(3);
         database.scores.push({ id: publicScoreId, name: "Öffentlich" });
         database.seedGrants(EntityType.Score, publicScoreId, null, [worldGroupId]);
-        database.scoreTags.push({ scoreId: publicScoreId, tagId: globalTagId });
+        database.scoreTags.push({ scoreId: publicScoreId, tagId: vocabularyTagId });
         const { res, captured } = createResponse();
 
         await tags.handleListScores(createRequest({ groups: [] }), res);

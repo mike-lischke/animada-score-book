@@ -25,7 +25,7 @@ import {
     ScoreBookChangeReason, ScoreQueryResult, type ISbDmScore, type ScoreBookDataModel
 } from "../core/ScoreBookDataModel.js";
 import { TagCombination } from "../core/TagCombination.js";
-import { globalTagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
+import { tagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
 import { ScoreCard } from "./ScoreCard.js";
 import { SetListBar } from "./SetListBar.js";
 import { SetListElementCard } from "./SetListElementCard.js";
@@ -813,7 +813,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return {
                 caption: tag.name,
                 tagId: tag.id,
-                owner: tag.groupName ?? globalTagOwnerCaption,
+                owner: tagOwnerCaption(tag),
             };
         });
     }
@@ -1327,7 +1327,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return {
                 caption: tag.name,
                 tagId: tag.id,
-                owner: tag.groupName ?? globalTagOwnerCaption,
+                owner: tagOwnerCaption(tag),
                 colorIndex: tag.colorIndex,
             };
         });

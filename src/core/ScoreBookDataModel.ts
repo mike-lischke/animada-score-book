@@ -39,7 +39,7 @@ import type {
     IRepeatBar, ISubdivision
 } from "./types/general.js";
 import { RangeArticulationKind, RepeatMark } from "./types/general.js";
-import type { ITagCombination, ITagInfo, ITagOwnerScope } from "./types/tags.js";
+import type { ITagCombination, ITagInfo, ITagOwnerChange, ITagOwnerScope } from "./types/tags.js";
 import { getNewId } from "./utils.js";
 
 export interface ISubdivisionSlotContent {
@@ -4052,20 +4052,27 @@ export class ScoreBookDataModel {
      * never has to know which of the two happened.
      *
      * @param name The name of the new tag.
-     * @param groupId The owner scope; undefined creates a global tag.
+     * @param owner The owner scope, `null` for the installation's shared vocabulary, or undefined for the account
+     * that creates the tag.
      * @param colorIndex The index of the tag colour in the palette; without one the backend picks it.
+     * @param sharedGroupIds The groups the tag is shared with, which may use it read-only.
      *
-     * @returns The created or reused tag, or undefined when the backend refused the request.
+     * @returns The created or reused tag.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
-    public async createTag(name: string, groupId?: PortableId, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async createTag(name: string, owner?: ITagOwnerChange | null, colorIndex?: number,
+        sharedGroupIds?: PortableId[]): Promise<ITagInfo> {
         const res = await this.fetchApi("/api?action=createTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, groupId, colorIndex }),
+            body: JSON.stringify({ name, owner, colorIndex, sharedGroupIds }),
         }, true, true);
 
         if (!res?.ok) {
-            return undefined;
+            const data = res ? await res.json() as { error?: string; } : undefined;
+
+            throw new Error(data?.error ?? "The tag could not be created.");
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4075,23 +4082,32 @@ export class ScoreBookDataModel {
     }
 
     /**
-     * Renames a tag or changes its colour.
+     * Renames a tag, changes its colour, replaces the groups it is shared with or moves it to another owner. For a
+     * set-list tag the shared groups are the audience of its list, so this is where its rights are set.
      *
      * @param id The tag to change.
      * @param name The new name, or undefined to keep the current one.
      * @param colorIndex The new palette index, or undefined to keep the current one.
+     * @param sharedGroupIds The groups to share the tag with, or undefined to keep the current audience.
+     * @param owner The new owner, `null` for the installation's shared vocabulary, or undefined to keep the current
+     * owner. Only an administrator may move a tag.
      *
-     * @returns The updated tag, or undefined when the backend refused the request.
+     * @returns The updated tag.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
-    public async updateTag(id: PortableId, name?: string, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async updateTag(id: PortableId, name?: string, colorIndex?: number, sharedGroupIds?: PortableId[],
+        owner?: ITagOwnerChange | null): Promise<ITagInfo> {
         const res = await this.fetchApi("/api?action=updateTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, name, colorIndex }),
+            body: JSON.stringify({ id, name, colorIndex, sharedGroupIds, owner }),
         }, true, true);
 
         if (!res?.ok) {
-            return undefined;
+            const data = res ? await res.json() as { error?: string; } : undefined;
+
+            throw new Error(data?.error ?? "The tag could not be saved.");
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4104,16 +4120,20 @@ export class ScoreBookDataModel {
      * Deletes a tag. Its assignments go with it.
      *
      * @param id The tag to delete.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
     public async deleteTag(id: PortableId): Promise<void> {
         const res = await this.fetchApi("/api?action=deleteTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id }),
-        });
+        }, true, true);
 
-        if (!res) {
-            return;
+        if (!res?.ok) {
+            const data = res ? await res.json() as { error?: string; } : undefined;
+
+            throw new Error(data?.error ?? "The tag could not be deleted.");
         }
 
         // A set-list tag takes its list with it, so the selector cannot keep showing the old state.

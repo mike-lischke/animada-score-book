@@ -271,6 +271,19 @@ export class ArchivePlan {
         mappingsInput?: unknown): Promise<IArchivePlanDerivation> {
         const validation = ArchiveValidation.validate(document);
         const sink: IPlanSink = { blockers: [...validation.blockers], warnings: [...validation.warnings] };
+
+        // A backup written before tags carried an owner holds tags of the installation's shared vocabulary. The model
+        // has no unowned tag, so they are restored as tags of the Admins group, exactly as the database migration
+        // hands the stored rows over to it.
+        for (const tag of validation.model.tags.values()) {
+            if (tag.userOwned !== true && tag.ownerGroupId === undefined) {
+                tag.ownerGroupId = builtInGroupIds.admins;
+                warn(sink, "tag-owned-by-administrators",
+                    "The archived tag belongs to no group; it is restored as a tag of the Admins group.",
+                    ArchiveSection.Tags, tag.id);
+            }
+        }
+
         const selection = ArchivePlan.readSelection(validation.model, selectionInput, sink);
         const target = await ArchivePlan.readTarget(read, locking);
         const mappings = ArchivePlan.readMappings(validation.model, target.state, ownerAccountId,

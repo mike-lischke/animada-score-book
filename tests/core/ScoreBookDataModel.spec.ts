@@ -2643,7 +2643,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
 
         const created = await model.createTag("caixa");
 
-        expect(created?.id).toBe(id(5));
+        expect(created.id).toBe(id(5));
         expect(model.tags).toHaveLength(1);
     });
 

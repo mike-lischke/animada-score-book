@@ -134,9 +134,10 @@
     color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
 }
 
-/* A labelled field of a dialog: its name, an optional note beside it, and the control below, which an icon leads. */
+/* A labelled field of a dialog: its name, an optional note beside it, and the control below, which an icon leads.
+   The control's focus frame reaches outside its border, so the gap leaves that much room above it. */
 .dialog-field {
-    gap: 4px;
+    gap: calc(4px + var(--focus-ring-space));
 }
 
 .dialog-field-head {
