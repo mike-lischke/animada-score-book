@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { cleanup, render, waitFor, type RenderResult } from "@testing-library/preact";
+import { cleanup, fireEvent, render, waitFor, type RenderResult } from "@testing-library/preact";
 import { createRef, type FunctionComponent } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -281,6 +281,22 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
         expect(document.body.querySelector("#settings-button-cancel")).toBeTruthy();
         expect(document.body.querySelector("#settings-button-save")).toBeTruthy();
         expect(document.body.querySelector("#autoExtendOnOverflow")).toBeTruthy();
+    });
+
+    it("flips a setting with its toggle and forwards the change", async () => {
+        const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
+        const dialog = await openDialog(createFontLoader(fontChoices).loader);
+
+        const toggle = document.body.querySelector<HTMLInputElement>("#autoExtendOnOverflow")!;
+        expect(toggle.getAttribute("aria-label")).toBe("Add a bar when notes run past the last one");
+        expect(toggle.checked).toBe(true);
+
+        fireEvent.click(toggle);
+
+        await waitFor(() => {
+            expect(dialog.state.currentSettings.autoExtendOnOverflow).toBe(false);
+        });
+        expect(executeSpy).toHaveBeenCalledWith("settingsChanged", dialog.state.currentSettings);
     });
 
     it("matches a snapshot of the offered settings", async () => {

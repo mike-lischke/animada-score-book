@@ -35,10 +35,6 @@ const chunkGroups = [
         test: /[\\/]node_modules[\\/](preact|@mdi[\\/]js|classnames)[\\/]/,
     },
     {
-        name: "tabulator",
-        test: /[\\/]node_modules[\\/]tabulator-tables[\\/]/,
-    },
-    {
         name: "mediabunny",
         test: /[\\/]node_modules[\\/]mediabunny[\\/]/,
     },

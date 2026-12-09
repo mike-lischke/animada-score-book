@@ -49,20 +49,6 @@
 
         background-color: var(--color-base-content);
     }
-
-    &.spin {
-        animation: icon-spin 2s infinite linear;
-    }
-}
-
-@keyframes icon-spin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
 }
 
 #waveform-player {

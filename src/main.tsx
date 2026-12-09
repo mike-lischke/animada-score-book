@@ -8,7 +8,7 @@ import { render } from "preact";
 import { App } from "./App.js";
 import { Container } from "./components/ui/framework/Container.js";
 import { Icon } from "./components/ui/framework/Icon.js";
-import { Message } from "./components/ui/framework/Message.js";
+import { Label } from "./components/ui/framework/Label.js";
 import { ChildAlignment, MessageType, Orientation } from "./components/ui/framework/ui-types.js";
 import { LoadAudioError } from "./core/LoadAudioError.js";
 import { requisitions } from "./supplement/Requisitions.js";
@@ -92,22 +92,20 @@ try {
     console.error("Fatal error during initial render:", error);
 
     render(
-        <Message messageType={MessageType.Info}>
-            <Container
-                orientation={Orientation.TopDown}
-                crossAlignment={ChildAlignment.Center}
-            >
-                <Icon
-                    src={`${import.meta.env.BASE_URL}logo.svg`}
-                    alt="App Icon"
-                    style={{ width: "300px", height: "300px", marginBottom: "20px" }}
-                />
-                <p>
-                    <b>Animada Score Book</b> needs your permission to play sound on iOS devices.
-                    Without that permission, the app cannot function correctly.
-                </p>
-            </Container>
-        </Message >,
+        <Container
+            orientation={Orientation.TopDown}
+            crossAlignment={ChildAlignment.Center}
+        >
+            <Icon
+                src={`${import.meta.env.BASE_URL}logo.svg`}
+                alt="App Icon"
+                style={{ width: "300px", height: "300px", marginBottom: "20px" }}
+            />
+            <Label messageType={MessageType.Info} wrap>
+                <b>Animada Score Book</b> needs your permission to play sound on iOS devices.
+                Without that permission, the app cannot function correctly.
+            </Label>
+        </Container>,
         root
     );
 }

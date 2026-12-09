@@ -31,9 +31,7 @@ import { UndoRedoControls } from "./components/ui/Arrangement/UndoRedoControls.j
 import { ConfirmDialog } from "./components/ui/composites/ConfirmDialog.js";
 import { NewScoreDialog } from "./components/ui/composites/NewScoreDialog.js";
 import type { ReleaseNotesDialog } from "./components/ui/composites/ReleaseNotesDialog.js";
-import {
-    ValueDialog, ValueEditorEntryType, type IValueEditorValueEntry
-} from "./components/ui/composites/ValueDialog.js";
+import { ScoreUrlDialog } from "./components/ui/composites/ScoreUrlDialog.js";
 import { Dialog, DialogResponseClosure } from "./components/ui/framework/Dialog.js";
 import { Icon } from "./components/ui/framework/Icon.js";
 import { Label } from "./components/ui/framework/Label.js";
@@ -187,7 +185,7 @@ export class App extends UIComponent<{}, IAppState> {
     private tagManagerRef = createRef<TagManagerDialog | null>();
     private permissionEditorRef = createRef<PermissionEditor | null>();
     private exportDialogRef = createRef<Dialog | null>();
-    private valueDialogRef = createRef<ValueDialog | null>();
+    private scoreUrlDialogRef = createRef<ScoreUrlDialog | null>();
     private confirmDialogRef = createRef<ConfirmDialog | null>();
     private newScoreDialogRef = createRef<NewScoreDialog | null>();
     private releaseNotesDialogRef = createRef<ReleaseNotesDialog | null>();
@@ -689,7 +687,7 @@ export class App extends UIComponent<{}, IAppState> {
 
                         {/* Outside the app frame, so a toast stays readable above an open portal dialog. */}
                         {renderNotificationCenter()}
-                        <ValueDialog ref={this.valueDialogRef} />
+                        <ScoreUrlDialog ref={this.scoreUrlDialogRef} />
                         {dialogs.scoreLibrary &&
                             <dialogs.scoreLibrary
                                 dataModel={this.dataModel}
@@ -1497,31 +1495,18 @@ export class App extends UIComponent<{}, IAppState> {
      * score without touching the library.
      */
     private async importBananaDrumSong(): Promise<void> {
-        const result = await this.valueDialogRef.current?.show(
-            "bananaDrumImportDialog",
-            "Import BananaDrum Song",
-            UIIcon.CloudDownload,
-            [{
-                type: ValueEditorEntryType.Title,
-                id: "bananaDrumImportDescription",
-                content: "Score URL:",
-                displayWidth: 2,
-            },
-            {
-                type: ValueEditorEntryType.Value,
-                id: "bananaDrumImportUrl",
-                content: "",
-                placeholder: "https://<host-name>/?a2=...",
-                displayWidth: 6,
-            }],
-        );
+        const result = await this.scoreUrlDialogRef.current?.show({
+            id: "bananaDrumImportDialog",
+            caption: "Import BananaDrum Song",
+            icon: UIIcon.CloudDownload,
+            placeholder: "https://<host-name>/?a2=...",
+        });
 
         if (result?.closure !== DialogResponseClosure.Accept) {
             return;
         }
 
-        const entered = (result.data.bananaDrumImportUrl as IValueEditorValueEntry).content;
-        const link = typeof entered === "string" ? entered.trim() : "";
+        const link = result.url;
         if (link === "") {
             return;
         }
@@ -2017,36 +2002,20 @@ export class App extends UIComponent<{}, IAppState> {
                 }
             }
 
-            const result = await this.valueDialogRef.current?.show(
-                "importScoreDialog",
-                "Import Score",
-                UIIcon.CloudDownload,
-                [{
-                    type: ValueEditorEntryType.Title,
-                    id: "importScoreDescription",
-                    content: `Score URL:`,
-                    displayWidth: 2,
-                },
-                {
-                    type: ValueEditorEntryType.Value,
-                    id: "scoreUrl",
-                    content,
-                    placeholder: "https://<host-name>/?t=...",
-                    displayWidth: 6,
-                }],
-            );
+            const result = await this.scoreUrlDialogRef.current?.show({
+                id: "importScoreDialog",
+                caption: "Import Score",
+                icon: UIIcon.CloudDownload,
+                placeholder: "https://<host-name>/?t=...",
+                value: content,
+            });
 
-            if (!result) {
+            if (result?.closure !== DialogResponseClosure.Accept) {
                 return false;
             }
 
-            let url: string | undefined;
-
-            if (result.closure === DialogResponseClosure.Accept) {
-                url = (result.data.scoreUrl as IValueEditorValueEntry).content as string;
-            }
-
-            if (!url || url.trim().length === 0) {
+            const url = result.url;
+            if (url === "") {
                 return false;
             }
 

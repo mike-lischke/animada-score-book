@@ -2755,7 +2755,6 @@
         }
     }
 
-    .permLockIcon,
     .permWorldIcon,
     .permReadOnlyIcon {
         width: 14px;
@@ -2883,74 +2882,6 @@
     }
 }
 
-/* ---- Old classes kept for compatibility ---- */
-
-.perm-group-row {
-    padding: 4px 0;
-    border-bottom: 1px solid var(--color-base-300, #ddd);
-}
-
-.perm-group-color {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    margin-right: 6px;
-    flex-shrink: 0;
-}
-
-.perm-group-badge {
-    font-size: 0.75rem;
-    background: var(--color-base-200, #eee);
-    color: var(--color-base-content, #666);
-    padding: 1px 6px;
-    border-radius: 4px;
-    margin-left: 6px;
-}
-
-.perm-write-label {
-    margin-left: 4px;
-    margin-right: 8px;
-    font-size: 0.85rem;
-}
-
-.perm-section {
-    margin-top: 12px;
-}
-
-.perm-section-title {
-    font-weight: bold;
-    margin-bottom: 4px;
-}
-
-#transcriptionPaneContent {
-    flex: 1;
-    margin-left: 16px;
-}
-
-#scoreDetailsPaneContent {
-    height: 100%;
-
-    > .grid {
-        height: 100%;
-    }
-}
-
-#scoreDetailsGrid {
-    grid-template-rows: auto min-content min-content 1fr auto;
-}
-
-#scoreDetailsDescription {
-    border: 1px solid var(--color-base-200);
-    border-radius: 8px;
-    padding: 12px;
-}
-
-.scoreDetailsPropertyName {
-    font-weight: bold;
-    margin-right: 4px;
-}
-
 #transcriptionEditor {
     min-width: 800px;
     min-height: 600px;
@@ -2981,10 +2912,6 @@
             max-height: 90dvh;
         }
     }
-}
-
-#scoreNotes {
-    max-height: 150px;
 }
 
 #settingsDialog {
@@ -3088,10 +3015,6 @@
         font-family: monospace;
         font-size: 13px;
     }
-}
-
-.ug-form {
-    padding: 8px 12px;
 }
 
 /*

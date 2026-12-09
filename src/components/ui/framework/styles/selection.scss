@@ -3,12 +3,11 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-/* Checkbox and radio buttons wear the design of the buttons: a framed control one line of text high, which fills with
-   the primary colour while it is on and returns to the frame colour on hover. Both draw their own face, so they look
-   the same in every browser and in every theme, instead of following the system controls - which even change their
+/* The checkbox wears the design of the buttons: a framed control one line of text high, which fills with the
+   primary colour while it is on and returns to the frame colour on hover. It draws its own face, so it looks the
+   same in every browser and in every theme, instead of following the system control - which even changes its
    appearance while the window loses the focus. */
-.checkbox,
-.radio {
+.checkbox {
     box-sizing: border-box;
     display: inline-block;
     position: relative;
@@ -26,7 +25,7 @@
     vertical-align: middle;
     transition: background-color 120ms ease-out, border-color 120ms ease-out;
 
-    /* The mark, drawn in the content colour of the control: a check here, the dot of a radio button below. */
+    /* The mark, drawn in the content colour of the control. */
     &::before {
         content: "";
         display: block;
@@ -76,8 +75,7 @@
     }
 }
 
-/* The checkbox alone knows the indeterminate state, in which it shows a dash instead of the check. A radio button is
-   indeterminate whenever no button of its group is chosen, which is the untouched state and stays framed. */
+/* The checkbox alone knows the indeterminate state, in which it shows a dash instead of the check. */
 .checkbox:indeterminate {
     border-color: var(--color-primary);
     background-color: var(--color-primary);
@@ -97,16 +95,5 @@
         border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
         background-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-base-100));
         color: color-mix(in srgb, var(--color-primary-content) 80%, transparent);
-    }
-}
-
-/* A radio button is round, and its mark is the dot the fill keeps inside the ring. */
-.radio {
-    padding: 4px;
-    border-radius: 50%;
-
-    &::before {
-        border-radius: 50%;
-        clip-path: none;
     }
 }

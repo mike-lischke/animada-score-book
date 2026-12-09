@@ -8,7 +8,6 @@ import { themeNames } from "../generated/theme-names.js";
 import { ComponentChild, createRef } from "preact";
 
 import { Button } from "../components/ui/framework/Button.js";
-import { Checkbox } from "../components/ui/framework/Checkbox.js";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { Container } from "../components/ui/framework/Container.js";
 import { Dialog } from "../components/ui/framework/Dialog.js";
@@ -17,6 +16,7 @@ import { Icon } from "../components/ui/framework/Icon.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { Popup } from "../components/ui/framework/Popup.js";
 import { SmuflGlyphView } from "../components/ui/framework/SmuflGlyphView.js";
+import { CheckState, Toggle } from "../components/ui/framework/Toggle.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { ComponentPlacement, UIComponent, type ICommonUIProperties }
     from "../components/ui/framework/UIComponent.js";
@@ -90,6 +90,13 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
     public render(): ComponentChild {
         const { currentSettings } = this.state;
         const currentTheme = currentSettings.theme ?? "Light+";
+
+        const autoExtendState = (currentSettings.autoExtendOnOverflow ?? true)
+            ? CheckState.Checked
+            : CheckState.Unchecked;
+        const showPermMatrixState = (currentSettings.showPermMatrix ?? true)
+            ? CheckState.Checked
+            : CheckState.Unchecked;
 
         const darkThemes: string[] = [];
         const lightThemes: string[] = [];
@@ -237,15 +244,11 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                         crossAlignment={ChildAlignment.Center}
                     >
                         <span className="form-row-label">Add a bar when notes run past the last one</span>
-                        <Checkbox
+                        <Toggle
                             id="autoExtendOnOverflow"
-                            checked={currentSettings.autoExtendOnOverflow ?? true}
-                            onChange={(checked) => {
-                                currentSettings.autoExtendOnOverflow = checked;
-                                this.setState({ currentSettings }, () => {
-                                    this.temporarySettingsChange();
-                                });
-                            }}
+                            checkState={autoExtendState}
+                            ariaLabel="Add a bar when notes run past the last one"
+                            onChange={this.handleAutoExtendToggle}
                         />
                     </Container>
 
@@ -256,15 +259,11 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                         crossAlignment={ChildAlignment.Center}
                     >
                         <span className="form-row-label">Show permission indicator</span>
-                        <Checkbox
+                        <Toggle
                             id="showPermMatrix"
-                            checked={currentSettings.showPermMatrix ?? true}
-                            onChange={(checked) => {
-                                currentSettings.showPermMatrix = checked;
-                                this.setState({ currentSettings }, () => {
-                                    this.temporarySettingsChange();
-                                });
-                            }}
+                            checkState={showPermMatrixState}
+                            ariaLabel="Show permission indicator"
+                            onChange={this.handleShowPermMatrixToggle}
                         />
                     </Container>
                 </Container>
@@ -308,6 +307,24 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
             // No need to notify about the settings change here because the settings are applied via
             // temporarySettingsChange when changing individual settings.
         }
+    };
+
+    private handleAutoExtendToggle = (e: InputEvent, checkState: CheckState): void => {
+        const { currentSettings } = this.state;
+
+        currentSettings.autoExtendOnOverflow = checkState === CheckState.Checked;
+        this.setState({ currentSettings }, () => {
+            this.temporarySettingsChange();
+        });
+    };
+
+    private handleShowPermMatrixToggle = (e: InputEvent, checkState: CheckState): void => {
+        const { currentSettings } = this.state;
+
+        currentSettings.showPermMatrix = checkState === CheckState.Checked;
+        this.setState({ currentSettings }, () => {
+            this.temporarySettingsChange();
+        });
     };
 
     private temporarySettingsChange() {

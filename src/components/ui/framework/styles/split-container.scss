@@ -61,31 +61,6 @@
         }
     }
 
-    .horizontalSeparator {
-        position: absolute;
-
-        cursor: col-resize;
-        background-repeat: no-repeat;
-        background-position: center;
-        height: 100%;
-
-        user-select: none;
-        z-index: 1;
-    }
-
-    .verticalSeparator {
-        position: absolute;
-        bottom: -6px;
-
-        cursor: row-resize;
-        background-repeat: no-repeat;
-        background-position: center;
-        width: 100%;
-
-        user-select: none;
-        z-index: 1;
-    }
-
     .splitHost {
         position: absolute;
         width: 100%;

@@ -667,16 +667,3 @@ export const uiIconToMdiMap = new Map<UIIcon, string>([
     [UIIcon.Walk, mdiWalk],
     [UIIcon.Waveform, mdiWaveform],
 ]);
-
-/** Maps kebab-case icon names (e.g. "chevron-down") to UIIcon enum members, for text-embedded icon syntax. */
-export const iconNameToUIIcon = new Map<string, UIIcon>(
-    Object.keys(UIIcon)
-        .filter((key) => {
-            return Number.isNaN(Number(key));
-        })
-        .map((key) => {
-            const kebabName = key.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-
-            return [kebabName, UIIcon[key as keyof typeof UIIcon]];
-        }),
-);
