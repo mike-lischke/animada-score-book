@@ -27,6 +27,11 @@ export interface ITag {
     colorIndex?: number;
 
     /**
+     * Marks the first tag of a following group, which the list separates from the group before it with an extra gap.
+     */
+    startsGroup?: boolean;
+
+    /**
      * A locked tag shows no close button, because the caller knows it cannot be taken off the entity: an instrument
      * tag follows the tracks of the score, and `Demo Score` needs an administrator.
      */
@@ -244,6 +249,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         const className = cx(
             "du-badge", "du-badge-soft", "tag-input-tag",
             colourIndex === undefined ? undefined : "tag-input-tag-colored",
+            tag.startsGroup ? "tag-input-tag-group-start" : undefined,
         );
 
         let colourPicker: ComponentChild = undefined;

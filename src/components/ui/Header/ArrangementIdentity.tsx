@@ -50,11 +50,13 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
     public override componentDidMount(): void {
         requisitions.register("scoreTagsChanged", this.handleScoreTagsChanged);
         requisitions.register("tagsChanged", this.handleScoreTagsChanged);
+        requisitions.register("arrangementMutated", this.handleArrangementMutated);
     }
 
     public override componentWillUnmount(): void {
         requisitions.unregister("scoreTagsChanged", this.handleScoreTagsChanged);
         requisitions.unregister("tagsChanged", this.handleScoreTagsChanged);
+        requisitions.unregister("arrangementMutated", this.handleArrangementMutated);
     }
 
     public override render(): ComponentChild {
@@ -90,15 +92,16 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
     }
 
     /**
-     * @param score The score whose tags the line shows.
+     * @param tagIds The tag ids the line shows.
      * @param catalogue The tags the current user can use.
      * @param editing Whether the line is in its editing shape.
      *
      * @returns The badges of every tag the score carries. A tag the account cannot take off - an instrument tag, which
      * follows the tracks, or one of a scope it does not manage - is locked, so it shows no close button.
      */
-    private static tagChips(score: ISbDmScore, catalogue: readonly ITagInfo[], editing: boolean): ITag[] {
-        const tags = TagBadges.resolve(score.tagIds, catalogue);
+    private static tagChips(tagIds: readonly PortableId[], catalogue: readonly ITagInfo[],
+        editing: boolean): ITag[] {
+        const tags = TagBadges.resolve(tagIds, catalogue);
         if (!editing) {
             return tags;
         }
@@ -139,6 +142,20 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
     }
 
     /**
+     * @param userTags The tags the account assigned to the score.
+     * @param instrumentTags The tags that follow the score's tracks.
+     *
+     * @returns Both groups in display order, with the first user tag separated from the instrument tags before it.
+     */
+    private static mergeTagGroups(userTags: ITag[], instrumentTags: ITag[]): ITag[] {
+        if (userTags.length === 0 || instrumentTags.length === 0) {
+            return [...instrumentTags, ...userTags];
+        }
+
+        return [...instrumentTags, { ...userTags[0], startsGroup: true }, ...userTags.slice(1)];
+    }
+
+    /**
      * @returns The line with every tag of the loaded score, or nothing when that score carries none and the account
      * cannot change any. The tags of a scope the account manages end in the button that opens the tag picker, so the
      * line reads as a plain tag list; the badges take a tag off again with their close button.
@@ -152,7 +169,10 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
         }
 
         const canEdit = this.canEditTags();
-        const tags = ArrangementIdentity.tagChips(score, dataModel.tags, canEdit);
+        const { userTagIds, instrumentTagIds } = this.groupedTagIds(score);
+        const userTags = ArrangementIdentity.tagChips(userTagIds, dataModel.tags, canEdit);
+        const instrumentTags = ArrangementIdentity.tagChips(instrumentTagIds, dataModel.tags, canEdit);
+        const tags = ArrangementIdentity.mergeTagGroups(userTags, instrumentTags);
         if (tags.length === 0 && !canEdit) {
             return undefined;
         }
@@ -174,6 +194,41 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
                 {field}
             </Container>
         );
+    }
+
+    /**
+     * @param score The score the header shows.
+     *
+     * @returns The tags of the score in their two groups: the tags the account assigned, and the instrument tags
+     * resolved from the current tracks. An instrument tag follows the tracks, so the first track of an instrument
+     * shows it before the next save and the last one hides it again.
+     */
+    private groupedTagIds(score: ISbDmScore): { userTagIds: PortableId[]; instrumentTagIds: PortableId[] } {
+        const { dataModel } = this.props;
+        const needed = new Set(dataModel.arrangementInstrumentTagIds);
+        const catalogue = new Map(dataModel.tags.map((tag) => {
+            return [tag.id, tag] as [PortableId, ITagInfo];
+        }));
+
+        const userTagIds: PortableId[] = [];
+        const instrumentTagIds: PortableId[] = [];
+
+        score.tagIds.forEach((tagId) => {
+            const tag = catalogue.get(tagId);
+            if (tag?.instrumentId === undefined) {
+                userTagIds.push(tagId);
+            } else if (needed.has(tagId)) {
+                instrumentTagIds.push(tagId);
+            }
+        });
+
+        needed.forEach((tagId) => {
+            if (!instrumentTagIds.includes(tagId)) {
+                instrumentTagIds.push(tagId);
+            }
+        });
+
+        return { userTagIds, instrumentTagIds };
     }
 
     /**
@@ -208,6 +263,14 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
     };
 
     private handleScoreTagsChanged = (): Promise<boolean> => {
+        this.forceUpdate();
+
+        return Promise.resolve(true);
+    };
+
+    private handleArrangementMutated = (): Promise<boolean> => {
+        // A track carries its instrument tag, so adding the first track of an instrument or removing the last one
+        // changes the tag line before the score is saved.
         this.forceUpdate();
 
         return Promise.resolve(true);

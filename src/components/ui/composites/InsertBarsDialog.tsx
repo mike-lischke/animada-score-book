@@ -62,12 +62,8 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
         return (
             <Dialog
                 ref={this.dialogRef}
-                caption={
-                    <>
-                        <Icon src={UIIcon.Add} />
-                        <Label>Insert Bars</Label>
-                    </>
-                }
+                caption="Insert Bars"
+                icon={<Icon src={UIIcon.Add} />}
                 actions={[
                     <Button
                         id="accept"

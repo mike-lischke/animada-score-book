@@ -26,6 +26,11 @@
                 color: inherit;
             }
         }
+
+        /* The first tag of a following group keeps an extra gap to the group before it. */
+        &.tag-input-tag-group-start {
+            margin-left: 6px;
+        }
     }
 
     /* The palette picker lies over the badge and opens on click. */
@@ -56,11 +61,9 @@
         }
     }
 
-    /* The badge list of a field that has no text line: it takes the room the button beside it leaves and scrolls
-       through its badges there, so the button stays where it is however many tags the line carries. */
     .tag-input-list {
         display: flex;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
         align-items: center;
         gap: 4px;
         min-width: 0;

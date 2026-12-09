@@ -33,6 +33,9 @@ const tagCatalogue: ITagInfo[] = [
 interface ITaggedModel {
     findScore: () => { tagIds: Array<ReturnType<typeof id>>; };
     tags: ITagInfo[];
+
+    /** The instrument tags the loaded arrangement needs, which follow the tracks. */
+    arrangementInstrumentTagIds: Array<ReturnType<typeof id>>;
     assignTag: ReturnType<typeof vi.fn>;
     unassignTag: ReturnType<typeof vi.fn>;
 }
@@ -73,11 +76,18 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
      * @returns The model stub the identity receives.
      */
     const createTaggedModel = (tagIds: Array<ReturnType<typeof id>>): ITaggedModel => {
+        const instrumentTagIds = tagIds.filter((tagId) => {
+            return tagCatalogue.some((tag) => {
+                return tag.id === tagId && tag.instrumentId !== undefined;
+            });
+        });
+
         return {
             findScore: () => {
                 return { tagIds };
             },
             tags: tagCatalogue,
+            arrangementInstrumentTagIds: instrumentTagIds,
             assignTag: vi.fn().mockResolvedValue(true),
             unassignTag: vi.fn().mockResolvedValue(true),
         };
@@ -188,13 +198,40 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     it("shows the instrument tags as well", () => {
         const container = renderWithTags([id(1), id(3), id(2)]);
 
-        expect(tagCaptions(container)).toEqual(["Caixa", "Surdo", "Ensaio"]);
+        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa", "Ensaio"]);
+    });
+
+    it("puts the instrument tags before the user tags, separated by a group gap", () => {
+        const container = renderWithTags([id(1), id(3), id(2)]);
+
+        const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
+
+        expect(badges[0].classList.contains("tag-input-tag-group-start")).toBe(false);
+        expect(badges[1].classList.contains("tag-input-tag-group-start")).toBe(true);
+    });
+
+    it("shows an instrument tag the current tracks need before it is stored", () => {
+        const model = createTaggedModel([id(1)]);
+        model.arrangementInstrumentTagIds = [id(3)];
+
+        const container = renderWithTags([id(1)], false, model);
+
+        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa"]);
+    });
+
+    it("hides the instrument tag once its last track is gone", () => {
+        const model = createTaggedModel([id(1), id(3)]);
+        model.arrangementInstrumentTagIds = [];
+
+        const container = renderWithTags([id(1), id(3)], false, model);
+
+        expect(tagCaptions(container)).toEqual(["Caixa"]);
     });
 
     it("shows the tags below the title in compact mode", () => {
         const container = renderWithTags([id(1), id(3), id(2)], true);
 
-        expect(tagCaptions(container)).toEqual(["Caixa", "Surdo", "Ensaio"]);
+        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa", "Ensaio"]);
     });
 
     it("leaves the tag line out while the score carries none and the account cannot change any", () => {
@@ -203,6 +240,7 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
                 return { tagIds: [] };
             },
             tags: [],
+            arrangementInstrumentTagIds: [],
             assignTag: vi.fn(),
             unassignTag: vi.fn(),
         };

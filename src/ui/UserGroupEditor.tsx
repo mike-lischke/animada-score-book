@@ -181,7 +181,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                     id="userGroupEditorDialog"
                     className="users-groups-dialog"
                     ariaLabel={isFullAdmin ? "Users & Groups" : "My Groups"}
-                    caption={this.renderHeader()}
+                    header={this.renderHeader()}
                     closeOnBackdropClick={true}
                     onClose={this.handleClose}
                     actions={actions}
@@ -630,7 +630,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 id="groupEditorDialog"
                 className="group-editor-dialog"
                 ariaLabel={title}
-                caption={this.renderDialogHeader(mark, title, subtitle, this.handleGroupCancel)}
+                header={this.renderDialogHeader(mark, title, subtitle, this.handleGroupCancel)}
                 closeOnBackdropClick={true}
                 onClose={this.handleGroupEditorClosed}
                 actions={actions}
@@ -870,7 +870,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
                 id="userEditorDialog"
                 className="user-editor-dialog"
                 ariaLabel={isReset ? "Reset Password" : (isEdit ? "Edit User" : "Add User")}
-                caption={header}
+                header={header}
                 closeOnBackdropClick={true}
                 onClose={this.handleUserEditorClosed}
                 actions={actions}

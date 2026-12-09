@@ -172,12 +172,8 @@ export class SelectionDialog extends UIComponent<{}, ISelectionDialogState> {
             <Dialog
                 ref={this.dialogRef}
                 className={className}
-                caption={
-                    <>
-                        <Icon src={UIIcon.Music} />
-                        <Label>{title}</Label>
-                    </>
-                }
+                caption={title}
+                icon={<Icon src={UIIcon.Music} />}
                 actions={[
                     <Button
                         id="accept"

@@ -128,7 +128,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                     id="tagManagerDialog"
                     className="tag-manager-dialog"
                     ariaLabel="Tags"
-                    caption={this.renderHeader()}
+                    header={this.renderHeader()}
                     closeOnBackdropClick={true}
                     actions={actions}
                 >
@@ -474,7 +474,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 id="tagManagerForm"
                 className="tag-manager-form-dialog"
                 ariaLabel={title}
-                caption={this.renderFormHeader(title, subtitle)}
+                header={this.renderFormHeader(title, subtitle)}
                 closeOnBackdropClick={true}
                 onClose={this.handleFormClosed}
                 actions={actions}

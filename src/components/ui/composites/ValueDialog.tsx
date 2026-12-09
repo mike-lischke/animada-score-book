@@ -256,12 +256,8 @@ export class ValueDialog extends UIComponent<{}, IValueDialogState> {
             id={id}
             ref={this.dialogRef}
             className={className}
-            caption={
-                <>
-                    <Icon src={icon} />
-                    <Label>{caption}</Label>
-                </>
-            }
+            caption={caption}
+            icon={<Icon src={icon} />}
             actions={hideActions ? [] : [
                 <Button
                     id="accept"

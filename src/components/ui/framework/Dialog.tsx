@@ -6,8 +6,11 @@
 import { ComponentChild, createRef } from "preact";
 
 import { Device } from "../../../core/Device.js";
+import { Container } from "./Container.js";
+import { Label } from "./Label.js";
 import { Portal, type IPortalOptions } from "./Portal.js";
 import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
+import { ChildAlignment, Orientation } from "./ui-types.js";
 
 /** What decision made the user to close a dialog. */
 export enum DialogResponseClosure {
@@ -48,7 +51,17 @@ export interface IDialogResponse {
 }
 
 interface IDialogProperties extends ICommonUIProperties {
-    caption?: ComponentChild;
+    /** The title text of the standard header; together with {@link icon} it forms the fixed header. */
+    caption?: string;
+
+    /** The icon the standard header shows in its mark beside the caption. */
+    icon?: ComponentChild;
+
+    /**
+     * A fully custom title line, for headers that carry more than an icon and a caption, e.g. a subtitle, a close
+     * button or actions. Takes precedence over {@link caption}.
+     */
+    header?: ComponentChild;
 
     actions?: ComponentChild[];
 
@@ -81,9 +94,10 @@ export class Dialog extends UIComponent<IDialogProperties> {
     private customReturnValue?: string;
 
     public render(): ComponentChild {
-        const { id, children, caption, actions, ariaLabel } = this.props;
+        const { id, children, actions, ariaLabel, caption } = this.props;
 
         const className = this.generateFinalClassName(["dialog"]);
+        const header = this.renderHeader();
 
         return (
             <Portal
@@ -98,13 +112,13 @@ export class Dialog extends UIComponent<IDialogProperties> {
                     class={className}
                     role="dialog"
                     aria-modal="true"
-                    aria-label={ariaLabel}
+                    aria-label={ariaLabel ?? caption}
                     tabIndex={-1}
                     onClick={(e: Event) => {
                         e.stopPropagation();
                     }}
                 >
-                    {caption && <div class="dialog-caption">{caption}</div>}
+                    {header}
                     <div class="dialog-content">
                         {children}
                     </div>
@@ -134,6 +148,44 @@ export class Dialog extends UIComponent<IDialogProperties> {
 
     public close(cancelled: boolean): void {
         this.portalRef.current?.close(cancelled);
+    }
+
+    /**
+     * @returns The fixed title band of the dialog: a custom header when the caller brings one, or the standard header
+     * with the mark, the caption and the trailing header actions.
+     */
+    private renderHeader(): ComponentChild {
+        const { header, caption, icon } = this.props;
+
+        if (header !== undefined) {
+            return <div class="dialog-caption">{header}</div>;
+        }
+
+        if (caption === undefined) {
+            return undefined;
+        }
+
+        let mark: ComponentChild = undefined;
+        if (icon !== undefined) {
+            mark = (
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    {icon}
+                </Container>
+            );
+        }
+
+        return (
+            <div class="dialog-caption">
+                <Container className="dialog-header" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    {mark}
+                    <Container className="dialog-header-text" orientation={Orientation.TopDown}>
+                        <Label className="dialog-title" caption={caption} />
+                    </Container>
+                </Container>
+            </div>
+        );
     }
 
     /**

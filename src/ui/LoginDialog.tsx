@@ -139,18 +139,11 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
             <Dialog
                 ref={this.dialogRef}
                 id="loginDialog"
+                caption="Sign In"
+                icon={<Icon src={UIIcon.Account} />}
                 onClose={this.handleClose}
                 actions={actions}
             >
-                <Container
-                    className="font-bold text-lg"
-                    orientation={Orientation.LeftToRight}
-                    crossAlignment={ChildAlignment.Center}
-                >
-                    <Icon src={UIIcon.Account} style={{ fontSize: "24px", marginRight: "8px" }} />
-                    Sign In
-                </Container>
-
                 {/* Tab switcher */}
                 <Container
                     orientation={Orientation.LeftToRight}

@@ -122,6 +122,8 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
             <Dialog
                 ref={this.dialogRef}
                 id="adminSetupDialog"
+                caption="Finish Installation"
+                icon={<Icon src={UIIcon.Rocket} />}
                 onClose={this.handleClose}
                 actions={actions}
             >
@@ -162,19 +164,6 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
 
         return (
             <>
-                <Container
-                    className="font-bold text-lg"
-                    orientation={Orientation.LeftToRight}
-                    crossAlignment={ChildAlignment.Center}
-                    style={{ marginBottom: "12px" }}
-                >
-                    <Icon
-                        src={UIIcon.Rocket}
-                        style={{ fontSize: "24px", marginRight: "8px", color: "var(--color-primary)" }}
-                    />
-                    Finish Installation
-                </Container>
-
                 <Label
                     caption="Admin User"
                     className="font-semibold"

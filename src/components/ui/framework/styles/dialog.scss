@@ -34,8 +34,11 @@
         outline: none;
     }
 
+    /* The title band belongs to the frame, not to the body: it keeps its height however tall the content grows, so a
+       dialog's title never scrolls out of view. */
     .dialog-caption {
         display: flex;
+        flex: 0 0 auto;
         align-items: center;
         gap: 8px;
 

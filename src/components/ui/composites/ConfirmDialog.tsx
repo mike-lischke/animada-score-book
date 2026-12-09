@@ -114,12 +114,8 @@ export class ConfirmDialog extends UIComponent<{}, IConfirmDialogState> {
                 ref={this.dialogRef}
                 className={className}
                 closeOnBackdropClick={closeOnBackdropClick}
-                caption={
-                    <>
-                        <Icon src={UIIcon.Question} />
-                        <Label>{title ?? "Confirm"}</Label>
-                    </>
-                }
+                caption={title ?? "Confirm"}
+                icon={<Icon src={UIIcon.Question} />}
                 actions={actions}
                 onClose={this.handleClose}
             >

@@ -129,19 +129,11 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
             <Dialog
                 ref={this.dialogRef}
                 id="backendSetupDialog"
+                caption="Backend Setup"
+                icon={<Icon src={UIIcon.Database} />}
                 onClose={this.handleClose}
                 actions={actions}
             >
-                <Container
-                    id="backend-setup-header"
-                    className="font-bold text-lg"
-                    orientation={Orientation.LeftToRight}
-                    crossAlignment={ChildAlignment.Center}
-                >
-                    <Icon src={UIIcon.Database} style={{ fontSize: "24px", marginRight: "8px" }} />
-                    Backend Setup
-                </Container>
-
                 <Container
                     mainAlignment={ChildAlignment.Stretch}
                     crossAlignment={ChildAlignment.Center}

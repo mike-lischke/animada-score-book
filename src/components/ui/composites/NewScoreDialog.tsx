@@ -140,12 +140,8 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
         return (
             <Dialog
                 ref={this.dialogRef}
-                caption={
-                    <>
-                        <Icon src={UIIcon.Music} />
-                        <Label>New Song</Label>
-                    </>
-                }
+                caption="New Song"
+                icon={<Icon src={UIIcon.Music} />}
                 actions={[
                     <Button
                         id="accept"

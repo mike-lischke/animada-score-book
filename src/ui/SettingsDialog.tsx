@@ -145,21 +145,14 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
             <Dialog
                 ref={this.dialogRef}
                 id="settingsDialog"
+                caption="Settings"
+                icon={<Icon src={UIIcon.Gear} />}
                 onClose={this.handleClose}
                 actions={[
                     <Button id="settings-button-cancel" value="cancel" caption="Cancel" />,
                     <Button id="settings-button-save" value="save" caption="Save" />
                 ]}
             >
-                <Container
-                    className="font-bold text-lg"
-                    orientation={Orientation.LeftToRight}
-                    crossAlignment={ChildAlignment.Center}
-                >
-                    <Icon src={UIIcon.Gear} style={{ fontSize: "24px", marginRight: "8px" }} />
-                    Settings
-                </Container>
-
                 <Container className="form-card" orientation={Orientation.TopDown}>
                     <Container
                         className="form-row"

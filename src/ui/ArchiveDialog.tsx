@@ -142,7 +142,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
     public render(): ComponentChild {
         const { plan, report, message } = this.state;
 
-        const caption = this.renderHeader();
+        const header = this.renderHeader();
         const infoBanner = this.renderInfoBanner();
         const exportCard = this.renderExport();
         const restoreCard = this.renderRestore();
@@ -159,7 +159,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     id="archiveDialog"
                     className="archive-dialog"
                     ariaLabel="Backup & Restore"
-                    caption={caption}
+                    header={header}
                     closeOnBackdropClick={true}
                     actions={actions}
                 >
