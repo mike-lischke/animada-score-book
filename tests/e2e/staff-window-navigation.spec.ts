@@ -38,11 +38,17 @@ interface ISelectionState {
 
 /** The vertical geometry of the staff view, which has to survive a window that moves. */
 interface IStaffGeometry {
-    /** Height of the scrollable staff content. */
+    /** Height of the scrollable staff content, which the tallest of the rendered columns states. */
     contentHeight: number;
 
-    /** Height of the mixer panel beside the viewer, which stretches to the height of the viewer. */
-    controlsHeight: number;
+    /**
+     * Distance from the content's top edge to the first staff row, which is the head room a column keeps above
+     * its rows. Rows that moved up — because the prefix column that holds their offset is gone — state it shorter.
+     */
+    firstRowOffset: number;
+
+    /** Whether the mixer panel beside the viewer still spans the height of the viewer. */
+    panelSpansViewer: boolean;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -154,42 +160,33 @@ const selectionState = (page: Page): Promise<ISelectionState> => {
 };
 
 /**
+ * Reads the vertical geometry of the staff view. Everything it states is decided by the score's own layout or by
+ * the panel's CSS, never by the height of the window: the content is as tall as its tallest column, the row offset
+ * is the head room the columns keep, and the panel stretches to the viewer container. A reading therefore needs no
+ * layout to settle first, and two readings of an unchanged view are equal on any runner.
+ *
  * @param page The page to read the geometry from.
  *
  * @returns The vertical geometry of the staff view.
  */
 const staffGeometry = (page: Page): Promise<IStaffGeometry> => {
     return page.evaluate(() => {
+        const content = document.getElementById("trackViewerContentHost");
+        const row = document.querySelector(".staff-measure-track-row");
+        const panel = document.querySelector<HTMLElement>(".track-controls-list");
+        const container = document.getElementById("trackViewerContainer");
+
+        const rowOffset = row === null || content === null
+            ? Number.NaN
+            : Math.round((row.getBoundingClientRect().top - content.getBoundingClientRect().top) * 100) / 100;
+
         return {
-            contentHeight: document.getElementById("trackViewerContentHost")?.offsetHeight ?? -1,
-            controlsHeight: document.querySelector<HTMLElement>(".track-controls-list")?.offsetHeight ?? -1,
+            contentHeight: content?.offsetHeight ?? -1,
+            firstRowOffset: rowOffset,
+            panelSpansViewer: panel !== null && container !== null
+                && panel.offsetHeight === container.offsetHeight,
         };
     });
-};
-
-/**
- * Reads the staff geometry once it stopped changing: the panels follow the centred score content, which a first
- * layout pass still adjusts.
- *
- * @param page The page to read the geometry from.
- *
- * @returns The settled vertical geometry of the staff view.
- */
-const settledStaffGeometry = async (page: Page): Promise<IStaffGeometry> => {
-    let previous = await staffGeometry(page);
-
-    for (let attempt = 0; attempt < 20; attempt++) {
-        await page.waitForTimeout(50);
-
-        const current = await staffGeometry(page);
-        if (current.contentHeight === previous.contentHeight && current.controlsHeight === previous.controlsHeight) {
-            return current;
-        }
-
-        previous = current;
-    }
-
-    return previous;
 };
 
 // The score has eight measures with four events each, and the viewer renders only a window of them, so the measure
@@ -233,21 +230,21 @@ test("navigation steps over a measure boundary and anchors that measure in the v
     });
 });
 
-// The staff prefix column is taller than a measure column, because its rows start below the head room a measure
-// reserves for its number and label. A window that leaves measure 1 behind therefore has to keep the prefix
-// mounted: dropping it would shrink the staff content while scrolling and shift every row below it upwards.
+// The staff prefix column states the head room the staff rows start below, and a window that leaves measure 1
+// behind has to keep the prefix mounted: dropping it would shrink the staff content while scrolling and shift
+// every row below it upwards.
 test("the staff content keeps its height while the window leaves the prefix behind", async ({ page }) => {
     await openScore(page);
 
     await expect(page.locator(".staff-prefix-viewer")).toHaveCount(1);
 
-    // The panels follow the centred score content, so a first layout pass still moves them by a pixel.
-    const before = await settledStaffGeometry(page);
+    const before = await staffGeometry(page);
 
     await scrollAway(page);
 
-    // The window has moved past measure 1, which is no longer rendered as a column of its own.
+    // The window has moved past measure 1, which is no longer rendered as a column of its own — the prefix is.
     await expect(page.locator(".staff-measure-number", { hasText: /^1$/ })).toHaveCount(0);
+    await expect(page.locator(".staff-prefix-viewer")).toHaveCount(1);
 
-    expect(await settledStaffGeometry(page)).toEqual(before);
+    expect(await staffGeometry(page)).toEqual(before);
 });

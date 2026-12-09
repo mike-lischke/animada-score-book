@@ -91,7 +91,7 @@ test("duplicates a track through the toolbar and closes it", async ({ page }) =>
     await expect(popup).toBeVisible();
 
     // The action row is add, duplicate, clear, delete — the second button duplicates.
-    await popup.locator(".selection-toolbar-action").nth(1).click({ force: true });
+    await popup.locator(".selection-toolbar-action").nth(1).click();
 
     await expect(rows).toHaveCount(seededTracks + 1);
     await expect(page.locator(".track-controls")).toHaveCount(seededTracks + 1);
