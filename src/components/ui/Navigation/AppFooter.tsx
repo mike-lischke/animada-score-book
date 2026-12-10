@@ -86,8 +86,10 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         const { viewport } = this.state;
 
         const rangeCaption = viewport.startBar === viewport.endBar
-            ? `Bar ${viewport.startBar} of ${barCount}`
-            : `Bars ${viewport.startBar} – ${viewport.endBar} of ${barCount}`;
+            ? Messages.format("footer.barOf", { current: viewport.startBar, total: barCount })
+            : Messages.format("footer.barRangeOf", {
+                from: viewport.startBar, to: viewport.endBar, total: barCount,
+            });
 
         const { newCount, totalCount, silent, showHistory } = notifications;
         let notificationIcon: ComponentChild;

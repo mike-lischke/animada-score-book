@@ -4,6 +4,7 @@
  */
 
 import { decomposeRestSpan } from "../../rest-notation.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { INoteArticulation, ISbDmInstrument } from "../../ScoreBookDataModel.js";
 import { StepGrid } from "../../StepGrid.js";
 import { TimeParams } from "../../TimeParams.js";
@@ -259,7 +260,7 @@ class BananaDrumArrangement {
 
     public constructor(snapshot: IBananaDrumSnapshot) {
         this.snapshot = snapshot;
-        this.title = snapshot.title ?? "Untitled Arrangement";
+        this.title = snapshot.title ?? Messages.text("common.untitledScore");
 
         const tp = snapshot.timeParams;
         this.timeParams = new TimeParams(tp.timeSignature, tp.tempo, tp.length, tp.pulse);

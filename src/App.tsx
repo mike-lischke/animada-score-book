@@ -2027,7 +2027,7 @@ export class App extends UIComponent<{}, IAppState> {
 
             const result = await this.scoreUrlDialogRef.current?.show({
                 id: "importScoreDialog",
-                caption: "Import Score",
+                caption: Messages.text("app.importScoreTitle"),
                 icon: UIIcon.CloudDownload,
                 placeholder: "https://<host-name>/?t=...",
                 value: content,
@@ -2044,7 +2044,7 @@ export class App extends UIComponent<{}, IAppState> {
 
             try {
                 const params = new URL(url).searchParams;
-                const title = params.get("t") ?? "Imported Score";
+                const title = params.get("t") ?? Messages.text("app.importedScoreTitle");
 
                 // Migrate the BananaDrum link to the current schema version and store the result as a compact
                 // snapshot.
@@ -3047,7 +3047,7 @@ export class App extends UIComponent<{}, IAppState> {
             return "";
         }
 
-        const bars = metrics.performedBars === 1 ? "1 bar" : `${metrics.performedBars} bars`;
+        const bars = Messages.format("common.bars", { count: metrics.performedBars });
         const duration = Math.round(100 * metrics.realTimeLength) / 100;
 
         return `${metrics.beatsPerBar}/${metrics.beatUnit} • ${bars} • ${duration} s`;

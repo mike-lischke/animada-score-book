@@ -485,7 +485,8 @@ the editor toolbars, the library, set lists and tags, the administration, the se
 (`App.tsx`, header, footer, error boundary, `main.tsx`), the print preview and the dialog composites. Phase 6
 translated Portuguese and Brazilian Portuguese completely, so all four catalogs are `Record<MessageKey, MessageValue>`
 and a new English key without a translation does not compile. Phase 7 gave the three translated catalogs their own
-spell check. Only the animation diagnostics overlay and the server's own texts still hold English literals.
+spell check, and phase 8 pinned the acceptance in tests. Only the animation diagnostics overlay and the server's own
+texts still hold English literals.
 
 | Part | Where |
 | --- | --- |
@@ -518,4 +519,22 @@ spell check. Only the animation diagnostics overlay and the server's own texts s
   `pt-BR.words.txt`. Each list applies to its own catalog only, because the override names it, and the editor writes an
   added word straight into it. A leading `!` forbids a spelling instead of accepting it. The lists are left out of the
   check through `ignorePaths`, as they hold nothing but words.
+- The acceptance tests pin the contract. `tests/server/error-codes.spec.ts` reads every server source and fails on a
+  `sendError` call that states a literal text, `tests/server/request-context.spec.ts` checks the answer of every code
+  (`code`, the transitional English `error`, the echoed `params`, status 400 by default), and `resolveMessage` holds the
+  English fallback for a key a catalog leaves out. All catalogs are complete by type, so only a direct call reaches that
+  branch. The codes the website's auth client branches on live in the other repository and are compared by hand: they
+  are all members of `ApiErrorCode`, so that list is a subset of the enum.
+- The visual pass ran for all four languages over the shell, the settings dialog and the archive dialog, the surfaces
+  with the longest strings, and its screenshots show no clipped label. `tests/e2e/language-layout.spec.ts` keeps that
+  checked: the stored preference applies after a reload, the settings title, the footer counter, the menu entry and the
+  archive title of that language are on screen, and the header may not clip its save chip.
+- A comparison of the visible English and German texts, plus a scan of the sources for literals, found the texts that
+  had never reached a catalog: the bar counter of the footer, the arrangement statistics, the default name of an imported
+  score, the theme option "Auto", the import title, the score card badges and their tooltips, the set-list tooltip of a
+  card, the default caption of a dropdown, the default title of a confirmation, the password length message and the two
+  share-link failures. All of them read from the catalog now.
+- The same pass found a layout fault: a long title and long statistics pushed the save chip out of the header, which
+  clipped it in German and Portuguese. The identity row now takes the width of its column, so the title and the
+  statistics ellipsize before the chip loses a pixel.
 

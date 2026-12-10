@@ -1566,7 +1566,7 @@ export class UserGroupEditor extends UIComponent<IUserGroupEditorProperties, IUs
 
             // An empty field keeps the password the account already has.
             if (formPassword !== "" && formPassword.length < 6) {
-                this.setState({ formErrorMessage: "Password must be at least 6 characters." });
+                this.setState({ formErrorMessage: Messages.format("error.passwordTooShort", { min: 6 }) });
 
                 return;
             }

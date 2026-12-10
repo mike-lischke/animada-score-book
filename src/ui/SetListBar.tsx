@@ -176,7 +176,8 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
                     }}
                 >
                     <span className="set-list-pill-name">{tab.name}</span>
-                    <span className="set-list-pill-count" aria-label={`${tab.count} scores`}>{tab.count}</span>
+                    <span className="set-list-pill-count"
+                        aria-label={Messages.format("filter.scoreCount", { count: tab.count })}>{tab.count}</span>
                 </button>
                 {deletable && this.renderDeleteButton(tab.id!)}
             </div>

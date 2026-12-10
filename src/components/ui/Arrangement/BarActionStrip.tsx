@@ -188,8 +188,8 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
                     key={action.key}
                     className="bar-action-button"
                     data-action={action.key}
-                    aria-label={`${action.label}, bar ${barNumber}`}
-                    title={`${action.label}, bar ${barNumber}`}
+                    aria-label={Messages.format("bar.actionHint", { action: action.label, bar: barNumber })}
+                    title={Messages.format("bar.actionHint", { action: action.label, bar: barNumber })}
                     disabled={action.disabled?.(barNumber) === true}
                     isDefault={action.active?.(barNumber) === true}
                     onClick={() => {

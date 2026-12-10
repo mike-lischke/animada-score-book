@@ -4,6 +4,7 @@
  */
 
 import { MeasureLayout } from "./MeasureLayout.js";
+import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import { RangeArticulations } from "./RangeArticulations.js";
 import { requisitions } from "../supplement/Requisitions.js";
@@ -387,10 +388,10 @@ export class Arrangement implements ISbDmArrangement {
     /**
      * Current arrangement title.
      *
-     * @returns The title string, defaulting to "Untitled Arrangement" if not set.
+     * @returns The title string, defaulting to the untitled name of the catalog if not set.
      */
     public get title() {
-        return this.titleString ?? "Untitled Arrangement";
+        return this.titleString ?? Messages.text("common.untitledScore");
     }
 
     /**
@@ -407,7 +408,7 @@ export class Arrangement implements ISbDmArrangement {
         // same TPs. However, applying the full snapshot is required for Undo/Redo.
         this.applyTimeParams(arrangementSnapshot);
 
-        this.title = arrangementSnapshot.title ?? "Untitled Arrangement";
+        this.title = arrangementSnapshot.title ?? Messages.text("common.untitledScore");
         this.scoreId = arrangementSnapshot.scoreId;
 
         // Rebuild the track list in snapshot order. Reusing addTrack here would re-sort by instrument

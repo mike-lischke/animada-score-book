@@ -27,7 +27,37 @@ export interface INotice {
 }
 
 /** A catalog, typed against the English keys. A key it leaves out falls back to English. */
-type Catalog = Partial<Record<MessageKey, MessageValue>>;
+export type Catalog = Partial<Record<MessageKey, MessageValue>>;
+
+/**
+ * Resolves a message through one catalog. A key the catalog leaves out falls back to English, the contract of
+ * ADR-0025, which also keeps a stale catalog usable after an update.
+ *
+ * @param catalog The catalog of the language to show.
+ * @param language The language that catalog speaks, which decides the plural form.
+ * @param key The message to show.
+ * @param params The values its `{name}` placeholders take.
+ *
+ * @returns The message in the catalog's language, or in English when it leaves the key out.
+ */
+export const resolveMessage = (catalog: Catalog, language: Language, key: MessageKey,
+    params?: MessageParams): string => {
+    let value: MessageValue | undefined = catalog[key];
+    let textLanguage = language;
+
+    if (value === undefined) {
+        value = englishMessages[key];
+        textLanguage = Language.English;
+    }
+
+    if (typeof value === "string") {
+        return value;
+    }
+
+    const count = params?.count;
+
+    return typeof count === "number" ? selectPluralForm(value, count, textLanguage) : value.other;
+};
 
 /**
  * The one lookup every component uses for interface text. It holds the language the user picked, resolves it to a
@@ -77,7 +107,7 @@ export class Messages {
      * @returns The message in the active language.
      */
     public static text(key: MessageKey): string {
-        return Messages.lookup(key);
+        return resolveMessage(Messages.catalog, Messages.active, key);
     }
 
     /**
@@ -87,7 +117,7 @@ export class Messages {
      * @returns The message in the active language, with its placeholders filled.
      */
     public static format(key: MessageKey, params: MessageParams): string {
-        return fillPlaceholders(Messages.lookup(key, params), params);
+        return fillPlaceholders(resolveMessage(Messages.catalog, Messages.active, key, params), params);
     }
 
     /**
@@ -144,24 +174,6 @@ export class Messages {
         }
 
         return Language.English;
-    }
-
-    private static lookup(key: MessageKey, params?: MessageParams): string {
-        let value: MessageValue | undefined = Messages.catalog[key];
-        let language = Messages.active;
-
-        if (value === undefined) {
-            value = englishMessages[key];
-            language = Language.English;
-        }
-
-        if (typeof value === "string") {
-            return value;
-        }
-
-        const count = params?.count;
-
-        return typeof count === "number" ? selectPluralForm(value, count, language) : value.other;
     }
 
     private static apiErrorKey(code?: string): MessageKey {

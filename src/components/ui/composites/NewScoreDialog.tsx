@@ -174,7 +174,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         <Input
                             id="newScoreTitle"
                             value={title}
-                            placeholder={Messages.text("newScore.placeholder")}
+                            placeholder={Messages.text("common.untitledScore")}
                             autoFocus
                             style={{ flex: 1 }}
                             onChange={this.handleTitleChange}
@@ -361,7 +361,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
 
         this.signal?.notify({
             closure: DialogResponseClosure.Accept,
-            title: title.trim() || Messages.text("newScore.placeholder"),
+            title: title.trim() || Messages.text("common.untitledScore"),
             timeSignature,
             pulse: signature?.pulse ?? "1/4",
             barCount: this.parsePositiveInteger(barCount, 1),

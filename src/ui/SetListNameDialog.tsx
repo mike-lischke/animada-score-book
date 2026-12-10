@@ -179,7 +179,9 @@ export class SetListNameDialog extends UIComponent<ISetListNameDialogProperties,
 
         if (!result.success || id === undefined) {
             this.setState({
-                message: result.error ?? `The set list could not be ${list === undefined ? "created" : "renamed"}.`,
+                message: result.error ?? Messages.text(list === undefined
+                    ? "setLists.createFailed"
+                    : "setLists.renameFailed"),
             });
 
             return;

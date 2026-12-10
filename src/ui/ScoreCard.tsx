@@ -286,7 +286,9 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
             return undefined;
         }
 
-        const title = member ? `Remove ${score.name} from the set list` : `Add ${score.name} to the set list`;
+        const title = member
+            ? Messages.format("card.removeFromSetList", { name: score.name })
+            : Messages.format("card.addToSetList", { name: score.name });
 
         return (
             <Checkbox

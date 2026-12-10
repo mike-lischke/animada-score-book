@@ -48,6 +48,8 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "error.accountMissing": "Essa conta não existe mais.",
     "error.scoreNotFound": "A partitura não existe mais.",
     "error.scoreLocked": "Outra pessoa está editando esta partitura. Atualize e tente novamente.",
+    "error.scoreLinkUnreadable": "O link não contém dados de partitura que esta versão consiga ler.",
+    "error.scoreLinkNoPayload": "O link não contém dados de partitura.",
     "error.scoreNotInSetList": "A partitura não faz parte desta lista.",
     "error.invalidToken": "Este link não é mais válido.",
     "error.tagNotFound": "A tag não existe mais.",
@@ -154,6 +156,7 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
 
     "settings.title": "Configurações",
     "settings.theme": "Tema de cores",
+    "settings.themeAuto": "Automático",
     "settings.language": "Idioma",
     "settings.languageAutomatic": "Automático ({language})",
     "settings.musicFont": "Fonte musical",
@@ -280,6 +283,7 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "track.focus": "Focar",
 
     "bar.insertLeft": "Inserir compassos à esquerda",
+    "bar.actionHint": "{action}, compasso {bar}",
     "bar.clear": "Limpar o compasso",
     "bar.delete": "Excluir o compasso",
     "bar.duplicate": "Duplicar o compasso",
@@ -367,6 +371,8 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
         + "formação não pode ser mostrada.",
     "card.unreadable": "O conteúdo desta partitura não pode ser lido, por isso sua formação não está disponível.",
     "card.openScore": "Abrir {name}",
+    "card.addToSetList": "Adicionar {name} à lista",
+    "card.removeFromSetList": "Remover {name} da lista",
 
     "role.groundRhythm": "Surdos e baixo",
     "role.carpet": "Ritmo e caixa",
@@ -428,6 +434,8 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "setLists.createNaming": "Digite o nome da nova lista:",
     "setLists.renameNaming": "Digite o novo nome da lista:",
     "setLists.nameLabel": "Nome da lista",
+    "setLists.createFailed": "Não foi possível criar a lista.",
+    "setLists.renameFailed": "Não foi possível renomear a lista.",
 
     "setList.dragHint": "Arraste este cartão para uma partitura para inserir um elemento",
     "setList.lengthUnknown": "Duração desconhecida",
@@ -573,11 +581,20 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "instruments.replaySelection": "Reprodução e seleção de intervalo",
 
     "common.copy": "Copiar",
+    "common.confirm": "Confirmar",
+    "common.untitledScore": "Arranjo sem título",
     "common.copied": "Copiado",
     "common.clear": "Limpar",
     "common.back": "Voltar",
+    "common.bars": { one: "{count} compasso", other: "{count} compassos" },
+
+    "meta.tempoTitle": "Tempo: {bpm} BPM",
+    "meta.meterTitle": "Fórmula de compasso: {meter}",
+    "meta.barsTitle": "Compassos: {count}",
+    "meta.durationTitle": "Duração: {duration}",
 
     "combo.nothingToOffer": "Não há nada para escolher.",
+    "combo.selectAnOption": "Selecione uma opção",
     "combo.noMatch": "Sem resultados.",
 
     "notifications.none": "SEM NOTIFICAÇÕES",
@@ -741,6 +758,8 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "header.unchanged": "Inalterada",
 
     "footer.hideNotifications": "Ocultar as notificações",
+    "footer.barOf": "Compasso {current} de {total}",
+    "footer.barRangeOf": "Compassos {from} – {to} de {total}",
     "footer.notifications": "Notificações",
     "footer.noNotifications": "Sem notificações",
     "footer.newNotifications": { one: "{count} notificação nova", other: "{count} notificações novas" },
@@ -788,6 +807,8 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "app.demoNoScores": "Não há partituras de demonstração disponíveis",
     "app.importBananaDrum": "Importar uma música BananaDrum…",
     "app.importBananaDrumTitle": "Importar uma música BananaDrum",
+    "app.importScoreTitle": "Importar partitura",
+    "app.importedScoreTitle": "Partitura importada",
     "app.moreActions": "Mais ações",
     "app.undo": "Desfazer",
     "app.redo": "Refazer",
@@ -828,7 +849,6 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
 
     "newScore.title": "Nova música",
     "newScore.titleLabel": "Título",
-    "newScore.placeholder": "Arranjo sem título",
     "newScore.timeSignature": "Fórmula de compasso",
     "newScore.bars": "Compassos",
     "newScore.tempo": "Tempo (BPM)",

@@ -113,7 +113,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         const themeItems: IDropdownItem[] = [];
 
         themeItems.push({
-            label: "Auto",
+            label: Messages.text("settings.themeAuto"),
             onClick: () => {
                 currentSettings.theme = "Auto";
                 this.setState({ currentSettings }, () => {

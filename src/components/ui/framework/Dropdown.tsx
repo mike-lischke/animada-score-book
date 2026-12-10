@@ -6,6 +6,7 @@
 import { ComponentChild, createRef } from "preact";
 
 import { getNewId } from "../../../core/utils.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "./Button.js";
 import { type ICommonUIProperties, type MouseEventCallback, UIComponent } from "./UIComponent.js";
 
@@ -83,7 +84,7 @@ export class Dropdown extends UIComponent<IDropdownProperties, IDropdownState> {
             );
         });
 
-        const defaultCaption = !caption && (icon === undefined) ? "Select an option" : undefined;
+        const defaultCaption = !caption && (icon === undefined) ? Messages.text("combo.selectAnOption") : undefined;
         const className = this.generateFinalClassName(["dropdown-host"]);
 
         let header: ComponentChild;

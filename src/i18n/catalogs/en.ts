@@ -47,6 +47,8 @@ export const englishMessages = {
     "error.accountMissing": "That account does not exist any more.",
     "error.scoreNotFound": "The score does not exist any more.",
     "error.scoreLocked": "Someone else is editing this score. Refresh and try again.",
+    "error.scoreLinkUnreadable": "The link does not hold score content that this version can read.",
+    "error.scoreLinkNoPayload": "The link does not hold score content.",
     "error.scoreNotInSetList": "The score is not part of this set list.",
     "error.invalidToken": "This link is not valid any more.",
     "error.tagNotFound": "The tag does not exist any more.",
@@ -147,6 +149,7 @@ export const englishMessages = {
 
     "settings.title": "Settings",
     "settings.theme": "Color theme",
+    "settings.themeAuto": "Auto",
     "settings.language": "Language",
     "settings.languageAutomatic": "Automatic ({language})",
     "settings.musicFont": "Music font",
@@ -272,6 +275,7 @@ export const englishMessages = {
     "track.focus": "Focus",
 
     "bar.insertLeft": "Insert bars to the left",
+    "bar.actionHint": "{action}, bar {bar}",
     "bar.clear": "Clear bar",
     "bar.delete": "Delete bar",
     "bar.duplicate": "Duplicate bar",
@@ -358,6 +362,8 @@ export const englishMessages = {
     "card.newerVersion": "This score was saved by a newer version of the app, so its lineup cannot be shown here.",
     "card.unreadable": "The content of this score cannot be read, so its lineup is unavailable.",
     "card.openScore": "Open {name}",
+    "card.addToSetList": "Add {name} to the set list",
+    "card.removeFromSetList": "Remove {name} from the set list",
 
     "role.groundRhythm": "Surdos & Bass",
     "role.carpet": "Rhythm & Snare",
@@ -419,6 +425,8 @@ export const englishMessages = {
     "setLists.createNaming": "Enter the name of the new set list:",
     "setLists.renameNaming": "Enter the new name of the set list:",
     "setLists.nameLabel": "Name of the set list",
+    "setLists.createFailed": "The set list could not be created.",
+    "setLists.renameFailed": "The set list could not be renamed.",
 
     "setList.dragHint": "Drag this card onto a score to insert an element",
     "setList.lengthUnknown": "Length unknown",
@@ -562,11 +570,20 @@ export const englishMessages = {
     "instruments.replaySelection": "Replay and Range Selection",
 
     "common.copy": "Copy",
+    "common.confirm": "Confirm",
+    "common.untitledScore": "Untitled Arrangement",
     "common.copied": "Copied",
     "common.clear": "Clear",
     "common.back": "Back",
+    "common.bars": { one: "{count} bar", other: "{count} bars" },
+
+    "meta.tempoTitle": "Tempo: {bpm} BPM",
+    "meta.meterTitle": "Meter: {meter}",
+    "meta.barsTitle": "Bars: {count}",
+    "meta.durationTitle": "Duration: {duration}",
 
     "combo.nothingToOffer": "Nothing to offer.",
+    "combo.selectAnOption": "Select an option",
     "combo.noMatch": "No match.",
 
     "notifications.none": "NO NOTIFICATIONS",
@@ -730,6 +747,8 @@ export const englishMessages = {
     "header.unchanged": "Unchanged",
 
     "footer.hideNotifications": "Hide notifications",
+    "footer.barOf": "Bar {current} of {total}",
+    "footer.barRangeOf": "Bars {from} – {to} of {total}",
     "footer.notifications": "Notifications",
     "footer.noNotifications": "No notifications",
     "footer.newNotifications": { one: "{count} new notification", other: "{count} new notifications" },
@@ -776,6 +795,8 @@ export const englishMessages = {
     "app.demoNoScores": "No demo scores available",
     "app.importBananaDrum": "Import BananaDrum Song…",
     "app.importBananaDrumTitle": "Import BananaDrum Song",
+    "app.importScoreTitle": "Import Score",
+    "app.importedScoreTitle": "Imported Score",
     "app.moreActions": "More actions",
     "app.undo": "Undo",
     "app.redo": "Redo",
@@ -816,7 +837,6 @@ export const englishMessages = {
 
     "newScore.title": "New Song",
     "newScore.titleLabel": "Title",
-    "newScore.placeholder": "Untitled Arrangement",
     "newScore.timeSignature": "Time Signature",
     "newScore.bars": "Bars",
     "newScore.tempo": "Tempo (BPM)",

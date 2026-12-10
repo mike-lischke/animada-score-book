@@ -50,6 +50,8 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "error.accountMissing": "Dieses Konto existiert nicht mehr.",
     "error.scoreNotFound": "Die Partitur existiert nicht mehr.",
     "error.scoreLocked": "Jemand anderes bearbeitet diese Partitur. Lade die Seite neu und versuche es erneut.",
+    "error.scoreLinkUnreadable": "Der Link enthält keine Partiturdaten, die diese Version lesen kann.",
+    "error.scoreLinkNoPayload": "Der Link enthält keine Partiturdaten.",
     "error.scoreNotInSetList": "Die Partitur ist nicht Teil dieser Set-Liste.",
     "error.invalidToken": "Dieser Link ist nicht mehr gültig.",
     "error.tagNotFound": "Der Tag existiert nicht mehr.",
@@ -155,6 +157,7 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
 
     "settings.title": "Einstellungen",
     "settings.theme": "Farbschema",
+    "settings.themeAuto": "Automatisch",
     "settings.language": "Sprache",
     "settings.languageAutomatic": "Automatisch ({language})",
     "settings.musicFont": "Notenschrift",
@@ -281,6 +284,7 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "track.focus": "Fokus",
 
     "bar.insertLeft": "Takte links einfügen",
+    "bar.actionHint": "{action}, Takt {bar}",
     "bar.clear": "Takt leeren",
     "bar.delete": "Takt löschen",
     "bar.duplicate": "Takt duplizieren",
@@ -370,6 +374,8 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "card.unreadable": "Der Inhalt dieser Partitur kann nicht gelesen werden, daher ist ihre Besetzung nicht "
         + "verfügbar.",
     "card.openScore": "{name} öffnen",
+    "card.addToSetList": "{name} zur Set-Liste hinzufügen",
+    "card.removeFromSetList": "{name} aus der Set-Liste entfernen",
 
     "role.groundRhythm": "Surdos & Bass",
     "role.carpet": "Rhythmus & Snare",
@@ -431,6 +437,8 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "setLists.createNaming": "Gib den Namen der neuen Set-Liste ein:",
     "setLists.renameNaming": "Gib den neuen Namen der Set-Liste ein:",
     "setLists.nameLabel": "Name der Set-Liste",
+    "setLists.createFailed": "Die Set-Liste konnte nicht erstellt werden.",
+    "setLists.renameFailed": "Die Set-Liste konnte nicht umbenannt werden.",
 
     "setList.dragHint": "Ziehe diese Karte auf eine Partitur, um ein Element einzufügen",
     "setList.lengthUnknown": "Länge unbekannt",
@@ -577,11 +585,20 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "instruments.replaySelection": "Wiedergabe und Bereichsauswahl",
 
     "common.copy": "Kopieren",
+    "common.confirm": "Bestätigen",
+    "common.untitledScore": "Unbenanntes Arrangement",
     "common.copied": "Kopiert",
     "common.clear": "Leeren",
     "common.back": "Zurück",
+    "common.bars": { one: "{count} Takt", other: "{count} Takte" },
+
+    "meta.tempoTitle": "Tempo: {bpm} BPM",
+    "meta.meterTitle": "Taktart: {meter}",
+    "meta.barsTitle": "Takte: {count}",
+    "meta.durationTitle": "Dauer: {duration}",
 
     "combo.nothingToOffer": "Keine Einträge vorhanden.",
+    "combo.selectAnOption": "Option wählen",
     "combo.noMatch": "Kein Treffer.",
 
     "notifications.none": "KEINE BENACHRICHTIGUNGEN",
@@ -751,6 +768,8 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "header.unchanged": "Unverändert",
 
     "footer.hideNotifications": "Benachrichtigungen ausblenden",
+    "footer.barOf": "Takt {current} von {total}",
+    "footer.barRangeOf": "Takte {from} – {to} von {total}",
     "footer.notifications": "Benachrichtigungen",
     "footer.noNotifications": "Keine Benachrichtigungen",
     "footer.newNotifications": { one: "{count} neue Benachrichtigung", other: "{count} neue Benachrichtigungen" },
@@ -798,6 +817,8 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "app.demoNoScores": "Keine Demo-Partituren verfügbar",
     "app.importBananaDrum": "BananaDrum-Song importieren…",
     "app.importBananaDrumTitle": "BananaDrum-Song importieren",
+    "app.importScoreTitle": "Partitur importieren",
+    "app.importedScoreTitle": "Importierte Partitur",
     "app.moreActions": "Weitere Aktionen",
     "app.undo": "Rückgängig",
     "app.redo": "Wiederholen",
@@ -839,7 +860,6 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
 
     "newScore.title": "Neuer Song",
     "newScore.titleLabel": "Titel",
-    "newScore.placeholder": "Unbenanntes Arrangement",
     "newScore.timeSignature": "Taktart",
     "newScore.bars": "Takte",
     "newScore.tempo": "Tempo (BPM)",

@@ -475,6 +475,10 @@ h6 {
     min-width: 0;
     gap: 8px;
 
+    /* The row takes the width of the identity column, so its end - the save chip - stays inside the header however
+       long the title and the statistics read in a language. */
+    width: 100%;
+
     /* The tag row below keeps the room of a focus frame at its sides; this one matches it, so both lines start at
        the same place. */
     padding: 0 var(--focus-ring-space);

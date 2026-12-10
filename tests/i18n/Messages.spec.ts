@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiErrorCode } from "../../src/core/types/api.js";
 import { Language, Languages } from "../../src/i18n/Language.js";
-import { Messages } from "../../src/i18n/Messages.js";
+import { Messages, resolveMessage, type Catalog } from "../../src/i18n/Messages.js";
 import { brazilianPortugueseMessages } from "../../src/i18n/catalogs/pt-BR.js";
 import { germanMessages } from "../../src/i18n/catalogs/de.js";
 import { englishMessages } from "../../src/i18n/catalogs/en.js";
@@ -82,6 +82,16 @@ describe("Messages", () => {
                 expect(messages[key as keyof typeof messages], `${name} misses ${key}`).toBeDefined();
             }
         }
+    });
+
+    it("falls back to English for a key the active catalog does not hold", () => {
+        const partial: Catalog = { "action.cancel": "Abbrechen" };
+
+        expect(resolveMessage(partial, Language.German, "action.cancel")).toBe("Abbrechen");
+        expect(resolveMessage(partial, Language.German, "action.save")).toBe("Save");
+
+        // The plural form follows the language the text comes from, which is English after the fallback.
+        expect(resolveMessage(partial, Language.German, "filter.scoreCount", { count: 5 })).toBe("{count} scores");
     });
 
     it("states the active language in the document", () => {
