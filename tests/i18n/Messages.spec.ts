@@ -1,0 +1,111 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiErrorCode } from "../../src/core/types/api.js";
+import { Language, Languages } from "../../src/i18n/Language.js";
+import { Messages } from "../../src/i18n/Messages.js";
+import { germanMessages } from "../../src/i18n/catalogs/de.js";
+import { fillPlaceholders, selectPluralForm } from "../../src/i18n/types.js";
+
+/**
+ * Sets the languages the browser asks for, so a test does not depend on the one it runs on.
+ *
+ * @param languages The language tags to answer with.
+ */
+const mockBrowserLanguages = (languages: readonly string[]): void => {
+    vi.spyOn(Languages, "browserLanguages").mockReturnValue(languages);
+};
+
+describe("Messages", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        Messages.setLanguage(Language.English);
+    });
+
+    it("reads a language tag, falling back to the base language of a variant", () => {
+        expect(Languages.match("de-AT")).toBe(Language.German);
+        expect(Languages.match("pt_BR")).toBe(Language.BrazilianPortuguese);
+        expect(Languages.match("pt-PT")).toBe(Language.Portuguese);
+        expect(Languages.match("fr-FR")).toBeUndefined();
+    });
+
+    it("uses the stored preference before the browser's languages", () => {
+        mockBrowserLanguages(["de-DE"]);
+
+        expect(Messages.resolve("pt-BR")).toBe(Language.BrazilianPortuguese);
+        expect(Messages.resolve()).toBe(Language.German);
+    });
+
+    it("falls back to English for an unsupported browser language", () => {
+        mockBrowserLanguages(["fr-FR", "ja-JP"]);
+
+        expect(Messages.resolve()).toBe(Language.English);
+    });
+
+    it("takes the first supported browser language", () => {
+        mockBrowserLanguages(["fr-FR", "pt-BR", "de-DE"]);
+
+        expect(Messages.resolve()).toBe(Language.BrazilianPortuguese);
+    });
+
+    it("reports a change only when the effective language differs", () => {
+        mockBrowserLanguages(["en-US"]);
+
+        expect(Messages.setLanguage(Language.German)).toBe(true);
+        expect(Messages.setLanguage(Language.German)).toBe(false);
+        expect(Messages.setLanguage(Language.English)).toBe(true);
+    });
+
+    it("renders a message in the active language and falls back to English for a key a translation leaves out", () => {
+        Messages.setLanguage(Language.German);
+
+        expect(Messages.text("settings.title")).toBe("Einstellungen");
+
+        // "Copyright" reads the same in German, so the German catalog leaves it to the English fallback.
+        expect(germanMessages["settings.fontCopyright"]).toBeUndefined();
+        expect(Messages.text("settings.fontCopyright")).toBe("Copyright");
+    });
+
+    it("states the active language in the document", () => {
+        Messages.setLanguage(Language.BrazilianPortuguese);
+
+        expect(document.documentElement.lang).toBe("pt-BR");
+    });
+
+    it("fills named placeholders", () => {
+        Messages.setLanguage(Language.English);
+
+        expect(Messages.format("settings.languageAutomatic", { language: "Deutsch" }))
+            .toBe("Automatic (Deutsch)");
+        expect(Messages.format("settings.languageAutomatic", { language: "Deutsch" }))
+            .not.toContain("{language}");
+    });
+
+    it("maps a known backend code to its message and an unknown one to the generic text", () => {
+        Messages.setLanguage(Language.English);
+
+        expect(Messages.apiError(ApiErrorCode.InvalidCredentials))
+            .toBe("The email address or the password is not correct.");
+        expect(Messages.apiError("somethingThisBuildDoesNotKnow")).toBe("The request could not be completed. "
+            + "Please try again.");
+        expect(Messages.apiError()).toBe("The request could not be completed. Please try again.");
+    });
+});
+
+describe("message formatting", () => {
+    it("selects the plural form of the text's language", () => {
+        const forms = { one: "one bar", other: "{count} bars" };
+
+        expect(selectPluralForm(forms, 1, Language.English)).toBe("one bar");
+        expect(selectPluralForm(forms, 2, Language.English)).toBe("{count} bars");
+    });
+
+    it("leaves a placeholder without a value in the text", () => {
+        expect(fillPlaceholders("Hello {name}, {missing}", { name: "Ana" })).toBe("Hello Ana, {missing}");
+        expect(fillPlaceholders("Hello {name}")).toBe("Hello {name}");
+    });
+});

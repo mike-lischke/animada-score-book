@@ -1,0 +1,142 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+import { ApiErrorCode } from "../core/types/api.js";
+import { Language, Languages } from "./Language.js";
+import { brazilianPortugueseMessages } from "./catalogs/pt-BR.js";
+import { englishMessages, type MessageKey } from "./catalogs/en.js";
+import { germanMessages } from "./catalogs/de.js";
+import { portugueseMessages } from "./catalogs/pt.js";
+import { fillPlaceholders, selectPluralForm, type MessageParams, type MessageValue } from "./types.js";
+
+export type { MessageKey } from "./catalogs/en.js";
+
+/** A catalog, typed against the English keys. A key it leaves out falls back to English. */
+type Catalog = Partial<Record<MessageKey, MessageValue>>;
+
+/**
+ * The one lookup every component uses for interface text. It holds the language the user picked, resolves it to a
+ * catalog, and renders a message key through that catalog (ADR-0025). English is the fallback for a key a
+ * translation does not hold.
+ */
+export class Messages {
+    private static readonly catalogs: Record<Language, Catalog> = {
+        [Language.English]: englishMessages,
+        [Language.German]: germanMessages,
+        [Language.Portuguese]: portugueseMessages,
+        [Language.BrazilianPortuguese]: brazilianPortugueseMessages,
+    };
+
+    private static active = Language.English;
+
+    private static catalog: Catalog = englishMessages;
+
+    /**
+     * Switches the language. The caller re-renders the interface when this reports a change.
+     *
+     * @param preference The language the user picked, or undefined for the browser's choice.
+     *
+     * @returns Whether the effective language differs from the one that was active before.
+     */
+    public static setLanguage(preference?: string): boolean {
+        const language = Messages.resolve(preference);
+        const changed = language !== Messages.active;
+
+        if (changed) {
+            Messages.active = language;
+            Messages.catalog = Messages.catalogs[language];
+        }
+
+        // The document states its language for screen readers and spell checkers. Not every environment has one,
+        // and the catalog itself is usable without a document.
+        if (typeof document !== "undefined") {
+            document.documentElement.lang = language;
+        }
+
+        return changed;
+    }
+
+    /**
+     * @param key The message to show.
+     *
+     * @returns The message in the active language.
+     */
+    public static text(key: MessageKey): string {
+        return Messages.lookup(key);
+    }
+
+    /**
+     * @param key The message to show.
+     * @param params The values its `{name}` placeholders take. `count` also selects the plural form.
+     *
+     * @returns The message in the active language, with its placeholders filled.
+     */
+    public static format(key: MessageKey, params: MessageParams): string {
+        return fillPlaceholders(Messages.lookup(key, params), params);
+    }
+
+    /**
+     * @param code The reason the backend stated for a refused request, if it stated one.
+     *
+     * @returns The text for that reason, or a generic message for a code this build does not know.
+     */
+    public static apiError(code?: string): string {
+        return Messages.text(Messages.apiErrorKey(code));
+    }
+
+    /**
+     * @param preference The language the user picked, or undefined for the browser's choice.
+     *
+     * @returns The language to show, which is English when neither the preference nor the browser names a supported
+     * one.
+     */
+    public static resolve(preference?: string): Language {
+        if (preference !== undefined) {
+            const chosen = Languages.match(preference);
+            if (chosen !== undefined) {
+                return chosen;
+            }
+        }
+
+        for (const tag of Languages.browserLanguages()) {
+            const language = Languages.match(tag);
+            if (language !== undefined) {
+                return language;
+            }
+        }
+
+        return Language.English;
+    }
+
+    private static lookup(key: MessageKey, params?: MessageParams): string {
+        let value: MessageValue | undefined = Messages.catalog[key];
+        let language = Messages.active;
+
+        if (value === undefined) {
+            value = englishMessages[key];
+            language = Language.English;
+        }
+
+        if (typeof value === "string") {
+            return value;
+        }
+
+        const count = params?.count;
+
+        return typeof count === "number" ? selectPluralForm(value, count, language) : value.other;
+    }
+
+    private static apiErrorKey(code?: string): MessageKey {
+        switch (code) {
+            case ApiErrorCode.InvalidCredentials: {
+                return "error.invalidCredentials";
+            }
+
+            default: {
+                return "error.generic";
+            }
+        }
+    }
+}

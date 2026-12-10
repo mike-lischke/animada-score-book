@@ -71,6 +71,12 @@ export interface IUISettings {
     theme?: string;
 
     /**
+     * The interface language the user picked, or missing for the browser's choice. It is stored per browser, never
+     * per account, like the theme.
+     */
+    language?: string;
+
+    /**
      * The SMuFL font the score is drawn with, as last chosen. Missing means the font catalogue's
      * own default.
      */

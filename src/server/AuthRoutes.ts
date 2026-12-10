@@ -5,6 +5,7 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { Auth, type ITokenPayload, LoginAuditEvent, EntityType } from "./Auth.js";
 import { EmailConfirmation, type IPendingConfirmation } from "./EmailConfirmation.js";
@@ -84,7 +85,7 @@ export class AuthRoutes {
 
         if (rows.length === 0) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid email address or password", 401);
+            this.ctx.sendError(res, "Invalid email address or password", 401, ApiErrorCode.InvalidCredentials);
 
             return;
         }
@@ -108,7 +109,7 @@ export class AuthRoutes {
 
         if (!valid) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid email address or password", 401);
+            this.ctx.sendError(res, "Invalid email address or password", 401, ApiErrorCode.InvalidCredentials);
 
             return;
         }

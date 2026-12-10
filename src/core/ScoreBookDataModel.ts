@@ -830,6 +830,18 @@ interface IWhoamiResponse {
     capabilities: ICapabilities;
 }
 
+/** The outcome of a sign-in attempt. */
+export interface ILoginResult {
+    /** Whether the session is established. */
+    ok: boolean;
+
+    /** The code of the reason the backend refused the attempt, when it stated one. */
+    code?: string;
+
+    /** Whether the backend answered at all. False when it could not be reached. */
+    answered: boolean;
+}
+
 /** How the session logged in, as the tab remembers it so a token refresh can state it again. */
 interface IAuthHints {
     /** Set to "group" when the session logged in through a group password. */
@@ -3004,24 +3016,29 @@ export class ScoreBookDataModel {
      *
      * @param email The email address of the account.
      * @param password The password.
-     * @returns True if login was successful.
+     *
+     * @returns The outcome, including the backend's reason when it refused the attempt.
      */
-    public async login(email: string, password: string): Promise<boolean> {
+    public async login(email: string, password: string): Promise<ILoginResult> {
         const res = await this.fetchApi("/api?action=login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password }),
-        }, false); // Don't attach auth header for login request.
+        }, false, true); // Don't attach auth header for login request; a refusal is read below.
 
         if (!res) {
-            return false;
+            return { ok: false, answered: false };
+        }
+
+        if (!res.ok) {
+            return { ok: false, answered: true, code: await ScoreBookDataModel.errorCodeOf(res) };
         }
 
         const data = await res.json() as ILoginResponse;
 
         this.applySession(data.token, data.user, data.capabilities);
 
-        return true;
+        return { ok: true, answered: true };
     }
 
     /**
@@ -3030,24 +3047,29 @@ export class ScoreBookDataModel {
      *
      * @param groupName The group name.
      * @param password  The group's shared password.
-     * @returns True if login was successful.
+     *
+     * @returns The outcome, including the backend's reason when it refused the attempt.
      */
-    public async groupLogin(groupName: string, password: string): Promise<boolean> {
+    public async groupLogin(groupName: string, password: string): Promise<ILoginResult> {
         const res = await this.fetchApi("/api?action=groupLogin", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ groupName, password }),
-        }, false);
+        }, false, true);
 
         if (!res) {
-            return false;
+            return { ok: false, answered: false };
+        }
+
+        if (!res.ok) {
+            return { ok: false, answered: true, code: await ScoreBookDataModel.errorCodeOf(res) };
         }
 
         const data = await res.json() as ILoginResponse;
 
         this.applySession(data.token, data.user, data.capabilities, data.group);
 
-        return true;
+        return { ok: true, answered: true };
     }
 
     /**
@@ -4366,6 +4388,21 @@ export class ScoreBookDataModel {
         }
 
         return { result, ignoredTagIds };
+    }
+
+    /**
+     * @param res The response the backend refused a request with.
+     *
+     * @returns The code of the stated reason, or undefined when the answer names none.
+     */
+    private static async errorCodeOf(res: Response): Promise<string | undefined> {
+        try {
+            const body = await res.json() as { code?: unknown; };
+
+            return typeof body.code === "string" ? body.code : undefined;
+        } catch {
+            return undefined;
+        }
     }
 
     /**

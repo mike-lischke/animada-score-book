@@ -338,8 +338,13 @@ test("grows a hairpin when its end handle is dragged to a later note", async ({ 
     const marking = page.locator(".range-articulation");
     await marking.click();
 
+    // The handles belong to the selection, so they arrive a frame after the click. Reading a box before they exist
+    // measures nothing, under load it would even fail.
+    const endHandle = page.locator('.range-articulation-handle[data-end="to"]');
+    await expect(endHandle).toBeVisible();
+
     const before = await markingBox(page);
-    const handle = await page.locator('.range-articulation-handle[data-end="to"]').boundingBox();
+    const handle = await endHandle.boundingBox();
     const target = await bandPointOfNote(page, 1, 3);
     if (before === undefined || handle === null) {
         throw new Error("The selected hairpin shows no end handle.");

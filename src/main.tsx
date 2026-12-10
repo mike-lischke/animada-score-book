@@ -11,6 +11,7 @@ import { Icon } from "./components/ui/framework/Icon.js";
 import { Label } from "./components/ui/framework/Label.js";
 import { ChildAlignment, MessageType, Orientation } from "./components/ui/framework/ui-types.js";
 import { LoadAudioError } from "./core/LoadAudioError.js";
+import { Messages } from "./i18n/Messages.js";
 import { requisitions } from "./supplement/Requisitions.js";
 
 const root = document.getElementById("app")!;
@@ -81,6 +82,9 @@ window.onunhandledrejection = (event) => {
 };
 
 try {
+    // The first paint already uses the language the browser asks for, before any setting is read.
+    Messages.setLanguage();
+
     render(<App />, root);
 
     if (navigator.webdriver) {

@@ -43,3 +43,4 @@ ADRs document only durable, cross-module decisions or invariants that would be h
 | ADR-0022 | accepted | Support one SQL dialect, the one MySQL and MariaDB share | database engine, adapter, SQL dialect, PostgreSQL, migrations, seed data, backend configuration |
 | ADR-0023 | accepted | Give portable objects stable 96-bit IDs | object identity, database keys, API, arrangement snapshots, seeds, backup and restore |
 | ADR-0024 | accepted | Publish Demo-tagged scores through an explicit World read grant | Demo catalog, tags, score permissions, World visibility, publication |
+| ADR-0025 | accepted | Report server errors as codes with parameters, never as free text | API errors, `sendError`, validation results, error messages in the UI, localization, website auth client, new backend actions |

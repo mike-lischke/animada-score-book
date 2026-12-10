@@ -16,6 +16,7 @@ import { TagCombination } from "../../src/core/TagCombination.js";
 import { reduceFraction } from "../../src/core/serialisation/numeric-functions.js";
 import { tryParsePackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
 import type { IFraction, IMeasureEvent, IRangeArticulation, IRangeArticulationAnchor }
     from "../../src/core/types/general.js";
 import { RangeArticulationKind, RepeatMark } from "../../src/core/types/general.js";
@@ -133,26 +134,48 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
 
         const result = await model.login("admin@example.com", "admin");
 
-        expect(result).toBe(true);
+        expect(result.ok).toBe(true);
         expect(model.authenticated).toBe(true);
         expect(model.user?.email).toBe("admin@example.com");
         expect(model.canWriteScores).toBe(true);
         expect(authChangedCalls).toBe(1);
     });
 
-    it("login failure keeps unauthenticated state", async () => {
+    it("login failure keeps unauthenticated state and reports the backend's reason", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
             ok: false,
             status: 401,
             statusText: "Unauthorized",
+            json: () => {
+                return Promise.resolve({
+                    error: "Invalid email address or password",
+                    code: ApiErrorCode.InvalidCredentials,
+                });
+            },
         } as Response);
 
         const result = await model.login("bad", "wrong");
 
-        expect(result).toBe(false);
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(true);
+        expect(result.code).toBe(ApiErrorCode.InvalidCredentials);
         expect(model.authenticated).toBe(false);
         expect(model.canWriteScores).toBe(false);
         expect(authChangedCalls).toBe(0);
+    });
+
+    it("login failure without a readable answer states no reason", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+            ok: false,
+            status: 429,
+            statusText: "Too Many Requests",
+        } as Response);
+
+        const result = await model.login("bad", "wrong");
+
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(true);
+        expect(result.code).toBeUndefined();
     });
 
     it("logout clears auth state and fires authChanged", async () => {
@@ -191,7 +214,8 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
 
         const result = await model.login("admin", "admin");
 
-        expect(result).toBe(false);
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(false);
         expect(model.authenticated).toBe(false);
     });
 

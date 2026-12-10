@@ -58,6 +58,7 @@ import { EditEntryMode, TrackViewMode, type IArrangementSnapshot } from "./core/
 import { SelectionGranularity } from "./ui/SelectionSerializer.js";
 import { UndoManager } from "./core/UndoManager.js";
 import { convertErrorToString } from "./core/utils.js";
+import { Messages } from "./i18n/Messages.js";
 import { ArrangementPlayer } from "./player/ArrangementPlayer.js";
 import { AudioBufferPlayer } from "./player/AudioBufferPlayer.js";
 import { escapeStack } from "./supplement/EscapeStack.js";
@@ -1232,7 +1233,7 @@ export class App extends UIComponent<{}, IAppState> {
             return ConfirmationReloadResult.NotConfirmed;
         }
 
-        if (!await this.dataModel.login(email, password)) {
+        if (!(await this.dataModel.login(email, password)).ok) {
             // The credentials are gone (e.g. the page was reloaded in between), so the login dialog takes over.
             await this.setStatePromise({ phase: AppPhase.Login });
             void this.loginDialogRef.current?.show(true).then(this.handleLoginDialogResult);
@@ -1362,6 +1363,7 @@ export class App extends UIComponent<{}, IAppState> {
         const preferredEntryMode = settings?.entryMode ?? EditEntryMode.Insert;
 
         this.applyThemePreference(settings?.theme);
+        this.applyLanguagePreference(settings?.language);
         this.selectionManager.applyPersistedModes(preferredEntryMode, trackViewMode);
         this.setState({
             trackViewMode,
@@ -1894,6 +1896,7 @@ export class App extends UIComponent<{}, IAppState> {
 
     private handleSettingsChanged = (settings: IUISettings): Promise<boolean> => {
         this.applyThemePreference(settings.theme);
+        this.applyLanguagePreference(settings.language);
 
         const zoom = settings.viewSettings?.arrangementViewSettings?.zoomLevel ?? 100;
         const { zoom: currentZoom } = this.state;
@@ -1963,6 +1966,18 @@ export class App extends UIComponent<{}, IAppState> {
             ? (this.systemThemeQuery.matches ? "Dark+" : "Light+")
             : this.selectedThemePreference;
         document.documentElement.setAttribute("data-theme", appliedTheme);
+    }
+
+    /**
+     * Switches the interface language. A change re-renders the whole tree, because every component reads its text
+     * through the message catalog.
+     *
+     * @param languagePreference The language the user picked, or undefined for the browser's choice.
+     */
+    private applyLanguagePreference(languagePreference?: string): void {
+        if (Messages.setLanguage(languagePreference)) {
+            this.forceUpdate();
+        }
     }
 
     private handleScoreLibraryAction = async (action: string, data?: ISbDmScore,
