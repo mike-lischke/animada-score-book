@@ -484,8 +484,8 @@ Phase 2 built the layer and its first slice. Phase 3 then moved the whole interf
 the editor toolbars, the library, set lists and tags, the administration, the setup and archive dialogs, the shell
 (`App.tsx`, header, footer, error boundary, `main.tsx`), the print preview and the dialog composites. Phase 6
 translated Portuguese and Brazilian Portuguese completely, so all four catalogs are `Record<MessageKey, MessageValue>`
-and a new English key without a translation does not compile. Only the animation diagnostics overlay and the server's
-own texts still hold English literals.
+and a new English key without a translation does not compile. Phase 7 gave the three translated catalogs their own
+spell check. Only the animation diagnostics overlay and the server's own texts still hold English literals.
 
 | Part | Where |
 | --- | --- |
@@ -494,6 +494,7 @@ own texts still hold English literals.
 | Active language, catalog lookup, `lang` attribute | `src/i18n/Messages.ts` |
 | English catalog, the source of the keys | `src/i18n/catalogs/en.ts` |
 | German, Portuguese, Brazilian Portuguese catalogs | `src/i18n/catalogs/de.ts`, `pt.ts`, `pt-BR.ts` |
+| Spell check of those three catalogs | `cspell.json`, `catalogs/*.words.txt` |
 | Shared error codes | `src/core/types/api.ts` |
 
 - `IUISettings.language` sits next to `theme` and is stored per browser. Missing means "the browser's choice".
@@ -509,4 +510,12 @@ own texts still hold English literals.
 - A catalog entry may hold `{ one, other }` for a count. The plural form is chosen with `Intl.PluralRules` for the
   language the entry comes from, which is the active one unless the key fell back to English. Lineups, counts of
   scores, tags and groups, the archive plan and the print overflow warnings use it.
+- `cspell.json` imports `@cspell/dict-de-de`, `@cspell/dict-pt-br` and `@cspell/dict-pt-pt` and gives `de.ts`, `pt.ts`
+  and `pt-BR.ts` an override that adds the matching language. English stays in the list, because the keys and the
+  comments of a catalog are English. The dictionary packages are dev dependencies, so the check runs offline; the
+  catalogs themselves carry no `cspell: disable` header any more.
+- A word the language dictionary lacks goes into the word list next to the catalog: `de.words.txt`, `pt.words.txt` or
+  `pt-BR.words.txt`. Each list applies to its own catalog only, because the override names it, and the editor writes an
+  added word straight into it. A leading `!` forbids a spelling instead of accepting it. The lists are left out of the
+  check through `ignorePaths`, as they hold nothing but words.
 

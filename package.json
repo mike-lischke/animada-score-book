@@ -42,6 +42,9 @@
         "nodemailer": "10.6.4"
     },
     "devDependencies": {
+        "@cspell/dict-de-de": "4.1.4",
+        "@cspell/dict-pt-br": "2.4.4",
+        "@cspell/dict-pt-pt": "3.0.8",
         "@eslint/js": "10.0.1",
         "@mdi/js": "7.4.47",
         "@mediabunny/mp3-encoder": "1.66.5",

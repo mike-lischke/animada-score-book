@@ -3,8 +3,6 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-/* cspell: disable */
-
 import type { MessageValue } from "../types.js";
 import type { MessageKey } from "./en.js";
 
@@ -111,7 +109,7 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
         + "zurücksetzen neu auf.",
     "error.archiveInvalidJson": "Das Archiv ist kein gültiges JSON.",
     "error.archiveUnsupportedFormat": "Diese Datei ist kein Animada-Score-Book-Archiv.",
-    "error.archiveUnsupportedVersion": "Das Archiv nutzt eine Formatversion, die diese Installation nicht liest.",
+    "error.archiveUnsupportedVersion": "Das Archiv nutzt eine Format Version, die diese Installation nicht liest.",
     "error.archiveInvalidManifest": "Das Manifest des Archivs fehlt oder ist fehlerhaft.",
     "error.archiveChecksumMismatch": "Eine Prüfsumme im Archiv passt nicht zu ihrem Inhalt.",
     "error.archiveTooLarge": "Das Archiv oder einer seiner Teile ist zu groß.",
