@@ -9,6 +9,7 @@ import { MeasureProjection } from "../../../core/MeasureProjection.js";
 import { NoteLength, noteLengthDenominator } from "../../../core/rest-notation.js";
 import { addFractions, compareFractions, subtractFractions } from "../../../core/serialisation/numeric-functions.js";
 import { TrackViewMode, type IFraction } from "../../../core/types/general.js";
+import { Messages, type MessageKey } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import { maxTupletLevels } from "../../../core/tuplets.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
@@ -35,7 +36,7 @@ interface ISubdivisionToolbarState {
 }
 
 interface ISubdivisionOption {
-    label: string;
+    labelKey: MessageKey;
     actual: number;
     normal: number;
 }
@@ -51,14 +52,14 @@ const shortestNoteUnits = noteLengthDenominator(NoteLength.ThirtySecond);
 
 /** Common tuplet ratios, mirroring the tuplet list MuseScore offers. */
 const subdivisionOptions: ISubdivisionOption[] = [
-    { label: "Duplet", actual: 2, normal: 3 },
-    { label: "Triplet", actual: 3, normal: 2 },
-    { label: "Quadruplet", actual: 4, normal: 3 },
-    { label: "Quintuplet", actual: 5, normal: 4 },
-    { label: "Sextuplet", actual: 6, normal: 4 },
-    { label: "Septuplet", actual: 7, normal: 4 },
-    { label: "Octuplet", actual: 8, normal: 6 },
-    { label: "Nontuplet", actual: 9, normal: 8 },
+    { labelKey: "subdivision.duplet", actual: 2, normal: 3 },
+    { labelKey: "subdivision.triplet", actual: 3, normal: 2 },
+    { labelKey: "subdivision.quadruplet", actual: 4, normal: 3 },
+    { labelKey: "subdivision.quintuplet", actual: 5, normal: 4 },
+    { labelKey: "subdivision.sextuplet", actual: 6, normal: 4 },
+    { labelKey: "subdivision.septuplet", actual: 7, normal: 4 },
+    { labelKey: "subdivision.octuplet", actual: 8, normal: 6 },
+    { labelKey: "subdivision.nontuplet", actual: 9, normal: 8 },
 ];
 
 /**
@@ -95,7 +96,7 @@ export class SubdivisionToolbar extends UIComponent<ISubdivisionToolbarProps, IS
                 disabled={!canCreate}
                 closeOnSelect
                 items={dropdownItems}
-                title="Add subdivision"
+                title={Messages.text("subdivision.add")}
             />
         );
     }
@@ -122,7 +123,7 @@ export class SubdivisionToolbar extends UIComponent<ISubdivisionToolbarProps, IS
             const enabled = selectedSubdivisionSlot || option.actual <= maxSlots;
 
             return {
-                label: option.label,
+                label: Messages.text(option.labelKey),
                 disabled: !enabled,
                 onClick: enabled
                     ? () => {

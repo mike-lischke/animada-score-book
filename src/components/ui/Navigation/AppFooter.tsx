@@ -6,6 +6,7 @@
 import { type ComponentChild } from "preact";
 
 import { clampValue } from "../../../core/utils.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions, type INotificationState, type IScoreViewport } from "../../../supplement/Requisitions.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -99,10 +100,10 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         }
 
         const notificationCaption = showHistory
-            ? "Hide notifications"
+            ? Messages.text("footer.hideNotifications")
             : newCount === 0
-                ? totalCount > 0 ? "Notifications" : "No notifications"
-                : `${newCount} new notification${newCount > 1 ? "s" : ""}`;
+                ? totalCount > 0 ? Messages.text("footer.notifications") : Messages.text("footer.noNotifications")
+                : Messages.format("footer.newNotifications", { count: newCount });
 
         let newCountBadge: ComponentChild;
         if (newCount > 0) {
@@ -113,7 +114,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         if (onShowDocumentation !== undefined) {
             documentationButton = <Button
                 className="appFooterDocumentationButton"
-                title="Documentation"
+                title={Messages.text("footer.documentation")}
                 onClick={onShowDocumentation}
             >
                 <Icon src={UIIcon.Book} />
@@ -132,7 +133,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
             >
                 <Button
                     className="appFooterZoomButton"
-                    title="Zoom out"
+                    title={Messages.text("footer.zoomOut")}
                     disabled={zoom <= zoomMin}
                     onClick={this.handleZoomOut}
                 >
@@ -141,7 +142,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
                 <Label className="appFooterZoomValue" caption={`${zoom}%`} />
                 <Button
                     className="appFooterZoomButton"
-                    title="Zoom in"
+                    title={Messages.text("footer.zoomIn")}
                     disabled={zoom >= zoomMax}
                     onClick={this.handleZoomIn}
                 >
@@ -155,7 +156,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
                 <Button
                     className="appFooterVersionButton"
                     caption={`v${version}`}
-                    title="Release Notes"
+                    title={Messages.text("footer.releaseNotes")}
                     onClick={onShowReleaseNotes}
                 />
             </>;
@@ -184,7 +185,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
                     <Button
                         id="zenModeButton"
                         className="appFooterZenButton"
-                        title={zenMode ? "Exit Zen mode" : "Enter Zen mode"}
+                        title={zenMode ? Messages.text("footer.exitZenMode") : Messages.text("footer.enterZenMode")}
                         aria-pressed={zenMode ?? false}
                         onClick={onToggleZenMode}
                     >
@@ -220,19 +221,19 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
 
         const items: IDropdownItem[] = [
             {
-                label: "Zoom out",
+                label: Messages.text("footer.zoomOut"),
                 icon: <Icon src={UIIcon.ZoomOut} />,
                 disabled: zoom <= zoomMin,
                 onClick: this.handleZoomOut,
             },
             {
-                label: "Zoom in",
+                label: Messages.text("footer.zoomIn"),
                 icon: <Icon src={UIIcon.ZoomIn} />,
                 disabled: zoom >= zoomMax,
                 onClick: this.handleZoomIn,
             },
             {
-                label: "Reset zoom",
+                label: Messages.text("footer.resetZoom"),
                 icon: <Icon src={UIIcon.Refresh} />,
                 detail: `${zoom}%`,
                 onClick: () => {
@@ -240,10 +241,10 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
                 },
             },
             {
-                label: `Version ${version}`,
+                label: Messages.format("footer.version", { version }),
             },
             {
-                label: "Release Notes",
+                label: Messages.text("footer.releaseNotes"),
                 icon: <Icon src={UIIcon.Info} />,
                 onClick: () => {
                     // The menu stays open for repeated zoom steps, so it closes itself before the notes open.
@@ -255,7 +256,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
 
         if (onShowDocumentation !== undefined) {
             items.push({
-                label: "Documentation",
+                label: Messages.text("footer.documentation"),
                 icon: <Icon src={UIIcon.Book} />,
                 onClick: () => {
                     AppFooter.hideOverflowMenu();
@@ -267,7 +268,7 @@ export class AppFooter extends UIComponent<IAppFooterProps, IAppFooterState> {
         return <Dropdown
             className="footerOverflowMenu"
             icon={<Icon src={UIIcon.Ellipsis} />}
-            title="More footer actions"
+            title={Messages.text("footer.moreActions")}
             items={items}
         />;
     }

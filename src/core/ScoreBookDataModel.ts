@@ -4042,7 +4042,9 @@ export class ScoreBookDataModel {
 
         if (!res?.ok) {
             const data = res ? await res.json() as { error?: string; } : undefined;
-            void requisitions.execute("showError", data?.error ?? "The entry could not be saved.");
+            void requisitions.execute("showError", data?.error === undefined
+                ? { key: "notice.entryNotSaved" }
+                : { key: "notice.entryNotSavedReason", params: { detail: data.error } });
 
             return false;
         }
@@ -6196,7 +6198,9 @@ export class ScoreBookDataModel {
 
         if (!res?.ok) {
             const data = res ? await res.json() as { error?: string; } : undefined;
-            void requisitions.execute("showError", data?.error ?? "The tag change was refused.");
+            void requisitions.execute("showError", data?.error === undefined
+                ? { key: "notice.tagChangeRefused" }
+                : { key: "notice.tagChangeRefusedReason", params: { detail: data.error } });
 
             return false;
         }
@@ -6527,7 +6531,7 @@ export class ScoreBookDataModel {
             res = await fetch(url, mergedOptions);
         } catch {
             void requisitions.execute("backendDisconnected", undefined);
-            void requisitions.execute("showError", "Backend connection lost — network request failed.");
+            void requisitions.execute("showError", { key: "notice.backendConnectionLost" });
 
             return undefined;
         }
@@ -6551,7 +6555,7 @@ export class ScoreBookDataModel {
                     res = await fetch(url, mergedOptions);
                 } catch {
                     void requisitions.execute("backendDisconnected", undefined);
-                    void requisitions.execute("showError", "Backend connection lost — retry failed.");
+                    void requisitions.execute("showError", { key: "notice.backendConnectionLost" });
 
                     return undefined;
                 }
@@ -6570,13 +6574,13 @@ export class ScoreBookDataModel {
 
             // 403 means the user lacks permission — not a disconnect.
             if (res.status === 403) {
-                void requisitions.execute("showError", "You do not have permission for this action.");
+                void requisitions.execute("showError", { key: "notice.permissionDenied" });
 
                 return undefined;
             }
 
             void requisitions.execute("backendDisconnected", undefined);
-            void requisitions.execute("showError", `Backend request failed: HTTP ${res.status} ${res.statusText}`);
+            void requisitions.execute("showError", { key: "notice.httpError", params: { status: res.status } });
 
             return undefined;
         }

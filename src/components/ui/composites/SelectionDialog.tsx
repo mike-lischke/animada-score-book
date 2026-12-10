@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Messages } from "../../../i18n/Messages.js";
 import { Semaphore } from "../../../supplement/Semaphore.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -66,8 +67,8 @@ export class SelectionDialog extends UIComponent<{}, ISelectionDialogState> {
             items: [],
             selectedIds: [],
             multiSelect: false,
-            acceptLabel: "Select",
-            cancelLabel: "Cancel",
+            acceptLabel: Messages.text("selection.select"),
+            cancelLabel: Messages.text("action.cancel"),
         };
     }
 
@@ -89,8 +90,8 @@ export class SelectionDialog extends UIComponent<{}, ISelectionDialogState> {
             items,
             selectedIds,
             multiSelect: multiSelect === true,
-            acceptLabel: acceptLabel ?? "Select",
-            cancelLabel: cancelLabel ?? "Cancel",
+            acceptLabel: acceptLabel ?? Messages.text("selection.select"),
+            cancelLabel: cancelLabel ?? Messages.text("action.cancel"),
         }, () => {
             return this.dialogRef.current?.open();
         });
@@ -155,12 +156,12 @@ export class SelectionDialog extends UIComponent<{}, ISelectionDialogState> {
                     style={{ gap: "8px", justifyContent: "flex-end" }}
                 >
                     <Button
-                        caption="Select All"
+                        caption={Messages.text("selection.selectAll")}
                         className="du-btn-sm"
                         onClick={this.handleSelectAll}
                     />
                     <Button
-                        caption="Unselect All"
+                        caption={Messages.text("selection.unselectAll")}
                         className="du-btn-sm"
                         onClick={this.handleUnselectAll}
                     />

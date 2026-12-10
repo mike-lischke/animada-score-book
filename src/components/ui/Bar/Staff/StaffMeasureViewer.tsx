@@ -8,6 +8,7 @@ import type { ComponentChild } from "preact";
 import type { ISbDmArrangement, ISbDmTrack, ISbDmTrackPiece, ScoreBookDataModel }
     from "../../../../core/ScoreBookDataModel.js";
 import { MeasureLayout, staffSpacePx } from "../../../../core/MeasureLayout.js";
+import { Messages } from "../../../../i18n/Messages.js";
 import { RangeArticulations } from "../../../../core/RangeArticulations.js";
 import { StaffRowGeometry, type IStaffRowGeometry } from "../../../../core/StaffRowGeometry.js";
 import type { ArrangementPlayer } from "../../../../player/ArrangementPlayer.js";
@@ -325,7 +326,7 @@ export class StaffMeasureViewer extends UIComponent<IStaffMeasureViewerProps, IS
             resizeHandle = (
                 <div
                     className="staff-measure-resize-handle"
-                    title="Resize measure"
+                    title={Messages.text("measure.resize")}
                     onPointerDown={this.handleResizePointerDown}
                     onDblClick={this.handleResizeDoubleClick}
                 >

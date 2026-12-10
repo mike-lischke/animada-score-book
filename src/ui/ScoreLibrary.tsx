@@ -26,6 +26,7 @@ import {
 } from "../core/ScoreBookDataModel.js";
 import { TagCombination } from "../core/TagCombination.js";
 import { tagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
+import { Messages } from "../i18n/Messages.js";
 import { ScoreCard } from "./ScoreCard.js";
 import { SetListBar } from "./SetListBar.js";
 import { SetListElementCard } from "./SetListElementCard.js";
@@ -309,7 +310,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                     id="scoreLibraryDialog"
                     ref={this.dialogRef}
                     className="score-library-dialog"
-                    ariaLabel="Scores and Repertoires"
+                    ariaLabel={Messages.text("library.title")}
                     header={header}
                     closeOnBackdropClick={true}
                     canClose={this.canCloseLibrary}
@@ -397,8 +398,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         if (setListCloseBlocked) {
             blocked = (
                 <Label id="setListCloseBlocked" messageType={MessageType.Error} wrap={true}
-                    caption={"This set list has changes that are not saved yet. Save or discard them with the edit " +
-                        "switch first."} />
+                    caption={Messages.text("library.unsavedSetList")} />
             );
         }
 
@@ -461,11 +461,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const actions = (
             <Container className="score-library-header-actions du-join" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Button className="du-join-item" id="scoreListNewScore" imageOnly title="New Score"
+                <Button className="du-join-item" id="scoreListNewScore" imageOnly
+                    title={Messages.text("library.newScore")}
                     onClick={this.handleNewScoreClick}>
                     <Icon src={UIIcon.NewScore} />
                 </Button>
-                <Button className="du-join-item" id="scoreListImportScore" imageOnly title="Import Score"
+                <Button className="du-join-item" id="scoreListImportScore" imageOnly
+                    title={Messages.text("library.importScore")}
                     onClick={this.handleImportClick}>
                     <Icon src={UIIcon.CloudDownload} />
                 </Button>
@@ -480,7 +482,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                     <Icon src={UIIcon.Library} />
                 </Container>
                 <Container className="dialog-header-text" orientation={Orientation.TopDown}>
-                    <Label className="dialog-title" caption="Scores and Repertoires" />
+                    <Label className="dialog-title" caption={Messages.text("library.title")} />
                 </Container>
                 {actions}
             </Container>
@@ -581,7 +583,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             <Container id="scoreListLoading" className="score-list-loading" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
                 <ProgressIndicator />
-                <Label caption="Loading the scores…" />
+                <Label caption={Messages.text("library.loadingScores")} />
             </Container>
         );
     }
@@ -589,11 +591,12 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private renderFailedState(): ComponentChild {
         return (
             <Container id="scoreListFailed" className="score-list-problem" orientation={Orientation.TopDown}>
-                <Label caption="The scores could not be loaded." wrap={true} />
-                <Button id="scoreListRetry" className="score-filter-reset" plain={true} title="Load the scores again"
+                <Label caption={Messages.text("library.loadFailed")} wrap={true} />
+                <Button id="scoreListRetry" className="score-filter-reset" plain={true}
+                    title={Messages.text("library.retry")}
                     onClick={this.handleFilterRetry}>
                     <Icon src={UIIcon.Refresh} />
-                    <span>Try again</span>
+                    <span>{Messages.text("library.retry")}</span>
                 </Button>
             </Container>
         );
@@ -611,19 +614,19 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return tag?.name ?? `#${tagId}`;
         });
 
-        let caption = "The filter names tags that are not available.";
+        let caption = Messages.text("library.tagsUnavailable");
         if (names.length > 0) {
-            caption = `The filter names tags that are not available: ${names.join(", ")}.`;
+            caption = Messages.format("library.tagsUnavailableNames", { names: names.join(", ") });
         }
 
         return (
             <Container id="scoreListInvalidFilter" className="score-list-problem" orientation={Orientation.TopDown}>
                 <Label caption={caption} wrap={true} />
-                <Label caption="Remove them or reset the filter to see the scores again." wrap={true} />
+                <Label caption={Messages.text("library.tagsUnavailableHint")} wrap={true} />
                 <Button id="scoreListResetInvalid" className="score-filter-reset" plain={true}
-                    title="Remove the unavailable tags" onClick={this.handleFilterReset}>
+                    title={Messages.text("library.removeUnavailable")} onClick={this.handleFilterReset}>
                     <Icon src={UIIcon.ClearAll} />
-                    <span>Reset filter</span>
+                    <span>{Messages.text("filter.reset")}</span>
                 </Button>
             </Container>
         );
@@ -633,13 +636,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const restricted = this.activeSetList() !== undefined;
         const hasFilter = !TagCombination.isEmpty(this.effectiveCombination());
 
-        let caption = "No score matches the selected tags.";
+        let caption = Messages.text("library.noMatch");
         if (restricted) {
             caption = hasFilter
-                ? "No score in this set list matches the selected tags."
-                : "This set list holds no scores you can read.";
+                ? Messages.text("library.noMatchInSetList")
+                : Messages.text("library.setListEmpty");
         } else if (!hasFilter) {
-            caption = "The library holds no scores yet.";
+            caption = Messages.text("library.empty");
         }
 
         return <Label className="score-list-empty" caption={caption} wrap />;
@@ -884,7 +887,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         if (id === "copyUrl") {
             const url = `${window.location.origin}${import.meta.env.BASE_URL}?score=${score.id}`;
             void navigator.clipboard.writeText(url);
-            void NotificationCenter.showInfo("Score URL copied to clipboard.");
+            void NotificationCenter.showInfo({ key: "notice.scoreUrlCopied" });
 
             return;
         }
@@ -984,7 +987,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                 activeSetListId: undefined,
                 setListRunningOrder: undefined,
                 setListEditing: false,
-                setListNotice: "The selected set list is no longer available. All scores are shown again.",
+                setListNotice: Messages.text("library.setListGone"),
             });
         } else {
             this.setState({ setLists: lists });
@@ -1136,10 +1139,14 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         })?.name;
 
         const closure = await this.confirmDialogRef.current?.show(
-            `Delete the set list "${name ?? ""}"?`,
-            { accept: "Delete", refuse: "Cancel", default: "Cancel" },
-            "Delete Set List",
-            ["The list and its saved order are removed. The scores themselves stay."],
+            Messages.format("library.deleteSetListQuestion", { name: name ?? "" }),
+            {
+                accept: Messages.text("action.delete"),
+                refuse: Messages.text("action.cancel"),
+                default: Messages.text("action.cancel"),
+            },
+            Messages.text("library.deleteSetListTitle"),
+            [Messages.text("library.deleteSetListText")],
             undefined,
             true,
         );
@@ -1150,7 +1157,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
 
         const result = await dataModel.deleteSetList(id);
         if (!result.success) {
-            this.setState({ setListNotice: result.error ?? "The set list could not be deleted." });
+            this.setState({ setListNotice: Messages.text("library.deleteSetListFailed") });
         }
     }
 
@@ -1595,7 +1602,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             this.setState({
                 activeSetListId: undefined,
                 setListRunningOrder: undefined,
-                setListNotice: "The selected set list is no longer available. All scores are shown again.",
+                setListNotice: Messages.text("library.setListGone"),
             });
 
             this.showCatalogueView(groups, undefined, places);

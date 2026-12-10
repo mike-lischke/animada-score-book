@@ -6,6 +6,7 @@
 import { staffSpacePx } from "../../../core/MeasureLayout.js";
 import type { ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import { ScoreSymbol } from "../../../core/ScoreSymbols.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { SelectionGranularity, type ITrackPieceTarget } from "../../../ui/SelectionSerializer.js";
@@ -67,8 +68,8 @@ export class TrackPieceToolbar extends SelectionToolbar<ITrackPieceToolbarProps,
     protected override get toolbarSections(): ISelectionToolbarSection[] {
         const { canToggleSimile, simileActive } = this.state;
         const simileTooltip = canToggleSimile
-            ? "One-bar repeat (simile)"
-            : "Simile is not applicable in the first bar";
+            ? Messages.text("trackPiece.simile")
+            : Messages.text("trackPiece.simileUnavailable");
 
         return [{
             className: "track-piece-toolbar",
@@ -81,7 +82,7 @@ export class TrackPieceToolbar extends SelectionToolbar<ITrackPieceToolbarProps,
                 onClick: this.handleToggleSimile,
             }, {
                 id: "clear",
-                tooltip: "Clear track piece",
+                tooltip: Messages.text("trackPiece.clear"),
                 icon: <Icon src={UIIcon.ClearAll} />,
                 onClick: this.handleClear,
             }],

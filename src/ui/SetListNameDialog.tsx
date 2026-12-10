@@ -13,6 +13,7 @@ import { UIComponent, type ICommonUIProperties } from "../components/ui/framewor
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { ISetListInfo } from "../core/DatabaseTypes.js";
 import type { ISetListChangeResult, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 
 export interface ISetListNameDialogProperties extends ICommonUIProperties {
@@ -84,7 +85,7 @@ export class SetListNameDialog extends UIComponent<ISetListNameDialogProperties,
             );
         }
 
-        const naming = list === undefined ? "new" : "renamed";
+        const namingKey = list === undefined ? "setLists.createNaming" : "setLists.renameNaming";
         const canSubmit = !busy && name.trim().length > 0;
 
         return (
@@ -92,17 +93,19 @@ export class SetListNameDialog extends UIComponent<ISetListNameDialogProperties,
                 id="setListCreateDialog"
                 ref={this.dialogRef}
                 className="set-list-create-dialog"
-                ariaLabel={list === undefined ? "Add set list" : "Rename set list"}
+                ariaLabel={list === undefined
+                    ? Messages.text("setLists.addTitle")
+                    : Messages.text("setLists.renameTitle")}
                 closeOnBackdropClick={true}
                 onClose={this.handleDialogClose}
             >
                 <Container className="set-list-create-form" orientation={Orientation.TopDown}>
-                    <Label caption={`Enter the name the set list is to be ${naming}:`} />
+                    <Label caption={Messages.text(namingKey)} />
                     <input
                         id="setListCreateName"
                         className="set-list-create-name"
                         type="text"
-                        aria-label="Name of the set list"
+                        aria-label={Messages.text("setLists.nameLabel")}
                         value={name}
                         onInput={this.handleNameInput}
                         onKeyDown={this.handleNameKeyDown}
@@ -112,7 +115,9 @@ export class SetListNameDialog extends UIComponent<ISetListNameDialogProperties,
                         mainAlignment={ChildAlignment.End}>
                         <Button id="setListCreateConfirm" isDefault={true} disabled={!canSubmit}
                             onClick={this.handleConfirmClick}>
-                            <span>{list === undefined ? "Create" : "Rename"}</span>
+                            <span>{list === undefined
+                                ? Messages.text("action.create")
+                                : Messages.text("action.rename")}</span>
                         </Button>
                     </Container>
                 </Container>

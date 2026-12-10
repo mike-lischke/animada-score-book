@@ -7,6 +7,7 @@ import cx from "classnames";
 import { createRef, type ComponentChild } from "preact";
 
 import { getNewId } from "../../../core/utils.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "./Button.js";
 import { Container } from "./Container.js";
 import { Icon } from "./Icon.js";
@@ -98,7 +99,7 @@ export class ComboBox extends UIComponent<IComboBoxProperties, IComboBoxState> {
         let clearButton: ComponentChild;
         if (onClear !== undefined) {
             clearButton = (
-                <Button className="combo-box-clear" imageOnly title="Clear" onClick={onClear}>
+                <Button className="combo-box-clear" imageOnly title={Messages.text("common.clear")} onClick={onClear}>
                     <Icon src={UIIcon.Close} />
                 </Button>
             );
@@ -106,7 +107,9 @@ export class ComboBox extends UIComponent<IComboBoxProperties, IComboBoxState> {
 
         let rows: ComponentChild;
         if (available.length === 0) {
-            rows = <li className="combo-box-empty">{options.length === 0 ? "Nothing to offer." : "No match."}</li>;
+            rows = <li className="combo-box-empty">
+                {options.length === 0 ? Messages.text("combo.nothingToOffer") : Messages.text("combo.noMatch")}
+            </li>;
         } else {
             rows = available.map((option, index) => {
                 return this.renderOption(option, index === activeIndex);

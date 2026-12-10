@@ -11,6 +11,7 @@ import type {
 import type { PortableId } from "../../../supplement/PortableIds.js";
 import { tagOwnerCaption, type ITagInfo } from "../../../core/types/tags.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { TagBadges } from "../../../ui/TagBadges.js";
 import { ArrangementTitle } from "../Arrangement/ArrangementTitle.js";
 import { Badge, BadgeVariant } from "../framework/Badge.js";
@@ -80,7 +81,7 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
                     orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}
                 >
-                    <Label className="arrangementIdentitySection" caption="Score Library" />
+                    <Label className="arrangementIdentitySection" caption={Messages.text("header.scoreLibrary")} />
                     <Label className="arrangementIdentityChevron" caption={"\u203a"} />
                     {title}
                     {statsLabel}
@@ -300,21 +301,21 @@ export class ArrangementIdentity extends UIComponent<IArrangementIdentityProps> 
         let badgeVariant: BadgeVariant;
         switch (saveState) {
             case ArrangementSaveState.Saved: {
-                saveCaption = "Saved";
+                saveCaption = Messages.text("header.saved");
                 badgeVariant = BadgeVariant.Success;
 
                 break;
             }
 
             case ArrangementSaveState.Unsaved: {
-                saveCaption = "Unsaved changes";
+                saveCaption = Messages.text("header.unsavedChanges");
                 badgeVariant = BadgeVariant.Warning;
 
                 break;
             }
 
             default: {
-                saveCaption = "Unchanged";
+                saveCaption = Messages.text("header.unchanged");
                 badgeVariant = BadgeVariant.Neutral;
 
                 break;

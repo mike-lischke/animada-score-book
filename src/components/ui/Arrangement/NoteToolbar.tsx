@@ -5,6 +5,7 @@
 
 import type { ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import { EditEntryMode, TrackViewMode } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { SelectionGranularity, SelectionSerializer, type ISelectionEntry } from "../../../ui/SelectionSerializer.js";
 import type { ICommonUIProperties } from "../framework/UIComponent.js";
@@ -60,8 +61,8 @@ export class NoteToolbar extends SelectionToolbar<INoteToolbarProps, Record<stri
         const entries = [...selectionManager.currentSelection.values()];
 
         const styleSection: ISelectionToolbarSection = {
-            label: "Note style & technique",
-            badge: "Percussion",
+            label: Messages.text("noteTools.style"),
+            badge: Messages.text("noteTools.badge"),
             className: "note-style-bar",
             tray: true,
             content: (
@@ -76,7 +77,7 @@ export class NoteToolbar extends SelectionToolbar<INoteToolbarProps, Record<stri
 
         // A length is entered at the staff view, which is the only view that draws note values.
         const lengthSection: ISelectionToolbarSection = {
-            label: "Note value / duration",
+            label: Messages.text("noteTools.value"),
             className: "note-length-toolbar",
             content: (
                 <NoteLengthToolbar
@@ -88,7 +89,7 @@ export class NoteToolbar extends SelectionToolbar<INoteToolbarProps, Record<stri
         };
 
         const articulationSection: ISelectionToolbarSection = {
-            label: "Articulation",
+            label: Messages.text("noteTools.articulation"),
             className: "articulation-toolbar",
             content: (
                 <ArticulationToolbar
@@ -101,7 +102,7 @@ export class NoteToolbar extends SelectionToolbar<INoteToolbarProps, Record<stri
 
         // A subdivision is cut out of the note cells of one measure, so a coarser selection cannot take one.
         const tupletSection: ISelectionToolbarSection = {
-            label: "Tuplets",
+            label: Messages.text("noteTools.tuplets"),
             className: "subdivision-toolbar",
             content: <SubdivisionToolbar selectionManager={selectionManager} trackViewMode={trackViewMode} />,
         };

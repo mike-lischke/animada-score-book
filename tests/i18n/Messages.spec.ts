@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiErrorCode } from "../../src/core/types/api.js";
 import { Language, Languages } from "../../src/i18n/Language.js";
 import { Messages } from "../../src/i18n/Messages.js";
-import { germanMessages } from "../../src/i18n/catalogs/de.js";
+import { portugueseMessages } from "../../src/i18n/catalogs/pt.js";
 import { fillPlaceholders, selectPluralForm } from "../../src/i18n/types.js";
 
 /**
@@ -61,13 +61,13 @@ describe("Messages", () => {
     });
 
     it("renders a message in the active language and falls back to English for a key a translation leaves out", () => {
-        Messages.setLanguage(Language.German);
+        Messages.setLanguage(Language.Portuguese);
 
-        expect(Messages.text("settings.title")).toBe("Einstellungen");
+        expect(Messages.text("settings.title")).toBe("Definições");
 
-        // "Copyright" reads the same in German, so the German catalog leaves it to the English fallback.
-        expect(germanMessages["settings.fontCopyright"]).toBeUndefined();
-        expect(Messages.text("settings.fontCopyright")).toBe("Copyright");
+        // The Portuguese catalog carries the first slice only, so notices come from the English fallback.
+        expect(portugueseMessages["notice.scoreSaved"]).toBeUndefined();
+        expect(Messages.text("notice.scoreSaved")).toBe("Score saved.");
     });
 
     it("states the active language in the document", () => {
@@ -93,6 +93,20 @@ describe("Messages", () => {
         expect(Messages.apiError("somethingThisBuildDoesNotKnow")).toBe("The request could not be completed. "
             + "Please try again.");
         expect(Messages.apiError()).toBe("The request could not be completed. Please try again.");
+    });
+
+    it("writes numbers and dates in the active language", () => {
+        const value = new Date(Date.UTC(2026, 7, 11, 12, 34));
+
+        Messages.setLanguage(Language.English);
+        expect(Messages.number(1234.5, { minimumFractionDigits: 1 })).toBe("1,234.5");
+        expect(Messages.date(value, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }))
+            .toBe("8/11/26, 12:34 PM");
+
+        Messages.setLanguage(Language.German);
+        expect(Messages.number(1234.5, { minimumFractionDigits: 1 })).toBe("1.234,5");
+        expect(Messages.date(value, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }))
+            .toBe("11.08.26, 12:34");
     });
 });
 

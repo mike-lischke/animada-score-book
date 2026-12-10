@@ -49,7 +49,7 @@ const showFatalError = (error?: unknown) => {
             (e.stack ? `Stack: ${e.stack}\n` : "");
     }
 
-    void requisitions.execute("showError", `Fatal error: ${text}`);
+    void requisitions.execute("showError", { key: "notice.fatalError", params: { detail: text } });
 
 };
 
@@ -106,8 +106,7 @@ try {
                 style={{ width: "300px", height: "300px", marginBottom: "20px" }}
             />
             <Label messageType={MessageType.Info} wrap>
-                <b>Animada Score Book</b> needs your permission to play sound on iOS devices.
-                Without that permission, the app cannot function correctly.
+                {Messages.text("main.iosPermission")}
             </Label>
         </Container>,
         root

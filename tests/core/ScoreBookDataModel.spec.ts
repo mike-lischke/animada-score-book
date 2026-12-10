@@ -20,6 +20,7 @@ import { ApiErrorCode } from "../../src/core/types/api.js";
 import type { IFraction, IMeasureEvent, IRangeArticulation, IRangeArticulationAnchor }
     from "../../src/core/types/general.js";
 import { RangeArticulationKind, RepeatMark } from "../../src/core/types/general.js";
+import type { INotice } from "../../src/i18n/Messages.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 import { createInstrument, setCellNote } from "../unit-test-helpers.js";
 import { instrumentIdOf } from "../instrument-ids.js";
@@ -2572,7 +2573,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
     let model: ScoreBookDataModel;
     let tagsChangedCalls: number;
     let changedScoreIds: Array<ReturnType<typeof id>>;
-    let errorMessages: string[];
+    let errorNotices: INotice[];
 
     const tagJson = {
         id: id(5), name: "Caixa", colorIndex: 2, instrumentId: instrumentIdOf("5"),
@@ -2593,8 +2594,8 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         return Promise.resolve(true);
     };
 
-    const handleShowError = (text: string): Promise<boolean> => {
-        errorMessages.push(text);
+    const handleShowError = (notice: INotice): Promise<boolean> => {
+        errorNotices.push(notice);
 
         return Promise.resolve(true);
     };
@@ -2604,7 +2605,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         model = new ScoreBookDataModel();
         tagsChangedCalls = 0;
         changedScoreIds = [];
-        errorMessages = [];
+        errorNotices = [];
 
         requisitions.register("tagsChanged", handleTagsChanged);
         requisitions.register("scoreTagsChanged", handleScoreTagsChanged);
@@ -2802,7 +2803,10 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         const removed = await model.unassignTag(id(1), id(5));
 
         expect(removed).toBe(false);
-        expect(errorMessages).toEqual(["The score still uses the instrument of \"Caixa\"."]);
+        expect(errorNotices).toEqual([{
+            key: "notice.tagChangeRefusedReason",
+            params: { detail: "The score still uses the instrument of \"Caixa\"." },
+        }]);
         expect(changedScoreIds).toEqual([]);
     });
 

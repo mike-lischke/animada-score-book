@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Messages } from "../../../i18n/Messages.js";
 import { Semaphore } from "../../../supplement/Semaphore.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -62,20 +63,20 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
         return (
             <Dialog
                 ref={this.dialogRef}
-                caption="Insert Bars"
+                caption={Messages.text("insertBars.title")}
                 icon={<Icon src={UIIcon.Add} />}
                 actions={[
                     <Button
                         id="accept"
                         key="accept"
-                        caption="Insert"
+                        caption={Messages.text("insertBars.insert")}
                         isDefault
                         onClick={this.handleButtonClick}
                     />,
                     <Button
                         id="cancel"
                         key="cancel"
-                        caption="Cancel"
+                        caption={Messages.text("action.cancel")}
                         onClick={this.handleButtonClick}
                     />,
                 ]}
@@ -91,7 +92,7 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Number of bars" style={{ width: "140px" }} />
+                        <Label caption={Messages.text("insertBars.count")} style={{ width: "140px" }} />
                         <Input
                             id="insertBarsCount"
                             value={count}
@@ -109,10 +110,10 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
                         <Toggle
                             id="insertBarsCopy"
                             checkState={copyContent ? CheckState.Checked : CheckState.Unchecked}
-                            ariaLabel="Copy content of the preceding bar"
+                            ariaLabel={Messages.text("insertBars.copyContent")}
                             onChange={this.handleCopyChange}
                         />
-                        <Label caption="Copy content of the preceding bar" />
+                        <Label caption={Messages.text("insertBars.copyContent")} />
                     </Container>
                 </Container>
             </Dialog>

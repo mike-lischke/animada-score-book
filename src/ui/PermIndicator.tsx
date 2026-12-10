@@ -7,6 +7,7 @@ import type { ComponentChild } from "preact";
 
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { Icon } from "../components/ui/framework/Icon.js";
+import { Messages } from "../i18n/Messages.js";
 
 export interface IPermIndicatorProps {
     /** Whether the current user can write this entity. */
@@ -52,11 +53,11 @@ export const PermIndicator = (props: IPermIndicatorProps): ComponentChild => {
     const titleParts: string[] = [];
 
     if (!canWrite) {
-        titleParts.push("Read-only");
+        titleParts.push(Messages.text("perm.readOnly"));
     }
 
     if (isWorld) {
-        titleParts.push("Public");
+        titleParts.push(Messages.text("perm.public"));
     }
 
     const title = titleParts.join(" · ");
@@ -66,15 +67,16 @@ export const PermIndicator = (props: IPermIndicatorProps): ComponentChild => {
             class="perm-indicator"
             onClick={handleClick}
             onMouseDown={handleMouseDown}
-            title={canManage ? "Group Access" : title}
+            title={canManage ? Messages.text("perm.groupAccess") : title}
         >
             {!canWrite && (
-                <span class="permReadOnlyIcon" title="Read-only">
+                <span class="permReadOnlyIcon" title={Messages.text("perm.readOnly")}>
                     <Icon src={UIIcon.Edit} />
                 </span>
             )}
             {isWorld && (
-                <Icon src={UIIcon.Globe} className="permWorldIcon" title="Publicly accessible" />
+                <Icon src={UIIcon.Globe} className="permWorldIcon"
+                    title={Messages.text("perm.publiclyAccessible")} />
             )}
         </span>
     );

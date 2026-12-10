@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArrangementModeBar } from "../../src/components/ui/Arrangement/ArrangementModeBar.js";
 import { AppStorage } from "../../src/core/AppStorage.js";
 import { EditEntryMode, TrackViewMode } from "../../src/core/types/general.js";
+import { Language } from "../../src/i18n/Language.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 
 describe("ArrangementModeBar", { concurrent: false }, () => {
@@ -82,6 +84,18 @@ describe("ArrangementModeBar", { concurrent: false }, () => {
             ?.getAttribute("aria-pressed")).toBe("true");
         expect(segment(container, "Enter notes by replacing the content at the cursor (O)")
             ?.getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("names its switches in the language the app switched to", () => {
+        Messages.setLanguage(Language.German);
+
+        const { container } = renderBar(TrackViewMode.Staff, EditEntryMode.Overwrite);
+
+        expect([...container.querySelectorAll(".mode-bar-heading")].map((heading) => {
+            return heading.textContent;
+        })).toEqual(["Ansicht", "Eingabe"]);
+        expect(segment(container, "Partitur als Notensystem zeigen (S)")).not.toBeNull();
+        expect(segment(container, "Partitur als Notenraster zeigen (G)")).not.toBeNull();
     });
 
     it("reports the view the user chooses", () => {

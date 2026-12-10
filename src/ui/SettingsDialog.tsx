@@ -580,7 +580,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         }
 
         if (!await fontLoader.select(id)) {
-            void requisitions.execute("showError", "The selected music font could not be loaded.");
+            void requisitions.execute("showError", { key: "notice.musicFontLoadFailed" });
 
             return false;
         }

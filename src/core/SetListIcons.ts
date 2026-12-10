@@ -10,11 +10,11 @@
  */
 export const setListIconGroups = [
     {
-        caption: "Text & Notes",
+        captionKey: "icons.text",
         keys: ["TextLong", "Text", "TextBox", "NoteText", "MessageText"],
     },
     {
-        caption: "Notation",
+        captionKey: "icons.notation",
         keys: [
             "MusicClefTreble", "MusicClefBass", "MusicClefAlto",
             "MusicNote", "MusicNoteOutline", "MusicNoteEighth", "MusicNoteQuarter", "MusicNoteHalf",
@@ -25,25 +25,25 @@ export const setListIconGroups = [
         ],
     },
     {
-        caption: "Instruments",
+        captionKey: "icons.instruments",
         keys: [
             "Piano", "GuitarAcoustic", "GuitarElectric", "GuitarPick", "Violin", "Saxophone", "Trumpet",
             "InstrumentTriangle", "Shaker", "Metronome", "MetronomeTick",
         ],
     },
     {
-        caption: "Voice & Announcement",
+        captionKey: "icons.voice",
         keys: [
             "Microphone", "MicrophoneOutline", "MicrophoneVariant", "AccountVoice", "Bullhorn", "BullhornOutline",
             "HandClap",
         ],
     },
     {
-        caption: "Pulse & Tempo",
+        captionKey: "icons.pulse",
         keys: ["TimerMusic", "Timer", "AvTimer", "Clock"],
     },
     {
-        caption: "Sound & Playback",
+        captionKey: "icons.sound",
         keys: [
             "Music", "MusicBox", "PlaylistMusic", "Headphones", "Speaker", "SpeakerPlay", "Amplifier", "Boombox",
             "Cassette", "RecordPlayer", "Record", "Disc", "Album", "Radio", "Equalizer", "Waveform", "Tune",
@@ -52,7 +52,7 @@ export const setListIconGroups = [
         ],
     },
     {
-        caption: "Stage & Running Order",
+        captionKey: "icons.stage",
         keys: [
             "Spotlight", "SpotlightBeam", "Theater", "Ticket", "TicketConfirmation", "Podium", "Flag",
             "FlagCheckered", "FlagVariant", "Fire", "PartyPopper", "Run", "RunFast", "Walk", "HandPeace",
@@ -61,7 +61,7 @@ export const setListIconGroups = [
     },
 ] as const;
 
-/** One block of the icon picker: its caption and the icons it offers, in display order. */
+/** One block of the icon picker: the message that names it and the icons it offers, in display order. */
 export type ISetListIconGroup = (typeof setListIconGroups)[number];
 
 /** Every icon key a set-list entry may store. */

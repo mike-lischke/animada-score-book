@@ -476,7 +476,11 @@ the generic code from 3.2.
 
 ## 7. Implementation
 
-Phase 2 built the layer and its first slice; the rest of the interface still shows its literals.
+Phase 2 built the layer and its first slice. Phase 3 then moved the whole interface onto catalog keys: the notices,
+the editor toolbars, the library, set lists and tags, the administration, the setup and archive dialogs, the shell
+(`App.tsx`, header, footer, error boundary, `main.tsx`), the print preview and the dialog composites. The German
+catalog is complete by type (`Record<MessageKey, MessageValue>`), so a new English key without a German one does not
+compile. Only the animation diagnostics overlay and the server's own texts still hold English literals.
 
 | Part | Where |
 | --- | --- |
@@ -494,5 +498,10 @@ Phase 2 built the layer and its first slice; the rest of the interface still sho
 - `main.tsx` sets the browser language before the first paint; the stored preference follows once the session mode
   is known, like the theme.
 - The first translated slice is the login dialog, the settings dialog and the `invalidCredentials` error, which the
-  backend now states as a code. A catalog entry may hold `{ one, other }` for a count; no message uses a plural yet.
+  backend now states as a code.
+- Numbers and dates are written through `Messages.number` and `Messages.date`, which use the active language as the
+  `Intl` locale, so a format follows the switch as the sentences do.
+- A catalog entry may hold `{ one, other }` for a count. The plural form is chosen with `Intl.PluralRules` for the
+  language the entry comes from, which is the active one unless the key fell back to English. Lineups, counts of
+  scores, tags and groups, the archive plan and the print overflow warnings use it.
 

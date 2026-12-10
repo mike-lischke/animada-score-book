@@ -15,6 +15,7 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { ScoreLineupStatus, type IScoreLineupTrack } from "../core/DatabaseTypes.js";
+import { Messages, type MessageKey } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import {
     InstrumentRole, type ISbDmInstrument, type ISbDmScore,
@@ -35,14 +36,14 @@ const roleOrder: Array<InstrumentRole | undefined> = [
 ];
 
 /** The heading of each lineup section. An instrument without a role lands in the last one. */
-const roleCaptions = new Map<InstrumentRole | undefined, string>([
-    [InstrumentRole.GroundRhythm, "Surdos & Bass"],
-    [InstrumentRole.Carpet, "Rhythm & Snare"],
-    [InstrumentRole.Voice, "Metals & High Tones"],
-    [InstrumentRole.HandRhythm, "Hand Drums"],
-    [InstrumentRole.Accompaniment, "Accompaniment"],
-    [InstrumentRole.Effect, "Effects"],
-    [undefined, "Other"],
+const roleCaptionKeys = new Map<InstrumentRole | undefined, MessageKey>([
+    [InstrumentRole.GroundRhythm, "role.groundRhythm"],
+    [InstrumentRole.Carpet, "role.carpet"],
+    [InstrumentRole.Voice, "role.voice"],
+    [InstrumentRole.HandRhythm, "role.handRhythm"],
+    [InstrumentRole.Accompaniment, "role.accompaniment"],
+    [InstrumentRole.Effect, "role.effect"],
+    [undefined, "role.other"],
 ]);
 
 /** One track as the lineup shows it. Two tracks of one instrument are two rows. */
@@ -264,7 +265,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
             <Button
                 className="score-card-open"
                 plain={true}
-                title={`Open ${score.name}`}
+                title={Messages.format("card.openScore", { name: score.name })}
                 onClick={this.handleOpenClick}
             >
                 <span className="score-card-name" title={score.name}>{score.name}</span>
@@ -306,7 +307,9 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
      */
     private renderActions(canManage: boolean): ComponentChild {
         const { score, canEditTags, editing } = this.props;
-        const editTitle = editing ? "Close tag editing" : "Edit tags";
+        const editTitle = editing
+            ? Messages.text("card.closeTagEditing")
+            : Messages.text("card.editTagsTitle");
         const editClass = editing
             ? "score-card-action du-join-item edit-switch is-active"
             : "score-card-action du-join-item edit-switch";
@@ -323,13 +326,16 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
                     onClick={this.handleEditClick}
                 >
                     <span className="edit-switch-dot" aria-hidden="true" />
-                    <span className="edit-switch-label">{editing ? "Editing" : "Edit Tags"}</span>
+                    <span className="edit-switch-label">
+                        {editing ? Messages.text("card.editing") : Messages.text("card.editTags")}
+                    </span>
                 </Button>,
             );
         }
 
         buttons.push(
-            <Button key="copyUrl" className="score-card-action du-join-item" imageOnly={true} title="Copy Score URL"
+            <Button key="copyUrl" className="score-card-action du-join-item" imageOnly={true}
+                title={Messages.text("card.copyUrl")}
                 onClick={() => {
                     this.handleAction("copyUrl");
                 }}>
@@ -340,7 +346,8 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         if (canManage) {
             buttons.push(
                 <Button key="managePerm" id={`score-card-permissions-${score.id}`}
-                    className="score-card-action du-join-item" imageOnly={true} title="Group Access"
+                    className="score-card-action du-join-item" imageOnly={true}
+                    title={Messages.text("card.groupAccess")}
                     onClick={() => {
                         this.handleAction("managePerm");
                     }}>
@@ -350,7 +357,8 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         }
 
         buttons.push(
-            <Button key="remove" className="score-card-action du-join-item" imageOnly={true} title="Remove Score"
+            <Button key="remove" className="score-card-action du-join-item" imageOnly={true}
+                title={Messages.text("card.remove")}
                 onClick={() => {
                     this.handleAction("remove");
                 }}>
@@ -369,7 +377,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
     private renderLineupToggle(lineupId: string): ComponentChild {
         const { score, expanded } = this.props;
         const voiceCount = score.lineup?.tracks.length ?? 0;
-        const caption = voiceCount === 1 ? "Lineup (1 voice)" : `Lineup (${voiceCount} voices)`;
+        const caption = Messages.format("card.lineup", { count: voiceCount });
 
         return (
             <Button
@@ -473,7 +481,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
             }
 
             sections.push({
-                caption: roleCaptions.get(role) ?? "Other",
+                caption: Messages.text(roleCaptionKeys.get(role) ?? "role.other"),
                 color: rows[0].color,
                 rows,
             });
@@ -491,20 +499,20 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         const lineup = score.lineup;
 
         if (lineup === undefined) {
-            return "The lineup of this score is not known yet.";
+            return Messages.text("card.lineupUnknown");
         }
 
         switch (lineup.status) {
             case ScoreLineupStatus.Ok: {
-                return "This score holds no tracks.";
+                return Messages.text("card.noTracks");
             }
 
             case ScoreLineupStatus.Unsupported: {
-                return "This score was saved by a newer version of the app, so its lineup cannot be shown here.";
+                return Messages.text("card.newerVersion");
             }
 
             case ScoreLineupStatus.Unreadable: {
-                return "The content of this score cannot be read, so its lineup is unavailable.";
+                return Messages.text("card.unreadable");
             }
         }
     }

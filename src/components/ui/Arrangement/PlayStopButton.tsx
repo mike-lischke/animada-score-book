@@ -6,6 +6,7 @@
 import { type ComponentChild } from "preact";
 
 import { PlayerPlayState, type ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "../framework/Button.js";
 import { Icon } from "../framework/Icon.js";
 import { UIIcon } from "../framework/UIIcon.js";
@@ -37,14 +38,16 @@ export class PlayStopButton extends UIComponent<IPlayStopButtonProperties> {
         ]);
 
         const icon = <Icon src={isPlaying ? UIIcon.Stop : UIIcon.Play} />;
-        const label = <span className="play-stop-label">{isPlaying ? "Stop" : "Play"}</span>;
+        const label = <span className="play-stop-label">
+            {isPlaying ? Messages.text("play.stop") : Messages.text("play.play")}
+        </span>;
 
         return (
             <Button
                 id={id}
                 className={className}
                 aria-pressed={isPlaying}
-                title={isPlaying ? "Stop playback" : "Play the score"}
+                title={isPlaying ? Messages.text("play.stopTitle") : Messages.text("play.playTitle")}
                 onClick={() => {
                     void requisitions.execute("selectionEditPopupCloseRequested", undefined);
                     if (isPlaying) {

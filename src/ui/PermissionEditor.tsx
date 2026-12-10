@@ -18,6 +18,7 @@ import type {
     IGroupRow, ISbDmPermissionInfo, ISbDmScore, ScoreBookDataModel,
 } from "../core/ScoreBookDataModel.js";
 import { TagPalette } from "../core/TagPalette.js";
+import { Messages } from "../i18n/Messages.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { Mutable } from "../core/types/general.js";
 
@@ -92,7 +93,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 dataModel.listGroups(),
             ]);
 
-            let ownerName = "Inherited";
+            let ownerName = Messages.text("perm.inherited");
 
             if (perm?.ownerId != null) {
                 const owner = users.find((u) => {
@@ -163,7 +164,8 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 ref={this.popupRef}
                 showArrow
                 focusOnOpen
-                header={<Label id="permissionEditorHeader" caption={`Owner: ${ownerName}`} />}
+                header={<Label id="permissionEditorHeader"
+                    caption={Messages.format("perm.owner", { name: ownerName })} />}
                 placement={ComponentPlacement.LeftCenter}
 
                 /* The arrow sticks out 6 px, so this gap makes its tip touch the button that opened the editor. */
@@ -182,7 +184,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                             gap="8px"
                         >
                             <Container orientation={Orientation.TopDown} gap="4px">
-                                <Label caption="Read" className="perm-column-title" />
+                                <Label caption={Messages.text("perm.read")} className="perm-column-title" />
                                 <div
                                     class="perm-drop-zone"
                                     onDragOver={this.handleDragOver}
@@ -194,13 +196,13 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                                         });
                                     })}
                                     {readGroups.length === 0 && (
-                                        <span class="perm-drop-hint">Drop groups here</span>
+                                        <span class="perm-drop-hint">{Messages.text("perm.dropHere")}</span>
                                     )}
                                 </div>
                             </Container>
 
                             <Container orientation={Orientation.TopDown} gap="4px">
-                                <Label caption="Write" className="perm-column-title" />
+                                <Label caption={Messages.text("perm.write")} className="perm-column-title" />
                                 <div
                                     class="perm-drop-zone"
                                     onDragOver={this.handleDragOverWrite}
@@ -212,7 +214,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                                         });
                                     })}
                                     {writeGroups.length === 0 && (
-                                        <span class="perm-drop-hint">Drop groups here</span>
+                                        <span class="perm-drop-hint">{Messages.text("perm.dropHere")}</span>
                                     )}
                                 </div>
                             </Container>
@@ -223,13 +225,13 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                             orientation={Orientation.TopDown}
                             gap="4px"
                         >
-                            <Label caption="Groups" className="perm-column-title" />
+                            <Label caption={Messages.text("perm.groups")} className="perm-column-title" />
                             <div class="perm-group-pool">
                                 {poolGroups.map((g) => {
                                     return this.renderGroupChip(g, true);
                                 })}
                                 {poolGroups.length === 0 && (
-                                    <span class="perm-drop-hint">All groups assigned</span>
+                                    <span class="perm-drop-hint">{Messages.text("perm.allGroupsAssigned")}</span>
                                 )}
                             </div>
                         </Container>

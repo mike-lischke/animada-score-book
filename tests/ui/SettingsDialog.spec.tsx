@@ -406,7 +406,7 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
         await dialog.testSelectFont("vanished");
 
         expect(dialog.state.currentSettings.musicFont).toBeUndefined();
-        expect(executeSpy).toHaveBeenCalledWith("showError", "The selected music font could not be loaded.");
+        expect(executeSpy).toHaveBeenCalledWith("showError", { key: "notice.musicFontLoadFailed" });
     });
 
     it("puts the previewed font back when the dialog is cancelled", async () => {

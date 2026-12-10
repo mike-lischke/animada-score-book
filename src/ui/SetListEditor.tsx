@@ -21,6 +21,7 @@ import type {
     IScoreListEntry, IScoreMeta, ISetListElement, ISetListInfo, ISetListOrder, ISetListOrderEntry,
 } from "../core/DatabaseTypes.js";
 import { setListEntryNoteLimit, SetListEntryKind } from "../core/DatabaseTypes.js";
+import { Messages } from "../i18n/Messages.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import type { ISbDmScore, ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
 import {
@@ -358,7 +359,8 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         const { count, length } = this.factsOf(this.state.orderDraft);
 
         const renameButton = (
-            <Button className="set-list-editor-card-action" imageOnly={true} round={true} title="Rename set list"
+            <Button className="set-list-editor-card-action" imageOnly={true} round={true}
+                title={Messages.text("setLists.renameTitle")}
                 onClick={() => {
                     onRename(list);
                 }}>
@@ -412,12 +414,12 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
         return (
             <Container className={className} orientation={Orientation.TopDown} draggable={true}
-                title="Drag this card onto a score to insert an element" onDragStart={this.handleInsertDragStart}
+                title={Messages.text("setList.dragHint")} onDragStart={this.handleInsertDragStart}
                 onDragEnd={this.handleInsertDragEnd}>
                 <Icon src={UIIcon.TimerOutline} className="set-list-editor-card-insert-icon" />
                 <Container className="set-list-editor-card-insert-body" orientation={Orientation.TopDown}>
-                    <span className="set-list-editor-card-insert-title">Insert element</span>
-                    <span className="set-list-editor-card-insert-hint">Drag me into the list below</span>
+                    <span className="set-list-editor-card-insert-title">{Messages.text("setList.insertTitle")}</span>
+                    <span className="set-list-editor-card-insert-hint">{Messages.text("setList.dragMe")}</span>
                 </Container>
             </Container>
         );
@@ -435,8 +437,8 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 <Badge className="set-list-editor-position" caption="1" />
                 <Icon src={UIIcon.TimerOutline} className="set-list-editor-element-icon" />
                 <Container className="set-list-editor-identity" orientation={Orientation.TopDown}>
-                    <span className="set-list-editor-name">Pause or announcement</span>
-                    <span className="set-list-editor-element-length">1 min</span>
+                    <span className="set-list-editor-name">{Messages.text("setList.previewName")}</span>
+                    <span className="set-list-editor-element-length">{Messages.text("setList.previewLength")}</span>
                 </Container>
             </Container>
         );
@@ -465,8 +467,10 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
             }
         }
 
-        const count = scores === 1 ? "1 score" : `${scores} scores`;
-        const length = known === 0 ? "Length unknown" : `≈ ${Math.max(1, Math.round(seconds / 60))} min`;
+        const count = Messages.format("filter.scoreCount", { count: scores });
+        const length = known === 0
+            ? Messages.text("setList.lengthUnknown")
+            : Messages.format("elements.minutes", { minutes: Math.max(1, Math.round(seconds / 60)) });
 
         return { count, length };
     }
@@ -541,7 +545,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         if (orderDraft.length === 0) {
             content = (
                 <Label className="set-list-editor-empty" wrap={true}
-                    caption="This set list holds no scores yet. Tick a score on the left to add it." />
+                    caption={Messages.text("setList.empty")} />
             );
         } else {
             content = orderDraft.map((entry, index) => {
@@ -593,7 +597,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         const key = SetListEditor.keyOf(entry);
         const name = entry.kind === SetListEntryKind.Score
             ? this.rowSourceOf(entry.id).name
-            : this.elementOf(entry.id)?.note ?? "Pause";
+            : this.elementOf(entry.id)?.note ?? Messages.text("elements.pause");
 
         const classes = ["set-list-editor-row"];
         if (entry.kind === SetListEntryKind.Element) {
@@ -691,19 +695,22 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 </Container>
                 <Container className="set-list-editor-row-actions" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button imageOnly={true} title={`Move ${name} up`} disabled={busy || index === 0}
+                    <Button imageOnly={true} title={Messages.format("setList.moveUp", { name })}
+                        disabled={busy || index === 0}
                         onClick={() => {
                             this.move(entry, -1);
                         }}>
                         <Icon src={UIIcon.ArrowUp} />
                     </Button>
-                    <Button imageOnly={true} title={`Move ${name} down`} disabled={busy || index === count - 1}
+                    <Button imageOnly={true} title={Messages.format("setList.moveDown", { name })}
+                        disabled={busy || index === count - 1}
                         onClick={() => {
                             this.move(entry, 1);
                         }}>
                         <Icon src={UIIcon.ArrowDown} />
                     </Button>
-                    <Button imageOnly={true} title={`Remove ${name} from the list`} disabled={busy}
+                    <Button imageOnly={true} title={Messages.format("setList.removeFromList", { name })}
+                        disabled={busy}
                         onClick={() => {
                             this.deleteElement(elementId);
                         }}>
@@ -739,19 +746,22 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 </Container>
                 <Container className="set-list-editor-row-actions" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button imageOnly={true} title={`Move ${name} up`} disabled={busy || index === 0}
+                    <Button imageOnly={true} title={Messages.format("setList.moveUp", { name })}
+                        disabled={busy || index === 0}
                         onClick={() => {
                             this.move({ kind: SetListEntryKind.Score, id: scoreId }, -1);
                         }}>
                         <Icon src={UIIcon.ArrowUp} />
                     </Button>
-                    <Button imageOnly={true} title={`Move ${name} down`} disabled={busy || index === count - 1}
+                    <Button imageOnly={true} title={Messages.format("setList.moveDown", { name })}
+                        disabled={busy || index === count - 1}
                         onClick={() => {
                             this.move({ kind: SetListEntryKind.Score, id: scoreId }, 1);
                         }}>
                         <Icon src={UIIcon.ArrowDown} />
                     </Button>
-                    <Button imageOnly={true} title={`Remove ${name} from the list`} disabled={busy}
+                    <Button imageOnly={true} title={Messages.format("setList.removeFromList", { name })}
+                        disabled={busy}
                         onClick={() => {
                             this.removeFromDraft(scoreId);
                         }}>
@@ -774,13 +784,15 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         const draft = this.draftOf(scoreId);
         const note = draft.note;
         const icon = setListGlyphOf(draft.icon === defaultSetListIconKey ? undefined : draft.icon);
-        const buttonTitle = `Edit the description of ${name}`;
+        const buttonTitle = Messages.format("setList.editDescription", { name });
 
         let caption: ComponentChild;
         if (note.length > 0) {
             caption = <span className="set-list-editor-note" title={note}>{note}</span>;
         } else {
-            caption = <span className="set-list-editor-note set-list-editor-note-empty">Add a description…</span>;
+            caption = <span className="set-list-editor-note set-list-editor-note-empty">
+                {Messages.text("setList.addDescription")}
+            </span>;
         }
 
         return (
@@ -793,7 +805,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                     onClick={(event) => {
                         this.handleEntryEdit(scoreId, event);
                     }}>
-                    <span>Edit</span>
+                    <span>{Messages.text("setList.edit")}</span>
                 </Button>
             </Container>
         );
@@ -822,8 +834,8 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                     id="setListElementNote"
                     className="set-list-element-note"
                     type="text"
-                    aria-label="What happens here"
-                    placeholder="Announcement, break, instrument change…"
+                    aria-label={Messages.text("setList.whatHappensAria")}
+                    placeholder={Messages.text("setList.announcementPlaceholder")}
                     value={insertDraft.note}
                     onInput={this.handleInsertNoteInput}
                     onKeyDown={this.handleInsertKeyDown}
@@ -837,7 +849,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                     type="number"
                     min="1"
                     max="120"
-                    aria-label="How long it takes in minutes"
+                    aria-label={Messages.text("setList.minutesAria")}
                     value={insertDraft.minutes}
                     onInput={this.handleInsertMinutesInput}
                     onKeyDown={this.handleInsertKeyDown}
@@ -846,7 +858,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
             const chosen = insertDraft.icon;
             iconGroups = setListIconGroups.map((group) => {
-                return this.renderIconGroup(group.caption, group.keys, chosen, (icon) => {
+                return this.renderIconGroup(Messages.text(group.captionKey), group.keys, chosen, (icon) => {
                     this.pickInsertIcon(icon);
                 });
             });
@@ -854,13 +866,14 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
         return (
             <Dialog id="setListElementDialog" ref={this.insertDialogRef} className="set-list-element-dialog"
-                ariaLabel="Insert element" closeOnBackdropClick={true} onClose={this.handleInsertClosed}>
+                ariaLabel={Messages.text("setList.insertTitle")} closeOnBackdropClick={true}
+                onClose={this.handleInsertClosed}>
                 <Container className="set-list-element-form" orientation={Orientation.TopDown}>
-                    <Label caption={`Insert before ${name}:`} />
+                    <Label caption={Messages.format("setList.insertBefore", { name })} />
                     {noteField}
-                    <Label caption="Minutes:" />
+                    <Label caption={Messages.text("setList.minutesLabel")} />
                     {minutesField}
-                    <Label caption="Icon:" />
+                    <Label caption={Messages.text("setList.iconLabel")} />
                     <Container className="set-list-element-icons" orientation={Orientation.TopDown}>
                         {iconGroups}
                     </Container>
@@ -868,7 +881,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                         mainAlignment={ChildAlignment.End}>
                         <Button id="setListElementConfirm" isDefault={true} disabled={busy}
                             onClick={this.handleInsertClick}>
-                            <span>Insert</span>
+                            <span>{Messages.text("setList.insert")}</span>
                         </Button>
                     </Container>
                 </Container>
@@ -883,7 +896,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         if (editingEntryId !== undefined) {
             const draft = this.draftOf(editingEntryId);
             const iconGroups = setListIconGroups.map((group) => {
-                return this.renderIconGroup(group.caption, group.keys, draft.icon, (icon) => {
+                return this.renderIconGroup(Messages.text(group.captionKey), group.keys, draft.icon, (icon) => {
                     this.pickEntryIcon(icon);
                 });
             });
@@ -893,8 +906,8 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                     <textarea
                         id="setListEntryNote"
                         className="set-list-entry-editor-note"
-                        aria-label="Description of the entry"
-                        placeholder="What happens here?"
+                        aria-label={Messages.text("setList.descriptionAria")}
+                        placeholder={Messages.text("setList.descriptionPlaceholder")}
                         rows={3}
                         maxLength={setListEntryNoteLimit}
                         value={draft.note}
@@ -916,7 +929,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 placement={ComponentPlacement.BottomLeft}
                 offset={6}
                 anchorArea={this.entryAnchorArea}
-                header={<Label caption="Description" />}
+                header={<Label caption={Messages.text("setList.descriptionHeader")} />}
                 onClose={this.handleEntryEditorClosed}
             >
                 {content}
@@ -1162,14 +1175,14 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         this.asking = true;
 
         const actions = {
-            accept: "Save Changes",
-            refuse: "Stay in Edit Mode",
-            alternative: "Ignore Changes",
-            default: "Stay in Edit Mode",
+            accept: Messages.text("setList.saveChanges"),
+            refuse: Messages.text("setList.stayInEditMode"),
+            alternative: Messages.text("setList.ignoreChanges"),
+            default: Messages.text("setList.stayInEditMode"),
         };
 
-        const closure = await this.confirmDialogRef.current?.show("The set list has changes that are not saved yet. " +
-            "Do you want to save them before leaving the edit mode?", actions);
+        const closure = await this.confirmDialogRef.current?.show(
+            Messages.text("setList.unsavedQuestion"), actions);
 
         this.asking = false;
 
@@ -1203,7 +1216,11 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
         const stop = (message?: string, conflict = false): false => {
             this.saving = false;
-            this.setState({ busy: false, message: message ?? "The changes could not be saved.", conflict });
+            this.setState({
+                busy: false,
+                message: message ?? Messages.text("setList.saveFailed"),
+                conflict,
+            });
 
             return false;
         };
@@ -1225,13 +1242,13 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
 
         for (const scoreId of removed) {
             if (!await dataModel.unassignTag(scoreId, list.tagId)) {
-                return stop("A score could not be removed from the list.");
+                return stop(Messages.text("setList.removeScoreFailed"));
             }
         }
 
         for (const scoreId of added) {
             if (!await dataModel.assignTag(scoreId, list.tagId)) {
-                return stop("A score could not be added to the list.");
+                return stop(Messages.text("setList.addScoreFailed"));
             }
         }
 
@@ -1250,7 +1267,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
             const icon = draft.icon === defaultSetListIconKey ? undefined : draft.icon;
             if (!await dataModel.saveSetListEntry(list.id, scoreId, note, icon)) {
                 // The data model already reported why it was refused.
-                return stop("A description could not be saved.");
+                return stop(Messages.text("setList.descriptionSaveFailed"));
             }
         }
 
@@ -1282,10 +1299,10 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 if (result.conflict) {
                     await this.loadEntries();
 
-                    return stop("The set list was changed in the meantime. Its order is loaded again.", true);
+                    return stop(Messages.text("setList.changedMeanwhile"), true);
                 }
 
-                return stop(result.error ?? "The order could not be saved.");
+                return stop(result.error ?? Messages.text("setList.orderSaveFailed"));
             }
         }
 
@@ -1314,7 +1331,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         for (const elementId of removedElements) {
             const removed = await dataModel.deleteSetListElement(list.id, elementId);
             if (!removed.success) {
-                return { error: removed.error ?? "A pause could not be removed." };
+                return { error: removed.error ?? Messages.text("setList.removePauseFailed") };
             }
         }
 
@@ -1333,7 +1350,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
             const result = await dataModel.addSetListElement(list.id, anchor, draft.note, draft.icon,
                 draft.durationSeconds);
             if (!result.success || result.entryId === undefined) {
-                return { error: result.error ?? "A pause could not be inserted." };
+                return { error: result.error ?? Messages.text("setList.insertPauseFailed") };
             }
 
             elementIds.set(entry.id, result.entryId);

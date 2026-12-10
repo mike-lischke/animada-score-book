@@ -12,6 +12,7 @@ import type { ISbDmArrangement, ISbDmTrack, ScoreBookDataModel } from "../../../
 import { TrackViewMode } from "../../../core/types/general.js";
 import { clampValue } from "../../../core/utils.js";
 import type { ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
+import { Messages, type MessageKey } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import {
     PrintSession, defaultPrintMargins, defaultPrintScale, maxPreviewZoom, minPreviewZoom,
@@ -46,6 +47,14 @@ const marginValues = Array.from({ length: 12 }, (_, index) => {
 const scaleValues = Array.from({ length: 39 }, (_, index) => {
     return 10 + (index * 5);
 });
+
+/** The tooltip key of every margin input, named by the side of the paper it states. */
+const marginTitleKeys: Record<keyof IPageMargins, MessageKey> = {
+    top: "print.marginTop",
+    right: "print.marginRight",
+    bottom: "print.marginBottom",
+    left: "print.marginLeft",
+};
 
 export interface IPrintPreviewProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
@@ -129,7 +138,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
 
         return (
             <Portal ref={this.portalRef} onClose={this.handlePortalClose}>
-                <div className="print-preview" role="dialog" aria-label="Print preview">
+                <div className="print-preview" role="dialog" aria-label={Messages.text("print.previewLabel")}>
                     <div className="print-preview-document" ref={this.scrollRef} onScroll={this.handleScroll}>
                         <div className="print-preview-sheets">
                             {sheets}
@@ -190,49 +199,51 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
         return (
             <>
                 <div className="print-preview-bar print-preview-bar-layout">
-                    <span className="print-preview-heading">Layout</span>
+                    <span className="print-preview-heading">{Messages.text("print.layout")}</span>
                     <span className="print-preview-divider" />
                     {this.renderOrientationSwitch()}
                     <span className="print-preview-divider" />
-                    <span className="print-preview-label">Borders</span>
+                    <span className="print-preview-label">{Messages.text("print.borders")}</span>
                     {this.renderMarginInputs()}
                     {this.renderWidthReset(arrangement)}
                 </div>
                 <div className="print-preview-bar print-preview-bar-print">
-                    <span className="print-preview-heading">Print Details</span>
+                    <span className="print-preview-heading">{Messages.text("print.printDetails")}</span>
                     <span className="print-preview-divider" />
-                    <span className="print-preview-label">Scale</span>
+                    <span className="print-preview-label">{Messages.text("print.scale")}</span>
                     {this.renderScaleInput()}
                     <span className="print-preview-divider" />
                     {this.renderTracksDropdown(arrangement)}
                 </div>
                 <div className="print-preview-bar print-preview-bar-display">
-                    <span className="print-preview-heading">Display</span>
+                    <span className="print-preview-heading">{Messages.text("print.display")}</span>
                     <span className="print-preview-divider" />
                     {this.renderZoomControls()}
-                    <Button className="print-preview-tool-button" caption="Fit width" onClick={this.handleFitWidth} />
-                    <Button className="print-preview-tool-button" caption="Fit page" onClick={this.handleFitPage} />
+                    <Button className="print-preview-tool-button" caption={Messages.text("print.fitWidth")}
+                        onClick={this.handleFitWidth} />
+                    <Button className="print-preview-tool-button" caption={Messages.text("print.fitPage")}
+                        onClick={this.handleFitPage} />
                     <span className="print-preview-divider" />
                     {this.renderPageNavigation(currentPage, pageCount)}
                     <span className="print-preview-divider" />
-                    <Button className="print-preview-tool-button" title="Reset the print settings"
+                    <Button className="print-preview-tool-button" title={Messages.text("print.resetTooltip")}
                         onClick={this.handleReset}>
                         <Icon src={UIIcon.Refresh} />
-                        <span>Reset</span>
+                        <span>{Messages.text("print.reset")}</span>
                     </Button>
                 </div>
                 <div className="print-preview-bar print-preview-bar-actions">
                     <Button
-                        className="print-preview-tool-button" title="Close the preview (ESC)"
+                        className="print-preview-tool-button" title={Messages.text("print.closeTooltip")}
                         onClick={this.handleClose}
                     >
                         <Icon src={UIIcon.Close} />
-                        <span>Close</span>
+                        <span>{Messages.text("print.close")}</span>
                     </Button>
                     <Button className="print-preview-tool-button print-preview-emphasis"
-                        title="Print or save as PDF" onClick={this.handlePrint}>
+                        title={Messages.text("print.printTooltip")} onClick={this.handlePrint}>
                         <Icon src={UIIcon.Printer} />
-                        <span>Print / PDF</span>
+                        <span>{Messages.text("print.printPdf")}</span>
                     </Button>
                 </div>
                 {this.renderWarnings(layout.overflows)}
@@ -243,8 +254,16 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
     private renderOrientationSwitch(): ComponentChild {
         const { session } = this.props;
         const options: Array<ISegmentOption<PageOrientation>> = [
-            { value: PageOrientation.Portrait, label: "Portrait", title: "Print on A4 portrait paper" },
-            { value: PageOrientation.Landscape, label: "Landscape", title: "Print on A4 landscape paper" },
+            {
+                value: PageOrientation.Portrait,
+                label: Messages.text("print.portrait"),
+                title: Messages.text("print.portraitTitle"),
+            },
+            {
+                value: PageOrientation.Landscape,
+                label: Messages.text("print.landscape"),
+                title: Messages.text("print.landscapeTitle"),
+            },
         ];
 
         return (
@@ -281,7 +300,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
      * @returns One margin input with the icon of its side.
      */
     private renderMarginInput(side: keyof IPageMargins, value: number): ComponentChild {
-        const title = `${side.charAt(0).toUpperCase()}${side.slice(1)} margin in millimeters`;
+        const title = Messages.text(marginTitleKeys[side]);
 
         return (
             <span key={side} className="print-preview-margin-field" title={title}>
@@ -338,8 +357,8 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
                 <span className="print-preview-divider" />
                 <Button
                     className="print-preview-tool-button"
-                    caption="Reset widths"
-                    title="Restore the measure widths of the score"
+                    caption={Messages.text("print.resetWidths")}
+                    title={Messages.text("print.resetWidthsTitle")}
                     disabled={!hasOverrides}
                     onClick={this.handleResetWidths}
                 />
@@ -371,7 +390,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
         const selectAll = (
             <Button
                 className="print-preview-tool-button print-preview-select-all"
-                caption="Select All Tracks"
+                caption={Messages.text("print.selectAllTracks")}
                 onClick={() => {
                     this.handleSelectAll(arrangement);
                 }}
@@ -381,10 +400,13 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
         return (
             <Dropdown
                 className="print-preview-tracks"
-                caption={`Tracks ${selectedCount}/${arrangement.tracks.length}`}
+                caption={Messages.format("print.trackCount", {
+                    selected: selectedCount,
+                    total: arrangement.tracks.length,
+                })}
                 items={items}
                 menuHeader={selectAll}
-                title="Choose the tracks to print"
+                title={Messages.text("print.tracksTitle")}
             />
         );
     }
@@ -402,7 +424,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
                     formatValue={(value) => {
                         return PrintPreview.formatPercent(value);
                     }}
-                    title="Size of the notation on paper"
+                    title={Messages.text("print.scaleTitle")}
                     onChange={this.handleScaleChange}
                 />
             </Container>
@@ -421,7 +443,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
                 crossAlignment={ChildAlignment.Center}>
                 <Button
                     className="print-preview-zoom-button"
-                    title="Zoom out"
+                    title={Messages.text("footer.zoomOut")}
                     disabled={zoom <= minPreviewZoom}
                     onClick={this.handleZoomOut}
                 >
@@ -430,7 +452,7 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
                 <Label className="print-preview-zoom-value" caption={`${percent}%`} />
                 <Button
                     className="print-preview-zoom-button"
-                    title="Zoom in"
+                    title={Messages.text("footer.zoomIn")}
                     disabled={zoom >= maxPreviewZoom}
                     onClick={this.handleZoomIn}
                 >
@@ -444,12 +466,14 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
         return (
             <Container className="print-preview-pager" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Button className="print-preview-pager-button" imageOnly title="Previous page"
+                <Button className="print-preview-pager-button" imageOnly title={Messages.text("print.previousPage")}
                     disabled={currentPage <= 1} onClick={this.handlePreviousPage}>
                     <Icon src={UIIcon.ChevronLeft} />
                 </Button>
-                <span className="print-preview-pager-label">{`Page ${currentPage} / ${pageCount}`}</span>
-                <Button className="print-preview-pager-button" imageOnly title="Next page"
+                <span className="print-preview-pager-label">
+                    {Messages.format("print.pageCounter", { page: currentPage, pages: pageCount })}
+                </span>
+                <Button className="print-preview-pager-button" imageOnly title={Messages.text("print.nextPage")}
                     disabled={currentPage >= pageCount} onClick={this.handleNextPage}>
                     <Icon src={UIIcon.ChevronRight} />
                 </Button>
@@ -494,15 +518,13 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
             const fitPercent = Math.min(...tooWide.map((overflow) => {
                 return this.fitPercent(overflow);
             }));
-            messages.push(`${tooWide.length} systems are wider than the page content. Reduce the print scale to`
-                + ` ${fitPercent}% or narrow the measures.`);
+            messages.push(Messages.format("print.multipleTooWide", { count: tooWide.length, fit: fitPercent }));
         }
 
         if (tooTall.length === 1) {
             messages.push(this.overflowMessage(tooTall[0]));
         } else if (tooTall.length > 1) {
-            messages.push(`${tooTall.length} systems are taller than the page content. Reduce the print scale or the`
-                + " number of printed tracks.");
+            messages.push(Messages.format("print.multipleTooTall", { count: tooTall.length }));
         }
 
         return messages;
@@ -515,15 +537,14 @@ export class PrintPreview extends UIComponent<IPrintPreviewProperties, IPrintPre
      */
     private overflowMessage(overflow: IPrintOverflow): string {
         const bars = overflow.firstBar === overflow.lastBar
-            ? `Bar ${overflow.firstBar}`
-            : `Bars ${overflow.firstBar}–${overflow.lastBar}`;
+            ? Messages.format("print.bar", { bar: overflow.firstBar })
+            : Messages.format("print.bars", { from: overflow.firstBar, to: overflow.lastBar });
 
         if (overflow.kind === PrintOverflowKind.MeasureTooWide) {
-            return `${bars} is wider than the page content. Reduce the print scale to ${this.fitPercent(overflow)}% or`
-                + " narrow the bar.";
+            return Messages.format("print.oneTooWide", { bars, fit: this.fitPercent(overflow) });
         }
 
-        return `${bars} is taller than the page content. Reduce the print scale or the number of printed tracks.`;
+        return Messages.format("print.oneTooTall", { bars });
     }
 
     /**
