@@ -8,6 +8,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 import { NameText } from "../core/NameText.js";
 import { isSetListIconKey } from "../core/SetListIcons.js";
 import { setListEntryNoteLimit } from "../core/DatabaseTypes.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
 import { Auth, EntityType, type ITokenPayload } from "./Auth.js";
@@ -149,7 +150,7 @@ export class SetListRoutes {
         const listId = PortableIds.parsePortableId(rawId);
 
         if (listId === undefined) {
-            this.ctx.sendError(res, "Set list id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -160,7 +161,7 @@ export class SetListRoutes {
             : await SetListAccess.rights(this.ctx.auth, user, [listId]);
         const rights = access.get(listId);
         if (entry === undefined || user === undefined || rights === undefined) {
-            this.ctx.sendError(res, "Set list not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.SetListNotFound, 404);
 
             return;
         }
@@ -171,7 +172,7 @@ export class SetListRoutes {
 
         const extraGroups = body.groups === undefined ? TagFilter.empty : TagFilter.readGroups(body.groups);
         if (extraGroups === undefined) {
-            this.ctx.sendError(res, "Invalid tag combination");
+            this.ctx.sendError(res, ApiErrorCode.InvalidTagCombination);
 
             return;
         }
@@ -234,7 +235,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -244,14 +245,14 @@ export class SetListRoutes {
         const scoreId = PortableIds.parsePortableId(body.scoreId);
 
         if (listId === undefined || scoreId === undefined) {
-            this.ctx.sendError(res, "id and scoreId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id and scoreId" });
 
             return;
         }
 
         const note = String(body.note ?? "").trim();
         if (NameText.codePointCount(note) > setListEntryNoteLimit) {
-            this.ctx.sendError(res, `A note may hold at most ${setListEntryNoteLimit} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NoteTooLong, 400, { max: setListEntryNoteLimit });
 
             return;
         }
@@ -260,14 +261,14 @@ export class SetListRoutes {
         // appearance after the catalogue changed.
         const icon = body.icon ?? undefined;
         if (icon !== undefined && !isSetListIconKey(icon)) {
-            this.ctx.sendError(res, "Unknown icon.");
+            this.ctx.sendError(res, ApiErrorCode.UnknownIcon);
 
             return;
         }
 
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         if (!allowed) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -278,7 +279,7 @@ export class SetListRoutes {
         );
 
         if (rows.length === 0) {
-            this.ctx.sendError(res, "The score is not part of this set list.", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotInSetList, 404);
 
             return;
         }
@@ -302,7 +303,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -318,21 +319,21 @@ export class SetListRoutes {
         if (listId === undefined
             || (hasBefore && beforeKey === undefined)
             || (duration !== undefined && (!Number.isInteger(duration) || duration < 0))) {
-            this.ctx.sendError(res, "id, before and durationSeconds required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id, before and durationSeconds" });
 
             return;
         }
 
         const note = String(body.note ?? "").trim();
         if (NameText.codePointCount(note) > setListEntryNoteLimit) {
-            this.ctx.sendError(res, `A note may hold at most ${setListEntryNoteLimit} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NoteTooLong, 400, { max: setListEntryNoteLimit });
 
             return;
         }
 
         const icon = body.icon ?? undefined;
         if (icon !== undefined && !isSetListIconKey(icon)) {
-            this.ctx.sendError(res, "Unknown icon.");
+            this.ctx.sendError(res, ApiErrorCode.UnknownIcon);
 
             return;
         }
@@ -340,7 +341,7 @@ export class SetListRoutes {
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         const entry = allowed ? await SetListAccess.load(this.ctx.auth.adapter, listId) : undefined;
         if (!allowed || entry === undefined) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -352,7 +353,7 @@ export class SetListRoutes {
             return SetListRoutes.keyOf(row) === beforeKey;
         });
         if (beforeKey !== undefined && before === undefined) {
-            this.ctx.sendError(res, "The entry is not part of this set list.", 404);
+            this.ctx.sendError(res, ApiErrorCode.EntryNotInSetList, 404);
 
             return;
         }
@@ -363,7 +364,7 @@ export class SetListRoutes {
                 note.length === 0 ? undefined : note, icon, duration);
         } catch {
             // The entry the element was dropped on is not part of this list any more.
-            this.ctx.sendError(res, "The entry is not part of this set list.", 404);
+            this.ctx.sendError(res, ApiErrorCode.EntryNotInSetList, 404);
 
             return;
         }
@@ -384,7 +385,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -394,7 +395,7 @@ export class SetListRoutes {
         const elementId = PortableIds.parsePortableId(body.entryId);
 
         if (listId === undefined || elementId === undefined) {
-            this.ctx.sendError(res, "id and entryId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id and entryId" });
 
             return;
         }
@@ -402,14 +403,14 @@ export class SetListRoutes {
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         const entry = allowed ? await SetListAccess.load(this.ctx.auth.adapter, listId) : undefined;
         if (!allowed || entry === undefined) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         const removed = await SetListEntries.removeElement(this.ctx.auth.adapter, listId, elementId);
         if (!removed) {
-            this.ctx.sendError(res, "The list holds no such element.", 404);
+            this.ctx.sendError(res, ApiErrorCode.SetListElementMissing, 404);
 
             return;
         }
@@ -431,7 +432,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -442,14 +443,14 @@ export class SetListRoutes {
 
         if (listId === undefined
             || revision === undefined || !Number.isInteger(revision)) {
-            this.ctx.sendError(res, "id and revision required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id and revision" });
 
             return;
         }
 
         const order = SetListRoutes.orderKeys(body.order);
         if (order === undefined) {
-            this.ctx.sendError(res, "order required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "order" });
 
             return;
         }
@@ -457,7 +458,7 @@ export class SetListRoutes {
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         const entry = allowed ? await SetListAccess.load(this.ctx.auth.adapter, listId) : undefined;
         if (!allowed || entry === undefined) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -488,7 +489,8 @@ export class SetListRoutes {
 
         if (nextOrder === undefined) {
             this.ctx.sendJson(res, {
-                error: "The order must name exactly the entries the list shows to you.",
+                code: ApiErrorCode.SetListOrderMismatch,
+                error: this.ctx.errorText(ApiErrorCode.SetListOrderMismatch),
                 revision: entry.row.revision,
             }, 409);
 
@@ -528,7 +530,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -541,7 +543,7 @@ export class SetListRoutes {
 
         const context = await TagAccess.contextFor(this.ctx.auth, user);
         if (!SetListRoutes.createsLists(context)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -552,7 +554,7 @@ export class SetListRoutes {
         );
 
         if (clash.length > 0) {
-            this.ctx.sendError(res, "You already own a set list with that name.", 409);
+            this.ctx.sendError(res, ApiErrorCode.SetListNameTaken, 409);
 
             return;
         }
@@ -636,7 +638,7 @@ export class SetListRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -647,7 +649,7 @@ export class SetListRoutes {
 
         if (listId === undefined
             || revision === undefined || !Number.isInteger(revision)) {
-            this.ctx.sendError(res, "id and revision required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id and revision" });
 
             return;
         }
@@ -655,7 +657,7 @@ export class SetListRoutes {
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         const entry = allowed ? await SetListAccess.load(this.ctx.auth.adapter, listId) : undefined;
         if (!allowed || entry === undefined) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -678,7 +680,7 @@ export class SetListRoutes {
         );
 
         if (duplicate.length > 0) {
-            this.ctx.sendError(res, "You already own a set list with that name.", 409);
+            this.ctx.sendError(res, ApiErrorCode.SetListNameTaken, 409);
 
             return;
         }
@@ -689,7 +691,7 @@ export class SetListRoutes {
         });
         const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, name, groups, listId);
         if (conflicting !== undefined) {
-            this.ctx.sendError(res, `The group "${conflicting}" already holds a set list with that name.`, 409);
+            this.ctx.sendError(res, ApiErrorCode.GroupSetListNameTaken, 409, { group: conflicting });
 
             return;
         }
@@ -723,7 +725,7 @@ export class SetListRoutes {
         const listId = PortableIds.parsePortableId(body.id);
 
         if (listId === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -731,7 +733,7 @@ export class SetListRoutes {
         const allowed = await SetListAccess.canEdit(this.ctx.auth, user, listId);
         const entry = allowed ? await SetListAccess.load(this.ctx.auth.adapter, listId) : undefined;
         if (!allowed || entry === undefined) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -1017,19 +1019,19 @@ export class SetListRoutes {
         const name = NameText.normalize(String(value ?? ""));
 
         if (name.length === 0) {
-            this.ctx.sendError(res, "Name required");
+            this.ctx.sendError(res, ApiErrorCode.NameRequired);
 
             return undefined;
         }
 
         if (!NameText.isWellFormed(name)) {
-            this.ctx.sendError(res, "A set list name must be valid Unicode.");
+            this.ctx.sendError(res, ApiErrorCode.NameInvalid);
 
             return undefined;
         }
 
         if (NameText.codePointCount(name) > SetListAccess.maxNameLength) {
-            this.ctx.sendError(res, `A set list name may hold at most ${SetListAccess.maxNameLength} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NameTooLong, 400, { max: SetListAccess.maxNameLength });
 
             return undefined;
         }
@@ -1038,10 +1040,36 @@ export class SetListRoutes {
     }
 
     private sendFilterProblem(res: ServerResponse, problem: TagFilterProblem): void {
-        this.ctx.sendJson(res, { error: TagFilter.problemMessage(problem), filterProblem: problem }, 409);
+        let code: ApiErrorCode;
+        switch (problem) {
+            case TagFilterProblem.UnavailableTag: {
+                code = ApiErrorCode.TagFilterUnavailable;
+
+                break;
+            }
+
+            case TagFilterProblem.NotUsable: {
+                code = ApiErrorCode.TagFilterNotUsable;
+
+                break;
+            }
+
+            default: {
+                code = ApiErrorCode.TagFilterMalformed;
+
+                break;
+            }
+        }
+
+        this.ctx.sendJson(res, { code, error: this.ctx.errorText(code), filterProblem: problem }, 409);
     }
 
     private sendConflict(res: ServerResponse, revision: number): void {
-        this.ctx.sendJson(res, { error: "The set list was changed in the meantime.", conflict: true, revision }, 409);
+        this.ctx.sendJson(res, {
+            code: ApiErrorCode.SetListChanged,
+            error: this.ctx.errorText(ApiErrorCode.SetListChanged),
+            conflict: true,
+            revision,
+        }, 409);
     }
 }

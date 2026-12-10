@@ -989,8 +989,10 @@ export class App extends UIComponent<{}, IAppState> {
 
     private async checkBackendThenInitialize(): Promise<void> {
         let health: {
-            status: string; configLoaded: boolean; configError?: string;
-            initialized: boolean; hasUsers: boolean; dbStatus?: string; dbError?: string;
+            status: string; configLoaded: boolean;
+            configErrorCode?: string; configErrorParams?: Record<string, string | number>;
+            initialized: boolean; hasUsers: boolean;
+            dbStatus?: string; dbErrorCode?: string;
             engine?: string; host?: string; port?: number; database?: string;
         } | undefined;
 
@@ -1011,19 +1013,23 @@ export class App extends UIComponent<{}, IAppState> {
             await this.setStatePromise({ phase: AppPhase.Setup });
             await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Fatal,
-                configError: health.configError,
+                configErrorCode: health.configErrorCode,
+                configErrorParams: health.configErrorParams,
             });
 
             return;
         }
 
         if (health.status === "error") {
-            const { dbStatus, dbError: errorMsg, engine, host, port, database } = health;
+            const { dbStatus, dbErrorCode, engine, host, port, database } = health;
 
             if (dbStatus === "db_unreachable") {
                 const connectionInfo = `${engine}://${host}:${port ?? ""}/${database ?? ""}`;
+                const failure = dbErrorCode === undefined
+                    ? Messages.text("app.databaseUnreachable")
+                    : Messages.apiError(dbErrorCode);
                 this.setState({
-                    startupError: `${errorMsg ?? Messages.text("app.databaseUnreachable")}\n\n`
+                    startupError: `${failure}\n\n`
                         + `Connection: ${connectionInfo}\n`
                         + Messages.text("app.databaseUnreachableHint"),
                 });
@@ -1031,28 +1037,28 @@ export class App extends UIComponent<{}, IAppState> {
                 return;
             }
 
-            // Schema mismatch — fall through to the dbError path below.
+            // Schema mismatch — fall through to the db error path below.
         }
 
         if (!health.initialized) {
             await this.setStatePromise({ phase: AppPhase.Setup });
             await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Initialize,
-                dbError: health.dbError,
+                dbErrorCode: health.dbErrorCode,
             });
 
             // Setup completed — restart the health check.
             return this.checkBackendThenInitialize();
         }
 
-        if (health.dbError) {
+        if (health.dbErrorCode !== undefined) {
             // Pipeline: logout → setup dialog → confirmation → login → reset.
             await this.dataModel.logout();
             await this.setStatePromise({ phase: AppPhase.Setup });
 
             const setupResult = await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Reset,
-                dbError: health.dbError,
+                dbErrorCode: health.dbErrorCode,
             });
 
             if (setupResult !== "reset") {

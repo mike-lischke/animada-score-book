@@ -163,7 +163,7 @@ export class BackendDisconnectedDialog
 
             if (res.ok) {
                 const data = await res.json() as {
-                    status: string; initialized: boolean; dbStatus?: string; dbError?: string;
+                    status: string; initialized: boolean; dbStatus?: string; dbErrorCode?: string;
                 };
 
                 if (data.status === "ok" && data.initialized) {
@@ -174,10 +174,10 @@ export class BackendDisconnectedDialog
                 }
 
                 // The backend is reachable but the database is not — show a specific detail.
-                if (data.dbStatus === "db_unreachable" && data.dbError) {
+                if (data.dbStatus === "db_unreachable" && data.dbErrorCode !== undefined) {
                     this.setState({
                         phase: DisconnectPhase.Disconnected,
-                        errorDetail: data.dbError,
+                        errorDetail: Messages.apiError(data.dbErrorCode),
                     });
                     this.statusRef.current?.update(this.buildContent());
 

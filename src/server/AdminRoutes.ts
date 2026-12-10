@@ -7,6 +7,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { Auth, EntityType, isValidEntityType } from "./Auth.js";
 import type { IDbStatement } from "./database.js";
 import { DemoScores } from "./DemoScores.js";
@@ -22,7 +23,7 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -66,19 +67,13 @@ export class AdminRoutes {
         const authUser = this.ctx.getAuthUser(req);
 
         if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (!EmailConfirmation.isAvailable(this.ctx)) {
-            this.ctx.sendError(
-                res,
-                "Creating an account needs a mail account. Add the mail settings to backend-config.json and "
-                + "restart the backend.",
-                503,
-                "mailMissing",
-            );
+            this.ctx.sendError(res, ApiErrorCode.MailMissing, 503);
 
             return;
         }
@@ -88,7 +83,7 @@ export class AdminRoutes {
         const displayName = String(body.displayName ?? "").trim() || email;
 
         if (!Auth.isValidEmail(email)) {
-            this.ctx.sendError(res, "Please enter a valid email address.");
+            this.ctx.sendError(res, ApiErrorCode.InvalidEmail);
 
             return;
         }
@@ -99,7 +94,7 @@ export class AdminRoutes {
         );
 
         if ((existing[0]?.cnt ?? 0) > 0) {
-            this.ctx.sendError(res, "That email address is already registered.", 409);
+            this.ctx.sendError(res, ApiErrorCode.EmailAlreadyRegistered, 409);
 
             return;
         }
@@ -123,7 +118,7 @@ export class AdminRoutes {
         if (!sent) {
             // The account never existed without a confirmation link, so the failed attempt leaves nothing behind.
             await this.ctx.auth.adapter.execute("DELETE FROM users WHERE id = ?", [id]);
-            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+            this.ctx.sendError(res, ApiErrorCode.ConfirmationMailFailed, 502);
 
             return;
         }
@@ -143,19 +138,13 @@ export class AdminRoutes {
         const authUser = this.ctx.getAuthUser(req);
 
         if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (!EmailConfirmation.isAvailable(this.ctx)) {
-            this.ctx.sendError(
-                res,
-                "Sending a confirmation mail needs a mail account. Add the mail settings to backend-config.json and "
-                + "restart the backend.",
-                503,
-                "mailMissing",
-            );
+            this.ctx.sendError(res, ApiErrorCode.MailMissing, 503);
 
             return;
         }
@@ -164,7 +153,7 @@ export class AdminRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -177,14 +166,14 @@ export class AdminRoutes {
         );
 
         if (rows.length === 0) {
-            this.ctx.sendError(res, "That account does not exist any more.", 404);
+            this.ctx.sendError(res, ApiErrorCode.AccountMissing, 404);
 
             return;
         }
 
         const account = rows[0];
         if (account.emailVerified !== 0) {
-            this.ctx.sendError(res, "That email address is already confirmed.", 409);
+            this.ctx.sendError(res, ApiErrorCode.EmailAlreadyConfirmed, 409);
 
             return;
         }
@@ -198,7 +187,7 @@ export class AdminRoutes {
         });
 
         if (!sent) {
-            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+            this.ctx.sendError(res, ApiErrorCode.ConfirmationMailFailed, 502);
 
             return;
         }
@@ -210,7 +199,7 @@ export class AdminRoutes {
         const authUser = this.ctx.getAuthUser(req);
 
         if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -219,7 +208,7 @@ export class AdminRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -236,7 +225,7 @@ export class AdminRoutes {
             const password = String(body.password);
 
             if (password.length < 6) {
-                this.ctx.sendError(res, "Password must be at least 6 characters");
+                this.ctx.sendError(res, ApiErrorCode.PasswordTooShort, 400, { min: 6 });
 
                 return;
             }
@@ -246,7 +235,7 @@ export class AdminRoutes {
         }
 
         if (updates.length === 0) {
-            this.ctx.sendError(res, "No fields to update");
+            this.ctx.sendError(res, ApiErrorCode.NoFieldsToUpdate);
 
             return;
         }
@@ -265,7 +254,7 @@ export class AdminRoutes {
         const authUser = this.ctx.getAuthUser(req);
 
         if (!authUser || !(await this.ctx.auth.isUserInAdminGroup(authUser.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -274,7 +263,7 @@ export class AdminRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -287,7 +276,7 @@ export class AdminRoutes {
             );
 
             if ((adminCount[0]?.cnt ?? 0) <= 1) {
-                this.ctx.sendError(res, "Cannot delete the last admin user");
+                this.ctx.sendError(res, ApiErrorCode.LastAdminUser);
 
                 return;
             }
@@ -302,7 +291,7 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -348,7 +337,7 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -361,13 +350,13 @@ export class AdminRoutes {
         const adminId = body.adminId === undefined ? null : PortableIds.parsePortableId(body.adminId) ?? null;
 
         if (!name) {
-            this.ctx.sendError(res, "Group name required");
+            this.ctx.sendError(res, ApiErrorCode.NameRequired);
 
             return;
         }
 
         if (colorIndex === undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
         }
@@ -378,7 +367,7 @@ export class AdminRoutes {
         );
 
         if ((existing[0]?.cnt ?? 0) > 0) {
-            this.ctx.sendError(res, "Group name already exists");
+            this.ctx.sendError(res, ApiErrorCode.GroupNameTaken);
 
             return;
         }
@@ -406,7 +395,7 @@ export class AdminRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -417,7 +406,7 @@ export class AdminRoutes {
         );
 
         if (groupRow.length === 0) {
-            this.ctx.sendError(res, "Group not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.GroupNotFound, 404);
 
             return;
         }
@@ -425,7 +414,7 @@ export class AdminRoutes {
         const isGroupAdmin = groupRow[0].adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -436,7 +425,7 @@ export class AdminRoutes {
         );
 
         if (groupInfo[0]?.name === Auth.worldGroupName) {
-            this.ctx.sendError(res, "The World group cannot be edited.");
+            this.ctx.sendError(res, ApiErrorCode.WorldGroupImmutable);
 
             return;
         }
@@ -452,20 +441,20 @@ export class AdminRoutes {
             : body.adminId === null ? null : PortableIds.parsePortableId(body.adminId);
 
         if (body.adminId !== undefined && body.adminId !== null && adminId === undefined) {
-            this.ctx.sendError(res, "Invalid admin id");
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "adminId" });
 
             return;
         }
 
         if (colorIndex === undefined && body.colorIndex !== undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
         }
 
         if (adminId !== undefined) {
             if (!await this.ctx.auth.isUserInAdminGroup(user.userId)) {
-                this.ctx.sendError(res, "Only admins can change the group owner.", 403);
+                this.ctx.sendError(res, ApiErrorCode.GroupOwnerChangeRequiresAdmin, 403);
 
                 return;
             }
@@ -473,7 +462,7 @@ export class AdminRoutes {
 
         if (!name && description === undefined && colorIndex === undefined
             && password === undefined && adminId === undefined) {
-            this.ctx.sendError(res, "No fields to update");
+            this.ctx.sendError(res, ApiErrorCode.NoFieldsToUpdate);
 
             return;
         }
@@ -503,7 +492,7 @@ export class AdminRoutes {
             );
 
             if (groupInfo2[0]?.name === Auth.adminGroupName && password !== null) {
-                this.ctx.sendError(res, "Cannot set a shared password on the Admins group.");
+                this.ctx.sendError(res, ApiErrorCode.AdminsGroupPassword);
 
                 return;
             }
@@ -535,7 +524,7 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -544,7 +533,7 @@ export class AdminRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -555,7 +544,7 @@ export class AdminRoutes {
         );
 
         if (groupInfo[0]?.name === Auth.adminGroupName) {
-            this.ctx.sendError(res, "The Admins group cannot be deleted.");
+            this.ctx.sendError(res, ApiErrorCode.AdminsGroupNotDeletable);
 
             return;
         }
@@ -585,7 +574,7 @@ export class AdminRoutes {
         const isGroupAdmin = groupRow[0]?.adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -593,7 +582,7 @@ export class AdminRoutes {
         const userId = PortableIds.parsePortableId(body.userId);
 
         if (userId === undefined) {
-            this.ctx.sendError(res, "userId and groupId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "userId and groupId" });
 
             return;
         }
@@ -623,7 +612,7 @@ export class AdminRoutes {
         const isGroupAdmin = groupRow[0]?.adminId === user?.userId;
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId)) && !isGroupAdmin)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -631,7 +620,7 @@ export class AdminRoutes {
         const userId = PortableIds.parsePortableId(body.userId);
 
         if (userId === undefined) {
-            this.ctx.sendError(res, "userId and groupId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "userId and groupId" });
 
             return;
         }
@@ -648,7 +637,7 @@ export class AdminRoutes {
             );
 
             if ((adminCount[0]?.cnt ?? 0) <= 1) {
-                this.ctx.sendError(res, "Cannot remove the last admin user.");
+                this.ctx.sendError(res, ApiErrorCode.LastAdminUser);
 
                 return;
             }
@@ -669,7 +658,7 @@ export class AdminRoutes {
         const groupId = PortableIds.parsePortableId(url.searchParams.get("groupId"));
 
         if (groupId === undefined) {
-            this.ctx.sendError(res, "groupId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "groupId" });
 
             return;
         }
@@ -681,7 +670,7 @@ export class AdminRoutes {
         const isGroupAdmin = groupRow[0]?.adminId === authUser?.userId;
 
         if (!authUser || (!(await this.ctx.auth.isUserInAdminGroup(authUser.userId)) && !isGroupAdmin)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -714,13 +703,13 @@ export class AdminRoutes {
         const entityId = PortableIds.parsePortableId(entityIdStr);
 
         if (!entityType || entityId === undefined) {
-            this.ctx.sendError(res, "entityType and entityId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "entityType and entityId" });
 
             return;
         }
 
         if (!isValidEntityType(entityType)) {
-            this.ctx.sendError(res, `Invalid entityType: ${entityType}`);
+            this.ctx.sendError(res, ApiErrorCode.InvalidParameter, 400, { name: "entityType" });
 
             return;
         }
@@ -729,7 +718,7 @@ export class AdminRoutes {
 
         if (!user || (!(await this.ctx.auth.isUserInAdminGroup(user.userId))
             && resolvedOwner !== user.userId)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -752,7 +741,7 @@ export class AdminRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -762,7 +751,7 @@ export class AdminRoutes {
         const entityId = PortableIds.parsePortableId(body.entityId);
 
         if (!isValidEntityType(entityType) || entityId === undefined) {
-            this.ctx.sendError(res, "entityType and entityId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "entityType and entityId" });
 
             return;
         }
@@ -776,7 +765,7 @@ export class AdminRoutes {
             });
 
             if (sharesWorld) {
-                this.ctx.sendError(res, "A set list cannot be shared with the World group.", 400);
+                this.ctx.sendError(res, ApiErrorCode.WorldGroupSetList, 400);
 
                 return;
             }
@@ -786,7 +775,7 @@ export class AdminRoutes {
         const resolvedOwner = await this.ctx.auth.getExplicitOwner(entityType, entityId);
 
         if (!isAdmin && resolvedOwner !== user.userId) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -796,9 +785,7 @@ export class AdminRoutes {
         }
 
         if (entityType === EntityType.Score && await this.withdrawsDemoAccess(entityId, body.removeGroups)) {
-            this.ctx.sendError(res,
-                "This score is in the demo catalog, so everybody may read it. Remove its Demo tag to withdraw that.",
-                409);
+            this.ctx.sendError(res, ApiErrorCode.DemoScoreStaysReadable, 409);
 
             return;
         }
@@ -808,14 +795,17 @@ export class AdminRoutes {
             const row = await SetListAccess.find(this.ctx.auth.adapter, entityId);
 
             if (row === undefined) {
-                this.ctx.sendError(res, "Set list not found", 404);
+                this.ctx.sendError(res, ApiErrorCode.SetListNotFound, 404);
 
                 return;
             }
 
             if (revision !== undefined && revision !== row.revision) {
                 this.ctx.sendJson(res, {
-                    error: "The set list was changed in the meantime.", conflict: true, revision: row.revision,
+                    code: ApiErrorCode.SetListChanged,
+                    error: this.ctx.errorText(ApiErrorCode.SetListChanged),
+                    conflict: true,
+                    revision: row.revision,
                 }, 409);
 
                 return;
@@ -826,7 +816,7 @@ export class AdminRoutes {
             const newOwnerId = body.ownerId === null ? null : PortableIds.parsePortableId(body.ownerId);
 
             if (newOwnerId === undefined) {
-                this.ctx.sendError(res, "Invalid owner id");
+                this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "ownerId" });
 
                 return;
             }
@@ -915,14 +905,14 @@ export class AdminRoutes {
         );
 
         if (existing.length !== groupIds.length) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return false;
         }
 
         const entry = await SetListAccess.load(this.ctx.auth.adapter, listId);
         if (entry === undefined) {
-            this.ctx.sendError(res, "Set list not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.SetListNotFound, 404);
 
             return false;
         }
@@ -930,7 +920,7 @@ export class AdminRoutes {
         const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, entry.tag.name, groupIds,
             listId);
         if (conflicting !== undefined) {
-            this.ctx.sendError(res, `The group "${conflicting}" already holds a set list with that name.`, 409);
+            this.ctx.sendError(res, ApiErrorCode.GroupSetListNameTaken, 409, { group: conflicting });
 
             return false;
         }

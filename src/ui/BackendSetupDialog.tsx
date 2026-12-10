@@ -66,9 +66,10 @@ interface IBackendSetupDialogState {
 interface IHealthResponse {
     status: string;
     configLoaded: boolean;
-    configError?: string;
+    configErrorCode?: string;
+    configErrorParams?: Record<string, string | number>;
     initialized: boolean;
-    dbError?: string;
+    dbErrorCode?: string;
     engine: string;
     host: string;
     port: number;
@@ -101,19 +102,26 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
      *
      * @param options The dialog configuration.
      * @param options.mode The job the dialog has to do.
-     * @param options.configError Why the configuration is unusable.
-     * @param options.dbError The database problem to show.
+     * @param options.configErrorCode Why the configuration is unusable.
+     * @param options.configErrorParams The values the message of that code interpolates.
+     * @param options.dbErrorCode The database problem to show.
      *
      * @returns "reset" when the user asks for a database reset, "done" otherwise.
      */
     public async show(options: {
-        mode: BackendSetupMode; configError?: string; dbError?: string;
+        mode: BackendSetupMode;
+        configErrorCode?: string;
+        configErrorParams?: Record<string, string | number>;
+        dbErrorCode?: string;
     }): Promise<"done" | "reset"> {
+        const message = BackendSetupDialog.messageOf(options.configErrorCode, options.configErrorParams)
+            ?? BackendSetupDialog.messageOf(options.dbErrorCode);
+
         this.signal = new Semaphore<"done" | "reset">();
         this.setState({
             mode: options.mode,
             phase: BackendSetupState.Loading,
-            errorMessage: options.configError ?? options.dbError ?? "",
+            errorMessage: message ?? "",
         }, () => {
             this.dialogRef.current?.open();
             void this.checkBackendStatus();
@@ -144,6 +152,16 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
                 </Container>
             </Dialog>
         );
+    }
+
+    /**
+     * @param code The reason a health answer stated, if it stated one.
+     * @param params The values its message interpolates.
+     *
+     * @returns The text of that reason, or undefined when the answer named none.
+     */
+    private static messageOf(code?: string, params?: Record<string, string | number>): string | undefined {
+        return code === undefined ? undefined : Messages.apiError(code, params);
     }
 
     private renderContent(): ComponentChild {
@@ -345,7 +363,9 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
                 host: data.host,
                 port: data.port > 0 ? String(data.port) : "",
                 database: data.database,
-                errorMessage: data.configError ?? data.dbError ?? "",
+                errorMessage: BackendSetupDialog.messageOf(data.configErrorCode, data.configErrorParams)
+                    ?? BackendSetupDialog.messageOf(data.dbErrorCode)
+                    ?? "",
             });
         } catch {
             this.setState({ phase: BackendSetupState.Error, errorMessage: Messages.text("setup.backendUnreachable") });
@@ -363,11 +383,14 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
             });
 
             if (!res.ok) {
-                const data = await res.json() as { error?: string; };
+                const data = await res.json() as {
+                    error?: string; code?: string; params?: Record<string, string | number>;
+                };
+                const failure = data.code === undefined ? data.error : Messages.apiError(data.code, data.params);
 
                 this.setState({
                     phase: BackendSetupState.Ready,
-                    errorMessage: data.error ?? Messages.text("setup.initFailed"),
+                    errorMessage: failure ?? Messages.text("setup.initFailed"),
                 });
 
                 return;
@@ -384,5 +407,4 @@ export class BackendSetupDialog extends UIComponent<IBackendSetupDialogPropertie
             void this.checkBackendStatus();
         });
     };
-
 }

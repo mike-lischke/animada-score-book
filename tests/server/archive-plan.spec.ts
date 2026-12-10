@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
     Archive, ArchiveSection, type IArchiveDocument, type IArchiveInput, type IArchiveSections,
 } from "../../src/server/archive/Archive.js";
-import { ArchiveErrorCode } from "../../src/server/archive/ArchiveFormatError.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
 import { ArchivePlan, ArchiveOperation, type IArchivePlan } from "../../src/server/archive/ArchivePlan.js";
 import { ArchiveRoutes } from "../../src/server/archive/ArchiveRoutes.js";
 import { ArchiveValidation } from "../../src/server/archive/ArchiveValidation.js";
@@ -650,9 +650,9 @@ describe("Archive preview route", () => {
         }, adminUserId), malformed.res);
 
         expect(missing.captured.status).toBe(400);
-        expect((missing.captured.body as { code: number; }).code).toBe(ArchiveErrorCode.MissingArchive);
+        expect((missing.captured.body as { code: string; }).code).toBe(ApiErrorCode.ArchiveMissing);
         expect(malformed.captured.status).toBe(400);
-        expect((malformed.captured.body as { code: number; }).code).toBe(ArchiveErrorCode.InvalidSelection);
+        expect((malformed.captured.body as { code: string; }).code).toBe(ApiErrorCode.ArchiveInvalidSelection);
     });
 
     it("offers the mapping targets to an administrator only", async () => {

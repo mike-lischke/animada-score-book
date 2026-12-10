@@ -5,11 +5,12 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
+import { ApiErrorCode } from "../../core/types/api.js";
 import { type ITokenPayload } from "../Auth.js";
 import { type RequestContext } from "../RequestContext.js";
 import { Archive } from "./Archive.js";
 import { ArchiveApply, ArchivePlanBlockedError } from "./ArchiveApply.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "./ArchiveFormatError.js";
+import { ArchiveFormatError } from "./ArchiveFormatError.js";
 import { ArchiveExport } from "./ArchiveExport.js";
 import { ArchivePlan } from "./ArchivePlan.js";
 
@@ -105,7 +106,7 @@ export class ArchiveRoutes {
         }
 
         if (typeof body.planDigest !== "string" || body.planDigest === "") {
-            this.ctx.sendError(res, "The request does not confirm a plan.", 400, ArchiveErrorCode.MissingPlan);
+            this.ctx.sendError(res, ApiErrorCode.ArchiveMissingPlan);
 
             return;
         }
@@ -143,8 +144,8 @@ export class ArchiveRoutes {
     private static reportError(ctx: RequestContext, res: ServerResponse, error: unknown): void {
         if (error instanceof ArchivePlanBlockedError) {
             ctx.sendJson(res, {
-                error: error.message,
-                code: ArchiveErrorCode.PlanBlocked,
+                error: ctx.errorText(ApiErrorCode.ArchivePlanBlocked),
+                code: ApiErrorCode.ArchivePlanBlocked,
                 blockers: error.blockers,
             }, 409);
 
@@ -152,7 +153,7 @@ export class ArchiveRoutes {
         }
 
         if (error instanceof ArchiveFormatError) {
-            ctx.sendError(res, error.message, ArchiveRoutes.statusOf(error), error.code);
+            ctx.sendError(res, error.code, ArchiveRoutes.statusOf(error));
 
             return;
         }
@@ -162,20 +163,20 @@ export class ArchiveRoutes {
 
     private static statusOf(error: ArchiveFormatError): number {
         switch (error.code) {
-            case ArchiveErrorCode.TooLarge: {
+            case ApiErrorCode.ArchiveTooLarge: {
                 return 413;
             }
 
-            case ArchiveErrorCode.PlanBlocked:
-            case ArchiveErrorCode.StalePlan:
-            case ArchiveErrorCode.RestoreBusy: {
+            case ApiErrorCode.ArchivePlanBlocked:
+            case ApiErrorCode.ArchiveStalePlan:
+            case ApiErrorCode.ArchiveRestoreBusy: {
                 return 409;
             }
 
-            case ArchiveErrorCode.MissingArchive:
-            case ArchiveErrorCode.MissingPlan:
-            case ArchiveErrorCode.InvalidSelection:
-            case ArchiveErrorCode.InvalidMapping: {
+            case ApiErrorCode.ArchiveMissing:
+            case ApiErrorCode.ArchiveMissingPlan:
+            case ApiErrorCode.ArchiveInvalidSelection:
+            case ApiErrorCode.ArchiveInvalidMapping: {
                 return 400;
             }
 
@@ -191,13 +192,15 @@ export class ArchiveRoutes {
         try {
             body = await this.ctx.readJsonBody(req, Archive.maxArchiveBytes + (1024 * 1024));
         } catch (e) {
-            this.ctx.sendError(res, String(e), 400, ArchiveErrorCode.MissingArchive);
+            // The parser text stays in the log; the client gets the code it can translate.
+            console.warn("The archive request body could not be read:", e);
+            this.ctx.sendError(res, ApiErrorCode.ArchiveMissing);
 
             return undefined;
         }
 
         if (body.archive === undefined) {
-            this.ctx.sendError(res, "The request carries no archive.", 400, ArchiveErrorCode.MissingArchive);
+            this.ctx.sendError(res, ApiErrorCode.ArchiveMissing);
 
             return undefined;
         }
@@ -209,7 +212,7 @@ export class ArchiveRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return undefined;
         }

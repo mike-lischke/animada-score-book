@@ -458,7 +458,11 @@ the generic code from 3.2.
    those two values are frozen.
 5. **Phase 6** edits the three translations against the finished English catalog and checks the layout in the
    dialogs named in 1.1, which hold the longest strings.
-6. **Phase 7** adds a test that every `ApiErrorCode` and every catalog key exists in English, that no `sendError`
+6. **Phase 7** gives the catalogs their own spell check. `cspell.json` gains an `overrides` block for
+   `src/i18n/catalogs/*.ts` that adds the German and Portuguese dictionaries and words, so only those files are
+   checked in those languages while the project dictionary stays English. The `cspell: disable` headers in the
+   catalogs go away with it.
+7. **Phase 8** adds a test that every `ApiErrorCode` and every catalog key exists in English, that no `sendError`
    call passes a literal text, and that the website's known-code list is a subset of the enum.
 
 ## 6. Open points

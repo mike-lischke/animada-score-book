@@ -9,6 +9,8 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 import { describe, expect, it } from "vitest";
 
 import { builtInTagIds } from "../../src/core/BuiltInIds.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import { PortableIds, type PortableId } from "../../src/supplement/PortableIds.js";
 import { setListEntryNoteLimit } from "../../src/core/DatabaseTypes.js";
 import { Auth, EntityType } from "../../src/server/Auth.js";
@@ -136,7 +138,20 @@ describe("score routes — saving", () => {
         }, userId), res);
 
         expect(captured.status).toBe(404);
-        expect(captured.body).toEqual({ error: "Score not found" });
+        expect(captured.body).toMatchObject({ code: ApiErrorCode.ScoreNotFound });
+    });
+
+    it("states the code and its English text together", async () => {
+        const { scores } = setup();
+        const { res, captured } = createResponse();
+
+        await scores.handleUpdateScore(createRequest({
+            id: testPortableId(999), content: "{}", token: "former-lock",
+        }, memberUserId), res);
+
+        const body = captured.body as { code?: string; error?: string; };
+        expect(Object.values(ApiErrorCode)).toContain(body.code);
+        expect(body.error).toBe(Messages.apiError(body.code));
     });
 
     it("still refuses a caller without write permission on an existing score", async () => {

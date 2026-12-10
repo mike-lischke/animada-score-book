@@ -3,8 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { ApiErrorCode } from "../core/types/api.js";
 import { Language, Languages } from "./Language.js";
+import { apiErrorKeyOf } from "./apiErrorKeys.js";
 import { brazilianPortugueseMessages } from "./catalogs/pt-BR.js";
 import { englishMessages, type MessageKey } from "./catalogs/en.js";
 import { germanMessages } from "./catalogs/de.js";
@@ -92,11 +92,14 @@ export class Messages {
 
     /**
      * @param code The reason the backend stated for a refused request, if it stated one.
+     * @param params The values the message of the code interpolates.
      *
      * @returns The text for that reason, or a generic message for a code this build does not know.
      */
-    public static apiError(code?: string): string {
-        return Messages.text(Messages.apiErrorKey(code));
+    public static apiError(code?: string, params?: MessageParams): string {
+        const key = Messages.apiErrorKey(code);
+
+        return params === undefined ? Messages.text(key) : Messages.format(key, params);
     }
 
     /**
@@ -162,14 +165,6 @@ export class Messages {
     }
 
     private static apiErrorKey(code?: string): MessageKey {
-        switch (code) {
-            case ApiErrorCode.InvalidCredentials: {
-                return "error.invalidCredentials";
-            }
-
-            default: {
-                return "error.generic";
-            }
-        }
+        return code === undefined ? "error.generic" : apiErrorKeyOf(code) ?? "error.generic";
     }
 }
