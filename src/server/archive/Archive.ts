@@ -5,8 +5,9 @@
 
 import { createHash } from "node:crypto";
 
+import { ApiErrorCode } from "../../core/types/api.js";
 import { PortableIds, type PortableId } from "../../supplement/PortableIds.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "./ArchiveFormatError.js";
+import { ArchiveFormatError } from "./ArchiveFormatError.js";
 
 /**
  * The domain areas an archive declares, one entry per area rather than one per SQL table.
@@ -201,7 +202,7 @@ export class Archive {
     public static build(input: IArchiveInput): IArchiveDocument {
         const sections = Archive.sortSections(input.sections);
         if (Number.isNaN(Date.parse(input.createdAt))) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidManifest, "The archive has no valid timestamp.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidManifest, "The archive has no valid timestamp.");
         }
 
         const sectionInfos = Archive.readSectionNames().map((name) => {
@@ -268,7 +269,7 @@ export class Archive {
         try {
             value = JSON.parse(text);
         } catch {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidJson, "The archive is not valid JSON.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidJson, "The archive is not valid JSON.");
         }
 
         return Archive.read(value);
@@ -285,20 +286,20 @@ export class Archive {
     public static read(value: unknown): IArchiveDocument {
         const document = asRecord(value);
         if (document === undefined) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidManifest, "The archive is not a JSON object.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidManifest, "The archive is not a JSON object.");
         }
 
         Archive.assertOnlyKeys(document, documentKeys, "archive");
         if (document.format !== Archive.format) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.UnsupportedFormat, "The document is not an Animada Score Book archive.",
+                ApiErrorCode.ArchiveUnsupportedFormat, "The document is not an Animada Score Book archive.",
             );
         }
 
         const version = document.formatVersion;
         if (typeof version !== "number" || !Archive.readableFormatVersions.has(version)) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.UnsupportedVersion,
+                ApiErrorCode.ArchiveUnsupportedVersion,
                 `This build does not read archive format version ${String(version)}.`,
             );
         }
@@ -399,7 +400,7 @@ export class Archive {
         const bytes = Buffer.byteLength(text, "utf-8");
         if (bytes > Archive.maxArchiveBytes) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.TooLarge,
+                ApiErrorCode.ArchiveTooLarge,
                 `The archive exceeds the size limit of ${Archive.maxArchiveBytes} bytes.`,
             );
         }
@@ -408,7 +409,7 @@ export class Archive {
     private static assertSectionSize(name: ArchiveSection, count: number): void {
         if (count > Archive.maxSectionRecords) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.TooLarge,
+                ApiErrorCode.ArchiveTooLarge,
                 `The section "${name}" exceeds the limit of ${Archive.maxSectionRecords} records.`,
             );
         }
@@ -418,7 +419,7 @@ export class Archive {
         for (const key of Object.keys(record)) {
             if (!allowed.has(key)) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.InvalidManifest,
+                    ApiErrorCode.ArchiveInvalidManifest,
                     `The ${what} carries the unsupported field "${key}".`,
                 );
             }
@@ -429,7 +430,7 @@ export class Archive {
         const generator = asRecord(value);
         if (generator === undefined || typeof generator.name !== "string" || typeof generator.version !== "string") {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.InvalidManifest, "The archive does not name its generator.",
+                ApiErrorCode.ArchiveInvalidManifest, "The archive does not name its generator.",
             );
         }
 
@@ -439,7 +440,7 @@ export class Archive {
     private static readCreatedAt(value: unknown): string {
         if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.InvalidManifest, "The archive has no valid timestamp.",
+                ApiErrorCode.ArchiveInvalidManifest, "The archive has no valid timestamp.",
             );
         }
 
@@ -449,7 +450,7 @@ export class Archive {
     private static readManifest(value: unknown): IArchiveManifest {
         const manifest = asRecord(value);
         if (manifest === undefined || !Array.isArray(manifest.sections)) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidManifest, "The archive has no valid manifest.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidManifest, "The archive has no valid manifest.");
         }
 
         Archive.assertOnlyKeys(manifest, manifestKeys, "manifest");
@@ -461,7 +462,7 @@ export class Archive {
         for (const section of sections) {
             if (declared.has(section.name)) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.InvalidManifest, `The manifest declares "${section.name}" twice.`,
+                    ApiErrorCode.ArchiveInvalidManifest, `The manifest declares "${section.name}" twice.`,
                 );
             }
 
@@ -470,7 +471,7 @@ export class Archive {
 
         if (sections.length !== archiveSectionValues.length) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.InvalidManifest, "The manifest does not declare every archive section.",
+                ApiErrorCode.ArchiveInvalidManifest, "The manifest does not declare every archive section.",
             );
         }
 
@@ -490,7 +491,7 @@ export class Archive {
         if (!isChecksum(checksum) || !isArchiveSection(name)
             || typeof count !== "number" || !Number.isInteger(count) || count < 0) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.InvalidManifest, "The manifest holds an invalid section declaration.",
+                ApiErrorCode.ArchiveInvalidManifest, "The manifest holds an invalid section declaration.",
             );
         }
 
@@ -502,7 +503,7 @@ export class Archive {
     private static readDependencyList(value: unknown, what: string): IArchiveExternalDependency[] {
         if (!Array.isArray(value)) {
             throw new ArchiveFormatError(
-                ArchiveErrorCode.InvalidManifest, `The manifest does not list its ${what}.`,
+                ApiErrorCode.ArchiveInvalidManifest, `The manifest does not list its ${what}.`,
             );
         }
 
@@ -511,7 +512,7 @@ export class Archive {
             if (record === undefined || typeof record.kind !== "string" || typeof record.detail !== "string"
                 || (record.objectId !== undefined && !PortableIds.isPortableId(record.objectId))) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.InvalidManifest, `The manifest holds an invalid ${what} entry.`,
+                    ApiErrorCode.ArchiveInvalidManifest, `The manifest holds an invalid ${what} entry.`,
                 );
             }
 
@@ -527,13 +528,13 @@ export class Archive {
     private static readSections(value: unknown, declared: IArchiveSectionInfo[]): IArchiveSections {
         const sections = asRecord(value);
         if (sections === undefined) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidManifest, "The archive carries no sections.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidManifest, "The archive carries no sections.");
         }
 
         for (const key of Object.keys(sections)) {
             if (!isArchiveSection(key)) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.InvalidManifest,
+                    ApiErrorCode.ArchiveInvalidManifest,
                     `The archive carries the unsupported section "${key}". Accounts, memberships and media cannot be `
                     + "restored from an archive.",
                 );
@@ -545,14 +546,14 @@ export class Archive {
             const records = sections[info.name];
             if (!Array.isArray(records) || records.length !== info.count) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.InvalidManifest,
+                    ApiErrorCode.ArchiveInvalidManifest,
                     `The section "${info.name}" does not match its manifest entry.`,
                 );
             }
 
             if (Archive.sha256(Archive.canonicalJson(records)) !== info.sha256) {
                 throw new ArchiveFormatError(
-                    ArchiveErrorCode.ChecksumMismatch,
+                    ApiErrorCode.ArchiveChecksumMismatch,
                     `The section "${info.name}" does not match its checksum.`,
                 );
             }

@@ -14,6 +14,7 @@ import { Label } from "../components/ui/framework/Label.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
+import { Messages } from "../i18n/Messages.js";
 import { ConfirmationReloadResult, EmailConfirmationDialog } from "./EmailConfirmationDialog.js";
 
 interface IAdminSetupDialogState {
@@ -111,7 +112,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                 id="admin-setup-create"
                 type="button"
                 key="create"
-                caption="Finish Installation"
+                caption={Messages.text("setup.finishInstallation")}
                 isDefault
                 disabled={loading}
                 onClick={this.handleCreateClick}
@@ -122,7 +123,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
             <Dialog
                 ref={this.dialogRef}
                 id="adminSetupDialog"
-                caption="Finish Installation"
+                caption={Messages.text("setup.finishInstallation")}
                 icon={<Icon src={UIIcon.Rocket} />}
                 onClose={this.handleClose}
                 actions={actions}
@@ -165,7 +166,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
         return (
             <>
                 <Label
-                    caption="Admin User"
+                    caption={Messages.text("setup.adminUser")}
                     className="font-semibold"
                     style={{ marginTop: "4px", marginBottom: "4px" }}
                 />
@@ -178,7 +179,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                     >
                         <Label
                             className="form-row-label"
-                            caption="Email"
+                            caption={Messages.text("admin.email")}
                             style={{ minWidth: "100px" }}
                         />
                         <Input
@@ -201,13 +202,13 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                     >
                         <Label
                             className="form-row-label"
-                            caption="Password"
+                            caption={Messages.text("admin.password")}
                             style={{ minWidth: "100px" }}
                         />
                         <Input
                             id="admin-password"
                             value={password}
-                            placeholder="At least 6 characters"
+                            placeholder={Messages.text("admin.minSixCharacters")}
                             password
                             showPasswordToggle
                             autoComplete
@@ -225,13 +226,13 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                     >
                         <Label
                             className="form-row-label"
-                            caption="Confirm"
+                            caption={Messages.text("setup.confirm")}
                             style={{ minWidth: "100px" }}
                         />
                         <Input
                             id="admin-confirm"
                             value={confirmPassword}
-                            placeholder="Repeat the password"
+                            placeholder={Messages.text("setup.repeatPassword")}
                             password
                             showPasswordToggle
                             autoComplete
@@ -249,13 +250,13 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                     >
                         <Label
                             className="form-row-label"
-                            caption="Display Name"
+                            caption={Messages.text("admin.displayName")}
                             style={{ minWidth: "100px" }}
                         />
                         <Input
                             id="admin-display"
                             value={displayName}
-                            placeholder="Administrator"
+                            placeholder={Messages.text("setup.adminPlaceholder")}
                             autoComplete
                             disabled={loading}
                             style={{ padding: "3px" }}
@@ -265,7 +266,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                 </Container>
 
                 <Label
-                    caption="Initial Group"
+                    caption={Messages.text("setup.initialGroup")}
                     className="font-semibold"
                     style={{ marginTop: "12px", marginBottom: "4px" }}
                 />
@@ -278,14 +279,14 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
                     >
                         <Label
                             className="form-row-label"
-                            caption="Group Name"
+                            caption={Messages.text("setup.groupName")}
                             style={{ minWidth: "100px" }}
                         />
                         <Input
                             id="admin-group"
                             innerRef={this.groupNameRef}
                             value={groupName}
-                            placeholder="My first group"
+                            placeholder={Messages.text("setup.firstGroupPlaceholder")}
                             autoComplete
                             disabled={loading}
                             style={{ padding: "3px" }}
@@ -384,31 +385,31 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
         }
 
         if (!email.trim() || !password) {
-            this.setState({ errorMessage: "Email address and password are required." });
+            this.setState({ errorMessage: Messages.text("setup.credentialsRequired") });
 
             return;
         }
 
         if (!AdminSetupDialog.looksLikeEmail(email.trim())) {
-            this.setState({ errorMessage: "Please enter a valid email address." });
+            this.setState({ errorMessage: Messages.text("admin.invalidEmail") });
 
             return;
         }
 
         if (password.length < 6) {
-            this.setState({ errorMessage: "Password must be at least 6 characters." });
+            this.setState({ errorMessage: Messages.text("admin.passwordTooShort") });
 
             return;
         }
 
         if (password !== confirmPassword) {
-            this.setState({ errorMessage: "Passwords do not match." });
+            this.setState({ errorMessage: Messages.text("setup.passwordsDiffer") });
 
             return;
         }
 
         if (groupName.length > 0 && !groupName.trim()) {
-            this.setState({ errorMessage: "Group name must not be only whitespace." });
+            this.setState({ errorMessage: Messages.text("setup.groupNameBlank") });
 
             return;
         }
@@ -432,7 +433,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
 
             this.setState({
                 loading: false,
-                errorMessage: data.error ?? "Failed to start the installation.",
+                errorMessage: data.error ?? Messages.text("setup.installFailed"),
             });
 
             return;
@@ -441,7 +442,7 @@ export class AdminSetupDialog extends UIComponent<IAdminSetupDialogProperties, I
         this.setState({
             loading: false,
             pendingEmail: address,
-            notice: pendingEmail === "" ? "" : "A new confirmation link was sent.",
+            notice: pendingEmail === "" ? "" : Messages.text("setup.newLinkSent"),
         }, () => {
             if (pendingEmail === "") {
                 this.openCurrentDialog();

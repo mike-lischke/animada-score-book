@@ -6,6 +6,7 @@
 import { ComponentChild, createRef } from "preact";
 
 import type { IScoreCreationSettings } from "../../../core/AppStorage.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Semaphore } from "../../../supplement/Semaphore.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -140,20 +141,20 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
         return (
             <Dialog
                 ref={this.dialogRef}
-                caption="New Song"
+                caption={Messages.text("newScore.title")}
                 icon={<Icon src={UIIcon.Music} />}
                 actions={[
                     <Button
                         id="accept"
                         key="accept"
-                        caption="Create"
+                        caption={Messages.text("action.create")}
                         isDefault
                         onClick={this.handleButtonClick}
                     />,
                     <Button
                         id="cancel"
                         key="cancel"
-                        caption="Cancel"
+                        caption={Messages.text("action.cancel")}
                         onClick={this.handleButtonClick}
                     />,
                 ]}
@@ -169,11 +170,11 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Title" style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.titleLabel")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreTitle"
                             value={title}
-                            placeholder="Untitled Arrangement"
+                            placeholder={Messages.text("common.untitledScore")}
                             autoFocus
                             style={{ flex: 1 }}
                             onChange={this.handleTitleChange}
@@ -185,7 +186,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Time Signature" style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.timeSignature")} style={{ minWidth: "120px" }} />
                         <select
                             id="newScoreTimeSignature"
                             className="du-select du-select-bordered du-select-sm"
@@ -200,7 +201,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Bars" style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.bars")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreBars"
                             value={barCount}
@@ -214,7 +215,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Tempo (BPM)" style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.tempo")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreTempo"
                             value={tempo}
@@ -223,7 +224,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                             onConfirm={this.handleInputConfirm}
                         />
                     </Container>
-                    <Label caption="Instruments" />
+                    <Label caption={Messages.text("newScore.instruments")} />
                     <Container
                         orientation={Orientation.TopDown}
                         className="selectionDialogList"
@@ -237,12 +238,12 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         style={{ gap: "8px", justifyContent: "flex-end" }}
                     >
                         <Button
-                            caption="Select All"
+                            caption={Messages.text("newScore.selectAll")}
                             className="du-btn-sm"
                             onClick={this.handleSelectAll}
                         />
                         <Button
-                            caption="Unselect All"
+                            caption={Messages.text("newScore.unselectAll")}
                             className="du-btn-sm"
                             onClick={this.handleUnselectAll}
                         />
@@ -360,7 +361,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
 
         this.signal?.notify({
             closure: DialogResponseClosure.Accept,
-            title: title.trim() || "Untitled Arrangement",
+            title: title.trim() || Messages.text("common.untitledScore"),
             timeSignature,
             pulse: signature?.pulse ?? "1/4",
             barCount: this.parsePositiveInteger(barCount, 1),

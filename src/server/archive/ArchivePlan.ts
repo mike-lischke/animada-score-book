@@ -10,7 +10,8 @@ import type { DbRead, DbRow, IDatabaseAdapter } from "../database.js";
 import {
     Archive, ArchiveSection, type IArchiveDocument, type IArchiveGrant, type IArchiveScoreTag,
 } from "./Archive.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "./ArchiveFormatError.js";
+import { ApiErrorCode } from "../../core/types/api.js";
+import { ArchiveFormatError } from "./ArchiveFormatError.js";
 import { ArchiveValidation, type IArchiveIssue, type IArchiveModel } from "./ArchiveValidation.js";
 
 /** What the planner will do with one archived object. */
@@ -347,20 +348,20 @@ export class ArchivePlan {
 
         const record = asRecord(value);
         if (record === undefined) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidSelection, "The selection is not an object.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidSelection, "The selection is not an object.");
         }
 
         const selection: IArchiveSelection = { sections: [], objects: [] };
 
         if (record.sections !== undefined) {
             if (!Array.isArray(record.sections)) {
-                throw new ArchiveFormatError(ArchiveErrorCode.InvalidSelection,
+                throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidSelection,
                     "The selected sections are not a list.");
             }
 
             for (const section of record.sections) {
                 if (!isSelectableSection(section)) {
-                    throw new ArchiveFormatError(ArchiveErrorCode.InvalidSelection,
+                    throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidSelection,
                         "Relationship rows cannot be selected directly; select their objects instead.");
                 }
 
@@ -372,7 +373,7 @@ export class ArchivePlan {
 
         if (record.objects !== undefined) {
             if (!Array.isArray(record.objects)) {
-                throw new ArchiveFormatError(ArchiveErrorCode.InvalidSelection,
+                throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidSelection,
                     "The selected objects are not a list.");
             }
 
@@ -381,7 +382,7 @@ export class ArchivePlan {
                 const section = entry?.section;
                 const id = entry?.id;
                 if (!isSelectableSection(section) || !PortableIds.isPortableId(id)) {
-                    throw new ArchiveFormatError(ArchiveErrorCode.InvalidSelection,
+                    throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidSelection,
                         "A selected object needs a selectable section and a portable ID.");
                 }
 
@@ -410,7 +411,7 @@ export class ArchivePlan {
         }
 
         if (!Array.isArray(value)) {
-            throw new ArchiveFormatError(ArchiveErrorCode.InvalidMapping, "The mappings are not a list.");
+            throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidMapping, "The mappings are not a list.");
         }
 
         const mappings: IArchiveMapping[] = [];
@@ -425,7 +426,7 @@ export class ArchivePlan {
 
             if ((section !== ArchiveSection.Groups && section !== ArchiveSection.Tags)
                 || !PortableIds.isPortableId(archiveId) || !PortableIds.isPortableId(targetId)) {
-                throw new ArchiveFormatError(ArchiveErrorCode.InvalidMapping,
+                throw new ArchiveFormatError(ApiErrorCode.ArchiveInvalidMapping,
                     "A mapping binds an archived group or tag to an existing group or tag.");
             }
 

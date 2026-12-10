@@ -13,6 +13,7 @@ import type { ISmuflFontChoice, SmuflFontLoader } from "../../src/core/smufl/Smu
 import { SmuflFontFormat } from "../../src/core/smufl/SmuflFonts.js";
 import { SmuflGlyph, SmuflGlyphs } from "../../src/core/smufl/SmuflGlyphs.js";
 import * as utils from "../../src/core/utils.js";
+import { Language } from "../../src/i18n/Language.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 import { SettingsDialog } from "../../src/ui/SettingsDialog.js";
 import { requireCurrent } from "../unit-test-helpers.js";
@@ -31,6 +32,11 @@ class TestableSettingsDialog extends SettingsDialog {
     public testSelectFont(id: string): Promise<void> {
         // @ts-expect-error, because we are accessing a private method.
         return this.selectFont(id);
+    }
+
+    public testSelectLanguage(language?: Language): void {
+        // @ts-expect-error, because we are accessing a private method.
+        this.selectLanguage(language);
     }
 
     public testFontInfoEnter(): void {
@@ -349,6 +355,36 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
         expect(info?.textContent).toContain("https://example.com/bravura");
     });
 
+    it("keeps a picked language as the pending setting and publishes it at once", async () => {
+        const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
+
+        const dialog = createDialog(createFontLoader(fontChoices).loader);
+        dialog.testSelectLanguage(Language.BrazilianPortuguese);
+
+        await waitFor(() => {
+            expect(dialog.state.currentSettings.language).toBe(Language.BrazilianPortuguese);
+        });
+        expect(executeSpy).toHaveBeenCalledWith("settingsChanged", expect.objectContaining({ language: "pt-BR" }));
+    });
+
+    it("puts the language back to the browser's choice", async () => {
+        const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
+
+        const dialog = createDialog(createFontLoader(fontChoices).loader);
+        dialog.state = {
+            currentSettings: { language: "de" },
+            previousSettings: {},
+            fontChoices: [],
+        };
+
+        dialog.testSelectLanguage();
+
+        await waitFor(() => {
+            expect(dialog.state.currentSettings).not.toHaveProperty("language");
+        });
+        expect(executeSpy).toHaveBeenCalledWith("settingsChanged", dialog.state.currentSettings);
+    });
+
     it("switches the font when one is picked and keeps it as the pending setting", async () => {
         const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
         const { loader, select } = createFontLoader(fontChoices);
@@ -370,7 +406,7 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
         await dialog.testSelectFont("vanished");
 
         expect(dialog.state.currentSettings.musicFont).toBeUndefined();
-        expect(executeSpy).toHaveBeenCalledWith("showError", "The selected music font could not be loaded.");
+        expect(executeSpy).toHaveBeenCalledWith("showError", { key: "notice.musicFontLoadFailed" });
     });
 
     it("puts the previewed font back when the dialog is cancelled", async () => {

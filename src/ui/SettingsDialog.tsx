@@ -24,6 +24,8 @@ import { AppStorage, type IUISettings } from "../core/AppStorage.js";
 import { SmuflGlyph } from "../core/smufl/SmuflGlyphs.js";
 import type { ISmuflFontChoice, SmuflFontLoader } from "../core/smufl/SmuflFontLoader.js";
 import { clampValue } from "../core/utils.js";
+import { Languages, type Language } from "../i18n/Language.js";
+import { Messages } from "../i18n/Messages.js";
 import { requisitions } from "../supplement/Requisitions.js";
 
 /** The staff space the font samples are drawn with, which sets their size. */
@@ -111,7 +113,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         const themeItems: IDropdownItem[] = [];
 
         themeItems.push({
-            label: "Auto",
+            label: Messages.text("settings.themeAuto"),
             onClick: () => {
                 currentSettings.theme = "Auto";
                 this.setState({ currentSettings }, () => {
@@ -147,27 +149,30 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
 
         const currentViewerZoom = currentSettings.viewSettings?.arrangementViewSettings?.zoomLevel ?? 100;
         const musicFontRow = this.renderMusicFontRow();
+        const languageRow = this.renderLanguageRow();
 
         return (
             <Dialog
                 ref={this.dialogRef}
                 id="settingsDialog"
-                caption="Settings"
+                caption={Messages.text("settings.title")}
                 icon={<Icon src={UIIcon.Gear} />}
                 onClose={this.handleClose}
                 actions={[
-                    <Button id="settings-button-cancel" value="cancel" caption="Cancel" />,
-                    <Button id="settings-button-save" value="save" caption="Save" />
+                    <Button id="settings-button-cancel" value="cancel" caption={Messages.text("action.cancel")} />,
+                    <Button id="settings-button-save" value="save" caption={Messages.text("action.save")} />
                 ]}
             >
                 <Container className="form-card" orientation={Orientation.TopDown}>
+                    {languageRow}
+
                     <Container
                         className="form-row"
                         orientation={Orientation.LeftToRight}
                         mainAlignment={ChildAlignment.SpaceBetween}
                         crossAlignment={ChildAlignment.Center}
                     >
-                        <span className="form-row-label">Color theme</span>
+                        <span className="form-row-label">{Messages.text("settings.theme")}</span>
                         <Dropdown
                             caption={currentTheme}
                             items={themeItems}
@@ -184,7 +189,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                         mainAlignment={ChildAlignment.SpaceBetween}
                         crossAlignment={ChildAlignment.Center}
                     >
-                        <span className="form-row-label">Track viewer zoom</span>
+                        <span className="form-row-label">{Messages.text("settings.zoom")}</span>
                         <Container
                             orientation={Orientation.LeftToRight}
                             crossAlignment={ChildAlignment.Center}
@@ -223,7 +228,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                             />
 
                             <Button
-                                caption="Reset"
+                                caption={Messages.text("action.reset")}
                                 className="resetButton du-btn-ghost"
                                 onClick={() => {
                                     currentSettings.viewSettings ??= {};
@@ -243,11 +248,11 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                         mainAlignment={ChildAlignment.SpaceBetween}
                         crossAlignment={ChildAlignment.Center}
                     >
-                        <span className="form-row-label">Add a bar when notes run past the last one</span>
+                        <span className="form-row-label">{Messages.text("settings.autoExtend")}</span>
                         <Toggle
                             id="autoExtendOnOverflow"
                             checkState={autoExtendState}
-                            ariaLabel="Add a bar when notes run past the last one"
+                            ariaLabel={Messages.text("settings.autoExtend")}
                             onChange={this.handleAutoExtendToggle}
                         />
                     </Container>
@@ -258,11 +263,11 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                         mainAlignment={ChildAlignment.SpaceBetween}
                         crossAlignment={ChildAlignment.Center}
                     >
-                        <span className="form-row-label">Show permission indicator</span>
+                        <span className="form-row-label">{Messages.text("settings.permissionIndicator")}</span>
                         <Toggle
                             id="showPermMatrix"
                             checkState={showPermMatrixState}
-                            ariaLabel="Show permission indicator"
+                            ariaLabel={Messages.text("settings.permissionIndicator")}
                             onChange={this.handleShowPermMatrixToggle}
                         />
                     </Container>
@@ -333,6 +338,78 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         void requisitions.execute("settingsChanged", currentSettings);
     }
 
+    /**
+     * Keeps the picked language as the pending setting. The dialog itself follows at once, because the change goes
+     * out through the settings requisition.
+     *
+     * @param language The language to show, or undefined for the browser's choice.
+     */
+    private selectLanguage(language?: Language): void {
+        const { currentSettings } = this.state;
+
+        if (language === undefined) {
+            delete currentSettings.language;
+        } else {
+            currentSettings.language = language;
+        }
+
+        this.setState({ currentSettings }, () => {
+            this.temporarySettingsChange();
+        });
+    }
+
+    /**
+     * @returns The row that picks the interface language. A choice applies at once, like the theme.
+     */
+    private renderLanguageRow(): ComponentChild {
+        const { currentSettings } = this.state;
+        const automatic = Messages.format("settings.languageAutomatic", {
+            language: Languages.nameOf(Messages.resolve()),
+        });
+
+        const items: IDropdownItem[] = [
+            {
+                label: automatic,
+                onClick: () => {
+                    this.selectLanguage();
+                },
+            },
+            { label: "──────────" },
+        ];
+
+        for (const language of Languages.all) {
+            items.push({
+                label: Languages.nameOf(language),
+                onClick: () => {
+                    this.selectLanguage(language);
+                },
+            });
+        }
+
+        const selected = currentSettings.language === undefined
+            ? undefined
+            : Languages.match(currentSettings.language);
+        const caption = selected === undefined ? automatic : Languages.nameOf(selected);
+
+        return (
+            <Container
+                className="form-row"
+                orientation={Orientation.LeftToRight}
+                mainAlignment={ChildAlignment.SpaceBetween}
+                crossAlignment={ChildAlignment.Center}
+            >
+                <span className="form-row-label">{Messages.text("settings.language")}</span>
+                <Dropdown
+                    className="language-dropdown"
+                    caption={caption}
+                    items={items}
+                    selectedItem={caption}
+                    closeOnSelect
+                />
+            </Container>
+        );
+    }
+
     private renderMusicFontRow(): ComponentChild {
         const { fontChoices } = this.state;
         const currentFont = this.currentFont();
@@ -357,7 +434,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                 mainAlignment={ChildAlignment.SpaceBetween}
                 crossAlignment={ChildAlignment.Center}
             >
-                <span className="form-row-label">Music font</span>
+                <span className="form-row-label">{Messages.text("settings.musicFont")}</span>
                 <Container
                     orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}
@@ -443,14 +520,16 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
      * licence requires.
      */
     private renderFontInfo(font: ISmuflFontChoice): ComponentChild {
-        const rows: ComponentChild[] = [this.renderFontInfoRow("Version", font.version)];
+        const rows: ComponentChild[] = [
+            this.renderFontInfoRow(Messages.text("settings.fontVersion"), font.version),
+        ];
 
         if (font.copyright !== undefined) {
-            rows.push(this.renderFontInfoRow("Copyright", font.copyright));
+            rows.push(this.renderFontInfoRow(Messages.text("settings.fontCopyright"), font.copyright));
         }
 
-        rows.push(this.renderFontInfoRow("Licence", font.license.spdx));
-        rows.push(this.renderFontInfoRow("Source", font.source));
+        rows.push(this.renderFontInfoRow(Messages.text("settings.fontLicence"), font.license.spdx));
+        rows.push(this.renderFontInfoRow(Messages.text("settings.fontSource"), font.source));
 
         return (
             <Container className="music-font-info-content" orientation={Orientation.TopDown}>
@@ -501,7 +580,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         }
 
         if (!await fontLoader.select(id)) {
-            void requisitions.execute("showError", "The selected music font could not be loaded.");
+            void requisitions.execute("showError", { key: "notice.musicFontLoadFailed" });
 
             return false;
         }

@@ -266,7 +266,7 @@ export class GridMeasureEditor extends MeasureEditor {
             });
         const endStep = position.step + normal;
         if (!selectedEvent && endStep > stepsPerBar) {
-            void requisitions.execute("showWarning", "Not enough space for this subdivision at the cursor.");
+            void requisitions.execute("showWarning", { key: "notice.subdivisionNoSpace" });
 
             return false;
         }

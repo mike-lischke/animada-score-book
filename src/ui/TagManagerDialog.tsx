@@ -23,6 +23,7 @@ import { TagPalette } from "../core/TagPalette.js";
 import {
     tagOwnerCaption, type ITagInfo, type ITagOwnerChange, type ITagOwnerScope,
 } from "../core/types/tags.js";
+import { Messages } from "../i18n/Messages.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 
 export interface ITagManagerDialogProperties extends ICommonUIProperties {
@@ -109,12 +110,12 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         const { loading, errorMessage } = this.state;
 
         const actions: ComponentChild[] = [
-            <Button key="close" caption="Close" onClick={this.handleCloseClick} />,
+            <Button key="close" caption={Messages.text("action.close")} onClick={this.handleCloseClick} />,
         ];
 
         let content: ComponentChild;
         if (loading) {
-            content = <Label className="tag-manager-loading" caption="Loading…" />;
+            content = <Label className="tag-manager-loading" caption={Messages.text("common.loading")} />;
         } else {
             content = this.renderSections();
         }
@@ -127,7 +128,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                     ref={this.dialogRef}
                     id="tagManagerDialog"
                     className="tag-manager-dialog"
-                    ariaLabel="Tags"
+                    ariaLabel={Messages.text("tags.title")}
                     header={this.renderHeader()}
                     closeOnBackdropClick={true}
                     actions={actions}
@@ -200,7 +201,9 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
             return name !== undefined;
         });
 
-        return names.length === 0 ? "not shared" : `shared with ${names.join(", ")}`;
+        return names.length === 0
+            ? Messages.text("tags.notShared")
+            : Messages.format("tags.shared", { names: names.join(", ") });
     }
 
     /**
@@ -215,12 +218,12 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                     <Icon src={UIIcon.Tag} />
                 </Container>
                 <Container className="dialog-header-text" orientation={Orientation.TopDown}>
-                    <Label className="dialog-title" caption="Tags" />
-                    <Label className="dialog-subtitle" caption="Create tags, share them with groups and remove them" />
+                    <Label className="dialog-title" caption={Messages.text("tags.title")} />
+                    <Label className="dialog-subtitle" caption={Messages.text("tags.subtitle")} />
                 </Container>
                 <Container className="dialog-header-close" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button className="dialog-close" imageOnly={true} title="Close"
+                    <Button className="dialog-close" imageOnly={true} title={Messages.text("action.close")}
                         onClick={this.handleCloseClick}>
                         <Icon src={UIIcon.Close} />
                     </Button>
@@ -263,11 +266,11 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         });
 
         const sections: ComponentChild[] = [
-            this.renderTagsCard("Tag vocabulary", UIIcon.Tag, ordinary, true),
+            this.renderTagsCard(Messages.text("tags.vocabulary"), UIIcon.Tag, ordinary, true),
         ];
 
         if (system.length > 0) {
-            sections.push(this.renderTagsCard("System tags", UIIcon.Settings, system, false));
+            sections.push(this.renderTagsCard(Messages.text("tags.system"), UIIcon.Settings, system, false));
         }
 
         return (
@@ -292,7 +295,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
 
         let rows: ComponentChild;
         if (tags.length === 0) {
-            rows = <Label className="tag-manager-empty" caption="No tags yet." />;
+            rows = <Label className="tag-manager-empty" caption={Messages.text("tags.empty")} />;
         } else {
             rows = tags.map((tag) => {
                 return this.renderTagRow(tag);
@@ -302,9 +305,10 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         const addButton = !withAdd || scopes.length === 0
             ? undefined
             : (
-                <Button id="tagManagerAdd" className="tag-manager-add" title="Add tag" onClick={this.handleAddClick}>
+                <Button id="tagManagerAdd" className="tag-manager-add" title={Messages.text("tags.add")}
+                    onClick={this.handleAddClick}>
                     <Icon src={UIIcon.Add} />
-                    <span>Add tag</span>
+                    <span>{Messages.text("tags.add")}</span>
                 </Button>
             );
 
@@ -347,9 +351,9 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
             </span>
         );
 
-        const owner = tagOwnerCaption(tag) ?? "Private";
+        const owner = tagOwnerCaption(tag) ?? Messages.text("tags.private");
 
-        const usage = tag.usageCount === 1 ? "1 score" : `${tag.usageCount} scores`;
+        const usage = Messages.format("tags.usage", { count: tag.usageCount });
         const details = [owner, usage];
 
         if (tag.sharedGroupIds !== undefined) {
@@ -357,20 +361,20 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         }
 
         if (tag.setListId !== undefined) {
-            details.push("defines a set list");
+            details.push(Messages.text("tags.definesSetList"));
         }
 
         let editButton: ComponentChild = undefined;
         let deleteButton: ComponentChild = undefined;
         if (tag.editable) {
-            editButton = this.renderRowButton("Edit tag", UIIcon.Edit, () => {
+            editButton = this.renderRowButton(Messages.text("tags.editTag"), UIIcon.Edit, () => {
                 this.openForm(tag);
             });
         }
 
         // An instrument tag follows the tracks of a score and is maintained by the backend, so it cannot be deleted.
         if (tag.editable && tag.instrumentId === undefined) {
-            deleteButton = this.renderRowButton("Delete tag", UIIcon.Trash, () => {
+            deleteButton = this.renderRowButton(Messages.text("tags.deleteTag"), UIIcon.Trash, () => {
                 void this.handleDelete(tag);
             }, true);
         }
@@ -426,10 +430,12 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
             return tag.id === editingTagId;
         });
         const creating = editingTagId === undefined;
-        const title = creating ? "Add Tag" : `Edit ${edited?.name ?? "Tag"}`;
+        const title = creating
+            ? Messages.text("tags.addTitle")
+            : Messages.format("tags.editTitle", { name: edited?.name ?? Messages.text("tags.tag") });
         const subtitle = creating
-            ? "Name a tag, give it a colour and choose its audience"
-            : "Rename the tag, recolour it or change its audience";
+            ? Messages.text("tags.addHint")
+            : Messages.text("tags.editHint");
 
         let error: ComponentChild = undefined;
         if (formMessage !== "") {
@@ -443,13 +449,14 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         }
 
         const actions: ComponentChild[] = [
-            <Button key="cancel" type="button" caption="Cancel" onClick={this.handleFormCancel} />,
+            <Button key="cancel" type="button" caption={Messages.text("action.cancel")}
+                onClick={this.handleFormCancel} />,
             <Button key="submit" id="tagManagerSubmit" type="button" isDefault={true} disabled={this.state.busy}
                 onClick={() => {
                     void this.saveForm();
                 }}>
                 <Icon src={UIIcon.Check} />
-                <span>{creating ? "Create" : "Save"}</span>
+                <span>{creating ? Messages.text("action.create") : Messages.text("action.save")}</span>
             </Button>,
         ];
 
@@ -511,7 +518,8 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 </Container>
                 <Container className="dialog-header-close" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button className="dialog-close" imageOnly={true} title="Close" onClick={this.handleFormCancel}>
+                    <Button className="dialog-close" imageOnly={true} title={Messages.text("action.close")}
+                        onClick={this.handleFormCancel}>
                         <Icon src={UIIcon.Close} />
                     </Button>
                 </Container>
@@ -530,12 +538,13 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 crossAlignment={ChildAlignment.Stretch}>
                 <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="dialog-field-label" caption="Name" />
+                    <Label className="dialog-field-label" caption={Messages.text("tags.name")} />
                 </Container>
                 <Container className="dialog-field-control" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
                     <Icon src={UIIcon.Edit} className="dialog-field-icon" />
-                    <Input className="dialog-field-input" placeholder="Tag name" value={formName}
+                    <Input className="dialog-field-input" placeholder={Messages.text("tags.namePlaceholder")}
+                        value={formName}
                         style={{ paddingLeft: "34px", paddingRight: "10px" }} onChange={this.handleNameChange} />
                 </Container>
             </Container>
@@ -575,7 +584,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 crossAlignment={ChildAlignment.Stretch}>
                 <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="dialog-field-label" caption="Colour" />
+                    <Label className="dialog-field-label" caption={Messages.text("tags.colour")} />
                 </Container>
                 <Container className="tag-manager-colours" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center} gap="6px">
@@ -614,8 +623,8 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 crossAlignment={ChildAlignment.Stretch}>
                 <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="dialog-field-label" caption="Owner" />
-                    <Label className="dialog-field-hint" caption="Who may change the tag" />
+                    <Label className="dialog-field-label" caption={Messages.text("tags.owner")} />
+                    <Label className="dialog-field-hint" caption={Messages.text("tags.ownerHint")} />
                 </Container>
                 <Container className="tag-manager-owner-field" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
@@ -650,13 +659,13 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
             return { caption: group.name, tagId: group.id };
         });
 
-        const count = formShareIds.size === 1 ? "1 group" : `${formShareIds.size} groups`;
+        const count = Messages.format("tags.groupCount", { count: formShareIds.size });
 
         // The grants of a set list are its audience, so the field says what they mean there.
         const hint = setListTag
             ? (
                 <Label className="dialog-field-hint" wrap={true}
-                    caption="These groups may select the set list this tag defines." />
+                    caption={Messages.text("tags.shareHint")} />
             )
             : undefined;
 
@@ -665,7 +674,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                 crossAlignment={ChildAlignment.Stretch}>
                 <Container className="dialog-field-head" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="dialog-field-label" caption="Shared with" />
+                    <Label className="dialog-field-label" caption={Messages.text("tags.sharedWith")} />
                     <Label className="dialog-field-count" caption={count} />
                 </Container>
                 <TagInput
@@ -677,7 +686,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
                     picker
                     inline
                     searchText={formShareText}
-                    placeholder="Find a group"
+                    placeholder={Messages.text("tags.findGroup")}
                     onAdd={this.handleShareAdd}
                     onRemove={this.handleShareRemove}
                     onSearchTextChange={this.handleShareTextChange}
@@ -781,7 +790,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
 
         const name = formName.trim();
         if (name.length === 0) {
-            this.setState({ formMessage: "A tag needs a name." });
+            this.setState({ formMessage: Messages.text("tags.nameRequired") });
 
             return;
         }
@@ -799,7 +808,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
             if (editingTagId === undefined) {
                 const owner = this.formOwnerChange();
                 if (owner === undefined) {
-                    this.setState({ busy: false, formMessage: "The account that creates the tag is not known." });
+                    this.setState({ busy: false, formMessage: Messages.text("tags.creatorUnknown") });
 
                     return;
                 }
@@ -827,11 +836,11 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
 
         const description = tag.setListId === undefined
             ? undefined
-            : ["The set list this tag defines is removed with it."];
+            : [Messages.text("tags.deleteWithSetList")];
         const closure = await this.confirmDialogRef.current?.show(
-            `Delete tag "${tag.name}"? It is removed from every score that carries it.`,
-            { accept: "Delete" },
-            "Delete Tag",
+            Messages.format("tags.deleteQuestion", { tag: tag.name }),
+            { accept: Messages.text("action.delete") },
+            Messages.text("tags.deleteTitle"),
             description,
             undefined,
             true,

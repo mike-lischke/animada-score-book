@@ -8,6 +8,7 @@ import { type ComponentChild } from "preact";
 import { AppStorage } from "../../../core/AppStorage.js";
 import type { ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import type { ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "../framework/Button.js";
 import { Dropdown, type IDropdownItem } from "../framework/Dropdown.js";
 import { UIIcon } from "../framework/UIIcon.js";
@@ -155,18 +156,18 @@ export class ArrangementPlayControls
 
         const tempoCaption = tempoDeviates ? `${currentTempo}*` : `${currentTempo}`;
         const tempoTooltip = tempoDeviates
-            ? `Playback tempo (${currentTempo} bpm) differs from the arrangement tempo (${scoreTempo} bpm).`
-            + " Enter Edit Mode to persist the change."
-            : "Playback tempo (beats per minute)";
+            ? Messages.format("play.tempoDiffers", { current: currentTempo, score: scoreTempo })
+            : Messages.text("play.tempo");
 
         let playbackOptions: ComponentChild;
         if (compact) {
             playbackOptions = this.renderOverflow(loop, useMetronome, countIn, currentVolume);
         } else {
             playbackOptions = <>
-                {this.renderSwitch(UIIcon.Repeat, "Loop playback", loop, this.handleLoopToggle)}
-                {this.renderSwitch(MetronomeIcon, "Metronome", useMetronome, this.handleMetronomeToggle)}
-                {this.renderSwitch(UIIcon.AccountVoice, "Play a count-in before playback starts", countIn,
+                {this.renderSwitch(UIIcon.Repeat, Messages.text("play.loop"), loop, this.handleLoopToggle)}
+                {this.renderSwitch(MetronomeIcon, Messages.text("play.metronome"), useMetronome,
+                    this.handleMetronomeToggle)}
+                {this.renderSwitch(UIIcon.AccountVoice, Messages.text("play.countIn"), countIn,
                     this.handleCountInToggle)}
                 {this.renderVolume(currentVolume)}
             </>;
@@ -195,7 +196,7 @@ export class ArrangementPlayControls
                         compact
                         plain
                         className="tempo-step-button"
-                        title="Decrease playback tempo"
+                        title={Messages.text("play.decreaseTempo")}
                         disabled={currentTempo <= tempoMin}
                         onClick={this.handleTempoDown}
                     >
@@ -206,7 +207,7 @@ export class ArrangementPlayControls
                         compact
                         plain
                         className="tempo-step-button"
-                        title="Increase playback tempo"
+                        title={Messages.text("play.increaseTempo")}
                         disabled={currentTempo >= tempoMax}
                         onClick={this.handleTempoUp}
                     >
@@ -232,25 +233,25 @@ export class ArrangementPlayControls
         volume: number): ComponentChild {
         const items: IDropdownItem[] = [
             {
-                label: "Loop playback",
+                label: Messages.text("play.loop"),
                 icon: <Icon src={UIIcon.Repeat} />,
-                detail: loop ? "On" : "Off",
+                detail: loop ? Messages.text("play.on") : Messages.text("play.off"),
                 onClick: this.handleLoopToggle,
             },
             {
-                label: "Metronome",
+                label: Messages.text("play.metronome"),
                 icon: <MetronomeIcon style={{ width: 16, height: 16 }} />,
-                detail: useMetronome ? "On" : "Off",
+                detail: useMetronome ? Messages.text("play.on") : Messages.text("play.off"),
                 onClick: this.handleMetronomeToggle,
             },
             {
-                label: "Count-in",
+                label: Messages.text("play.countInShort"),
                 icon: <Icon src={UIIcon.AccountVoice} />,
-                detail: countIn ? "On" : "Off",
+                detail: countIn ? Messages.text("play.on") : Messages.text("play.off"),
                 onClick: this.handleCountInToggle,
             },
             {
-                label: "Volume",
+                label: Messages.text("play.volume"),
                 icon: <Icon src={UIIcon.Unmute} />,
                 detail: this.renderVolume(volume, true),
                 onClick: () => {
@@ -273,7 +274,7 @@ export class ArrangementPlayControls
         return <Dropdown
             className="playbackOverflowMenu"
             icon={icon}
-            title="More playback controls"
+            title={Messages.text("play.more")}
             items={items}
         />;
     }
@@ -311,7 +312,7 @@ export class ArrangementPlayControls
             orientation={Orientation.LeftToRight}
             crossAlignment={ChildAlignment.Center}
             gap={4}
-            title="Master volume"
+            title={Messages.text("play.masterVolume")}
         >
             <Icon src={UIIcon.Unmute} />
             {slider}

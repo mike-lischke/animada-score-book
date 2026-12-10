@@ -6,6 +6,7 @@
 import { ComponentChild, createRef } from "preact";
 
 import { Semaphore } from "../../../supplement/Semaphore.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "../framework/Button.js";
 import { UIIcon } from "../framework/UIIcon.js";
 import { Container } from "../framework/Container.js";
@@ -114,7 +115,7 @@ export class ConfirmDialog extends UIComponent<{}, IConfirmDialogState> {
                 ref={this.dialogRef}
                 className={className}
                 closeOnBackdropClick={closeOnBackdropClick}
-                caption={title ?? "Confirm"}
+                caption={title ?? Messages.text("common.confirm")}
                 icon={<Icon src={UIIcon.Question} />}
                 actions={actions}
                 onClose={this.handleClose}

@@ -58,6 +58,7 @@ import { EditEntryMode, TrackViewMode, type IArrangementSnapshot } from "./core/
 import { SelectionGranularity } from "./ui/SelectionSerializer.js";
 import { UndoManager } from "./core/UndoManager.js";
 import { convertErrorToString } from "./core/utils.js";
+import { Messages, type INotice } from "./i18n/Messages.js";
 import { ArrangementPlayer } from "./player/ArrangementPlayer.js";
 import { AudioBufferPlayer } from "./player/AudioBufferPlayer.js";
 import { escapeStack } from "./supplement/EscapeStack.js";
@@ -406,7 +407,7 @@ export class App extends UIComponent<{}, IAppState> {
             saveButton = <Button
                 id="saveButton"
                 className="headerIconButton"
-                title="Save Score"
+                title={Messages.text("app.saveScore")}
                 disabled={!this.undoManager?.canUndo}
                 onClick={this.handleSaveClick}
             >
@@ -416,7 +417,7 @@ export class App extends UIComponent<{}, IAppState> {
             newScoreButton = <Button
                 id="newScoreButton"
                 className="headerIconButton"
-                title="New Score"
+                title={Messages.text("app.newScore")}
                 disabled={editMode}
                 onClick={this.handleNewScoreClick}
             >
@@ -431,29 +432,31 @@ export class App extends UIComponent<{}, IAppState> {
                 editModeButton = <Button
                     id="editModeButton"
                     className={editModeButtonClass}
-                    title={editMode ? "Exit Edit Mode" : "Enter Edit Mode"}
+                    title={editMode ? Messages.text("app.exitEditMode") : Messages.text("app.enterEditMode")}
                     data-tutorial="edit-mode"
                     onClick={this.handleEditModeToggle}
                 >
                     <span className="header-mode-dot" />
-                    <span className="headerActionLabel">{editMode ? "Editing" : "Edit Mode"}</span>
+                    <span className="headerActionLabel">
+                        {editMode ? Messages.text("app.editing") : Messages.text("app.editMode")}
+                    </span>
                 </Button>;
 
                 printButton = <Button
                     id="printButton"
                     className="headerActionButton"
-                    title="Print / Export to PDF"
+                    title={Messages.text("app.printTooltip")}
                     data-tutorial="print"
                     onClick={this.handlePrintClick}
                 >
                     <Icon src={UIIcon.Printer} />
-                    <span className="headerActionLabel">Print</span>
+                    <span className="headerActionLabel">{Messages.text("app.print")}</span>
                 </Button>;
 
                 exportButton = <Button
                     id="exportButton"
                     className="headerActionButton is-emphasis"
-                    title="Export as MP3"
+                    title={Messages.text("app.exportMp3")}
                     data-tutorial="export"
                     disabled={this.exporting}
                     onClick={() => {
@@ -461,7 +464,9 @@ export class App extends UIComponent<{}, IAppState> {
                     }}
                 >
                     <Icon src={UIIcon.Export} />
-                    <span className="headerActionLabel">{this.exporting ? "Exporting…" : "Export"}</span>
+                    <span className="headerActionLabel">
+                        {this.exporting ? Messages.text("app.exporting") : Messages.text("app.export")}
+                    </span>
                 </Button>;
             }
         }
@@ -512,7 +517,7 @@ export class App extends UIComponent<{}, IAppState> {
             libraryButton = <Dropdown
                 id="demoScoresButton"
                 className="du-btn-ghost"
-                title="Demo Scores"
+                title={Messages.text("app.demoScores")}
                 icon={<Icon src={UIIcon.Library} />}
                 items={this.buildDemoMenuItems()}
                 closeOnSelect
@@ -521,7 +526,7 @@ export class App extends UIComponent<{}, IAppState> {
             libraryButton = <Button
                 id="scoreLibraryButton"
                 className="du-btn-ghost"
-                title="Score Library"
+                title={Messages.text("header.scoreLibrary")}
                 data-tutorial="score-library"
                 // The library closes back onto this button, so it has to hold the focus while the modal is open.
                 focusOnClick={true}
@@ -541,7 +546,7 @@ export class App extends UIComponent<{}, IAppState> {
                 <img id="titleLogo" src={`${import.meta.env.BASE_URL}logo.svg`} />
                 <Button
                     className="du-btn-ghost displayOptionsButton"
-                    title="Settings"
+                    title={Messages.text("settings.title")}
                     data-tutorial="display-options"
                     onClick={this.handleDisplayOptionsClick}
                 >
@@ -779,7 +784,7 @@ export class App extends UIComponent<{}, IAppState> {
                 <Dialog
                     id="exportDialog"
                     ref={this.exportDialogRef}
-                    caption="Exporting Arrangement"
+                    caption={Messages.text("app.exportingArrangement")}
                     onClose={this.handleExportDialogClose}
                 >
                     <Container
@@ -787,7 +792,7 @@ export class App extends UIComponent<{}, IAppState> {
                         gap={10}
                         style={{ minWidth: "280px" }}
                     >
-                        <Label caption="Please wait while the MP3 file is being created..." />
+                        <Label caption={Messages.text("app.exportWait")} />
                         <ProgressIndicator linear indicatorHeight={8} style={{ flex: "0 0 auto" }} />
                     </Container>
                 </Dialog>
@@ -856,18 +861,18 @@ export class App extends UIComponent<{}, IAppState> {
 
         const items: IDropdownItem[] = [
             {
-                label: "Settings",
+                label: Messages.text("settings.title"),
                 icon: <Icon src={UIIcon.Gear} />,
                 onClick: this.handleDisplayOptionsClick,
             },
             {
-                label: "New Score",
+                label: Messages.text("app.newScore"),
                 icon: <Icon src={UIIcon.NewScore} />,
                 disabled: editMode,
                 onClick: this.handleNewScoreClick,
             },
             {
-                label: "Undo",
+                label: Messages.text("app.undo"),
                 icon: <Icon src={UIIcon.Discard} />,
                 disabled: !this.undoManager?.canUndo,
                 onClick: () => {
@@ -875,7 +880,7 @@ export class App extends UIComponent<{}, IAppState> {
                 },
             },
             {
-                label: "Redo",
+                label: Messages.text("app.redo"),
                 icon: <Icon src={UIIcon.Redo} />,
                 disabled: !this.undoManager?.canRedo,
                 onClick: () => {
@@ -883,12 +888,12 @@ export class App extends UIComponent<{}, IAppState> {
                 },
             },
             {
-                label: "Print",
+                label: Messages.text("app.print"),
                 icon: <Icon src={UIIcon.Printer} />,
                 onClick: this.handlePrintClick,
             },
             {
-                label: this.exporting ? "Exporting…" : "Export",
+                label: this.exporting ? Messages.text("app.exporting") : Messages.text("app.export"),
                 icon: <Icon src={UIIcon.Export} />,
                 disabled: this.exporting,
                 onClick: () => {
@@ -900,7 +905,7 @@ export class App extends UIComponent<{}, IAppState> {
         return <Dropdown
             className="headerOverflowMenu"
             icon={<Icon src={UIIcon.Ellipsis} />}
-            title="More actions"
+            title={Messages.text("app.moreActions")}
             items={items}
             closeOnSelect
         />;
@@ -935,7 +940,7 @@ export class App extends UIComponent<{}, IAppState> {
             imageOnly
             compact
             className="du-btn-ghost"
-            title="Sign In"
+            title={Messages.text("login.title")}
             onClick={this.handleSignInClick}
         >
             <Icon
@@ -952,13 +957,12 @@ export class App extends UIComponent<{}, IAppState> {
             }}>
                 <div className="backend-unreachable-content">
                     <div className="backend-unreachable-icon">⚠️</div>
-                    <h2>Server Unreachable</h2>
+                    <h2>{Messages.text("app.serverUnreachable")}</h2>
                     <p>
-                        The Animada Score Book server could not be reached.
-                        Make sure the backend is running and try again.
+                        {Messages.text("app.serverUnreachableText")}
                     </p>
                     <button className="du-btn du-btn-primary" onClick={this.handleRetryConnection}>
-                        Retry
+                        {Messages.text("errorBoundary.retry")}
                     </button>
                 </div>
             </div>
@@ -973,10 +977,10 @@ export class App extends UIComponent<{}, IAppState> {
             }}>
                 <div className="backend-unreachable-content">
                     <div className="backend-unreachable-icon">⚠️</div>
-                    <h2>Connection Error</h2>
+                    <h2>{Messages.text("app.connectionError")}</h2>
                     <pre className="startup-error-message">{error}</pre>
                     <button className="du-btn du-btn-primary" onClick={this.handleRetryConnection}>
-                        Retry
+                        {Messages.text("errorBoundary.retry")}
                     </button>
                 </div>
             </div>
@@ -985,8 +989,10 @@ export class App extends UIComponent<{}, IAppState> {
 
     private async checkBackendThenInitialize(): Promise<void> {
         let health: {
-            status: string; configLoaded: boolean; configError?: string;
-            initialized: boolean; hasUsers: boolean; dbStatus?: string; dbError?: string;
+            status: string; configLoaded: boolean;
+            configErrorCode?: string; configErrorParams?: Record<string, string | number>;
+            initialized: boolean; hasUsers: boolean;
+            dbStatus?: string; dbErrorCode?: string;
             engine?: string; host?: string; port?: number; database?: string;
         } | undefined;
 
@@ -1007,48 +1013,52 @@ export class App extends UIComponent<{}, IAppState> {
             await this.setStatePromise({ phase: AppPhase.Setup });
             await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Fatal,
-                configError: health.configError,
+                configErrorCode: health.configErrorCode,
+                configErrorParams: health.configErrorParams,
             });
 
             return;
         }
 
         if (health.status === "error") {
-            const { dbStatus, dbError: errorMsg, engine, host, port, database } = health;
+            const { dbStatus, dbErrorCode, engine, host, port, database } = health;
 
             if (dbStatus === "db_unreachable") {
                 const connectionInfo = `${engine}://${host}:${port ?? ""}/${database ?? ""}`;
+                const failure = dbErrorCode === undefined
+                    ? Messages.text("app.databaseUnreachable")
+                    : Messages.apiError(dbErrorCode);
                 this.setState({
-                    startupError: `${errorMsg ?? "Database unreachable"}\n\n`
+                    startupError: `${failure}\n\n`
                         + `Connection: ${connectionInfo}\n`
-                        + "Is the database server running and is the IP address correct?",
+                        + Messages.text("app.databaseUnreachableHint"),
                 });
 
                 return;
             }
 
-            // Schema mismatch — fall through to the dbError path below.
+            // Schema mismatch — fall through to the db error path below.
         }
 
         if (!health.initialized) {
             await this.setStatePromise({ phase: AppPhase.Setup });
             await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Initialize,
-                dbError: health.dbError,
+                dbErrorCode: health.dbErrorCode,
             });
 
             // Setup completed — restart the health check.
             return this.checkBackendThenInitialize();
         }
 
-        if (health.dbError) {
+        if (health.dbErrorCode !== undefined) {
             // Pipeline: logout → setup dialog → confirmation → login → reset.
             await this.dataModel.logout();
             await this.setStatePromise({ phase: AppPhase.Setup });
 
             const setupResult = await this.backendSetupDialogRef.current?.show({
                 mode: BackendSetupMode.Reset,
-                dbError: health.dbError,
+                dbErrorCode: health.dbErrorCode,
             });
 
             if (setupResult !== "reset") {
@@ -1202,10 +1212,13 @@ export class App extends UIComponent<{}, IAppState> {
 
         void this.initializeApp().then(() => {
             const group = this.dataModel.activeGroup;
-            const message = group
-                ? `Signed in as "${group.name}" (shared access)`
-                : `Signed in as ${this.dataModel.user?.displayName ?? this.dataModel.user?.email}`;
-            void requisitions.execute("showInfo", message);
+            const notice: INotice = group === undefined
+                ? {
+                    key: "notice.signedInAs",
+                    params: { name: this.dataModel.user?.displayName ?? this.dataModel.user?.email ?? "" },
+                }
+                : { key: "notice.signedInAsGroup", params: { name: group.name } };
+            void requisitions.execute("showInfo", notice);
         });
     };
 
@@ -1232,7 +1245,7 @@ export class App extends UIComponent<{}, IAppState> {
             return ConfirmationReloadResult.NotConfirmed;
         }
 
-        if (!await this.dataModel.login(email, password)) {
+        if (!(await this.dataModel.login(email, password)).ok) {
             // The credentials are gone (e.g. the page was reloaded in between), so the login dialog takes over.
             await this.setStatePromise({ phase: AppPhase.Login });
             void this.loginDialogRef.current?.show(true).then(this.handleLoginDialogResult);
@@ -1285,7 +1298,7 @@ export class App extends UIComponent<{}, IAppState> {
 
         this.demoScores = catalog;
         this.forceUpdate();
-        void requisitions.execute("showInfo", "Your session has ended. You continue in demo mode.");
+        void requisitions.execute("showInfo", { key: "notice.sessionEndedDemo" });
     }
 
     /**
@@ -1310,7 +1323,7 @@ export class App extends UIComponent<{}, IAppState> {
         delete snapshot.scoreId;
         AppStorage.saveSetting("currentScoreScroll", undefined);
         AppStorage.saveCurrentScore(stringifyPackedArrangement(snapshot));
-        void requisitions.execute("showInfo", "Your demo score was carried over into your session.");
+        void requisitions.execute("showInfo", { key: "notice.demoScoreCarriedOver" });
 
         return true;
     }
@@ -1362,6 +1375,7 @@ export class App extends UIComponent<{}, IAppState> {
         const preferredEntryMode = settings?.entryMode ?? EditEntryMode.Insert;
 
         this.applyThemePreference(settings?.theme);
+        this.applyLanguagePreference(settings?.language);
         this.selectionManager.applyPersistedModes(preferredEntryMode, trackViewMode);
         this.setState({
             trackViewMode,
@@ -1453,7 +1467,7 @@ export class App extends UIComponent<{}, IAppState> {
         const [score] = await this.dataModel.fetchScoreById(id);
 
         if (!score) {
-            void requisitions.execute("showError", "This demo score could not be loaded.");
+            void requisitions.execute("showError", { key: "notice.demoScoreLoadFailed" });
 
             return;
         }
@@ -1476,11 +1490,11 @@ export class App extends UIComponent<{}, IAppState> {
         });
 
         if (items.length === 0) {
-            items.push({ label: "No demo scores available" });
+            items.push({ label: Messages.text("app.demoNoScores") });
         }
 
         items.push({
-            label: "Import BananaDrum Song…",
+            label: Messages.text("app.importBananaDrum"),
             icon: <Icon src={UIIcon.CloudDownload} />,
             onClick: () => {
                 void this.importBananaDrumSong();
@@ -1497,7 +1511,7 @@ export class App extends UIComponent<{}, IAppState> {
     private async importBananaDrumSong(): Promise<void> {
         const result = await this.scoreUrlDialogRef.current?.show({
             id: "bananaDrumImportDialog",
-            caption: "Import BananaDrum Song",
+            caption: Messages.text("app.importBananaDrumTitle"),
             icon: UIIcon.CloudDownload,
             placeholder: "https://<host-name>/?a2=...",
         });
@@ -1515,13 +1529,13 @@ export class App extends UIComponent<{}, IAppState> {
         try {
             params = new URL(link).searchParams;
         } catch {
-            void requisitions.execute("showError", "This is not a valid link.");
+            void requisitions.execute("showError", { key: "notice.invalidLink" });
 
             return;
         }
 
         if (!params.has("a") && !params.has("a2")) {
-            void requisitions.execute("showError", "The link holds no BananaDrum song.");
+            void requisitions.execute("showError", { key: "notice.linkHasNoSong" });
 
             return;
         }
@@ -1532,7 +1546,7 @@ export class App extends UIComponent<{}, IAppState> {
     private async loadInitialScore(params: URLSearchParams): Promise<void> {
         const hasBananaDrum = params.has("a") || params.has("a2");
 
-        let pendingWarning: string | undefined;
+        let pendingWarning: INotice | undefined;
 
         if (hasBananaDrum) {
             this.loadScorebook(params);
@@ -1552,12 +1566,11 @@ export class App extends UIComponent<{}, IAppState> {
                     }
 
                     if (status === 404) {
-                        pendingWarning = "This score no longer exists. It may have been deleted.";
+                        pendingWarning = { key: "notice.scoreMissing" };
                     } else if (status === 403) {
-                        pendingWarning = "You do not have access to this score."
-                            + " Try signing in or requesting access.";
+                        pendingWarning = { key: "notice.scoreNotAccessible" };
                     } else {
-                        pendingWarning = "Could not load the requested score. The server may be unavailable.";
+                        pendingWarning = { key: "notice.scoreLoadFailed" };
                     }
                 }
             }
@@ -1583,9 +1596,7 @@ export class App extends UIComponent<{}, IAppState> {
             return;
         }
 
-        void requisitions.execute("showWarning", "This browser blocks site data, so your settings and the score"
-            + " you had open are not remembered between reloads. In Safari, open Settings › Advanced, show the"
-            + " advanced settings and turn off “Block All Cookies” in the Privacy section.");
+        void requisitions.execute("showWarning", { key: "notice.siteDataBlocked" });
     }
 
     private handleGithubClick = () => {
@@ -1683,11 +1694,10 @@ export class App extends UIComponent<{}, IAppState> {
      */
     private async resetBackend(requiresLogin: boolean): Promise<void> {
         const confirmed = await this.confirmDialogRef.current?.show(
-            "This will delete all scores, users and groups.\n"
-            + "The database tables will be recreated from scratch.",
-            { accept: "Reset Database", refuse: "Cancel" },
-            "Reset Database",
-            ["This cannot be undone. Make sure you export your scores if you want to keep them."],
+            Messages.text("app.resetQuestion"),
+            { accept: Messages.text("app.resetDatabase"), refuse: Messages.text("action.cancel") },
+            Messages.text("app.resetDatabase"),
+            [Messages.text("app.resetWarning")],
         );
 
         if (confirmed !== DialogResponseClosure.Accept) {
@@ -1708,10 +1718,10 @@ export class App extends UIComponent<{}, IAppState> {
         if (!result.ok) {
             // The toast center is not mounted outside the running phase, so the failure uses the dialog.
             await this.confirmDialogRef.current?.show(
-                result.error ?? "The database reset failed.",
-                { accept: "OK" },
-                "Database Reset Failed",
-                ["The database may be empty now. Check the server log for details."],
+                result.error ?? Messages.text("app.resetFailed"),
+                { accept: Messages.text("action.ok") },
+                Messages.text("app.resetFailedTitle"),
+                [Messages.text("app.resetFailedHint")],
             );
         }
 
@@ -1737,28 +1747,28 @@ export class App extends UIComponent<{}, IAppState> {
 
         if (user?.isAdmin) {
             items.push({
-                label: "Users & Groups",
+                label: Messages.text("admin.usersAndGroups"),
                 icon: <Icon src={UIIcon.Organization} />,
                 onClick: () => {
                     void this.openUserGroupEditor();
                 },
             });
             items.push({
-                label: "Tags",
+                label: Messages.text("tags.title"),
                 icon: <Icon src={UIIcon.Tag} />,
                 onClick: () => {
                     void this.openTagManager();
                 },
             });
             items.push({
-                label: "Backup & Restore",
+                label: Messages.text("archive.title"),
                 icon: <Icon src={UIIcon.Server} />,
                 onClick: () => {
                     void this.openArchiveDialog();
                 },
             });
             items.push({
-                label: "Reset Backend",
+                label: Messages.text("app.resetBackend"),
                 icon: <Icon src={UIIcon.Server} />,
                 onClick: () => {
                     // The menu only shows for admins, so the backend accepts the reset without a
@@ -1768,7 +1778,7 @@ export class App extends UIComponent<{}, IAppState> {
             });
         } else if (user) {
             items.push({
-                label: "My Groups",
+                label: Messages.text("admin.myGroups"),
                 icon: <Icon src={UIIcon.Organization} />,
                 onClick: () => {
                     void this.openUserGroupEditor();
@@ -1780,7 +1790,7 @@ export class App extends UIComponent<{}, IAppState> {
                 return tag.editable;
             })) {
                 items.push({
-                    label: "Tags",
+                    label: Messages.text("tags.title"),
                     icon: <Icon src={UIIcon.Tag} />,
                     onClick: () => {
                         void this.openTagManager();
@@ -1790,7 +1800,7 @@ export class App extends UIComponent<{}, IAppState> {
         }
 
         items.push({
-            label: "Sign Out",
+            label: Messages.text("app.signOut"),
             icon: <Icon src={UIIcon.SignOut} />,
             onClick: () => {
                 void this.handleLogoutClick();
@@ -1894,6 +1904,7 @@ export class App extends UIComponent<{}, IAppState> {
 
     private handleSettingsChanged = (settings: IUISettings): Promise<boolean> => {
         this.applyThemePreference(settings.theme);
+        this.applyLanguagePreference(settings.language);
 
         const zoom = settings.viewSettings?.arrangementViewSettings?.zoomLevel ?? 100;
         const { zoom: currentZoom } = this.state;
@@ -1965,6 +1976,18 @@ export class App extends UIComponent<{}, IAppState> {
         document.documentElement.setAttribute("data-theme", appliedTheme);
     }
 
+    /**
+     * Switches the interface language. A change re-renders the whole tree, because every component reads its text
+     * through the message catalog.
+     *
+     * @param languagePreference The language the user picked, or undefined for the browser's choice.
+     */
+    private applyLanguagePreference(languagePreference?: string): void {
+        if (Messages.setLanguage(languagePreference)) {
+            this.forceUpdate();
+        }
+    }
+
     private handleScoreLibraryAction = async (action: string, data?: ISbDmScore,
         tagIds?: PortableId[]): Promise<boolean> => {
         const { editMode } = this.state;
@@ -2004,7 +2027,7 @@ export class App extends UIComponent<{}, IAppState> {
 
             const result = await this.scoreUrlDialogRef.current?.show({
                 id: "importScoreDialog",
-                caption: "Import Score",
+                caption: Messages.text("app.importScoreTitle"),
                 icon: UIIcon.CloudDownload,
                 placeholder: "https://<host-name>/?t=...",
                 value: content,
@@ -2021,7 +2044,7 @@ export class App extends UIComponent<{}, IAppState> {
 
             try {
                 const params = new URL(url).searchParams;
-                const title = params.get("t") ?? "Imported Score";
+                const title = params.get("t") ?? Messages.text("app.importedScoreTitle");
 
                 // Migrate the BananaDrum link to the current schema version and store the result as a compact
                 // snapshot.
@@ -2036,7 +2059,7 @@ export class App extends UIComponent<{}, IAppState> {
                 return true;
             } catch (error) {
                 const message = convertErrorToString(error);
-                void NotificationCenter.showError(message);
+                void NotificationCenter.showError({ key: "notice.unexpectedError", params: { detail: message } });
 
                 return false;
             }
@@ -2073,13 +2096,13 @@ export class App extends UIComponent<{}, IAppState> {
 
             case "remove": {
                 const result = await this.confirmDialogRef.current?.show(
-                    `Are you sure you want to delete '${data.name}'?`,
+                    Messages.format("app.deleteQuestion", { name: data.name }),
                     {
-                        accept: "Delete",
-                        refuse: "Cancel",
+                        accept: Messages.text("action.delete"),
+                        refuse: Messages.text("action.cancel"),
                     },
-                    "Delete Confirmation",
-                    ["This action cannot be undone.", "Make sure to export the content if you want to keep a copy."],
+                    Messages.text("app.deleteConfirmation"),
+                    [Messages.text("app.deleteWarning"), Messages.text("app.deleteWarningHint")],
                 );
 
                 if (result !== DialogResponseClosure.Accept) {
@@ -2090,7 +2113,7 @@ export class App extends UIComponent<{}, IAppState> {
                     await this.dataModel.deleteEntry(data);
                 } catch (error) {
                     const message = convertErrorToString(error);
-                    void NotificationCenter.showError(message);
+                    void NotificationCenter.showError({ key: "notice.unexpectedError", params: { detail: message } });
 
                     return false;
                 }
@@ -2161,7 +2184,7 @@ export class App extends UIComponent<{}, IAppState> {
             } catch (error) {
                 const message = convertErrorToString(error);
                 console.error(message);
-                void requisitions.execute("showError", message);
+                void requisitions.execute("showError", { key: "notice.unexpectedError", params: { detail: message } });
 
                 return false;
             }
@@ -2364,15 +2387,14 @@ export class App extends UIComponent<{}, IAppState> {
 
     private async confirmSubdivisionMode(): Promise<SubdivisionPasteMode | undefined> {
         const closure = await this.confirmDialogRef.current?.show(
-            "The copied subdivision covers a different range than the selection. " +
-            "How should it be applied?",
+            Messages.text("app.subdivisionModeQuestion"),
             {
-                accept: "New Subdivision",
-                alternative: "Tile Subdivision",
-                refuse: "Dissolve Subdivision",
-                default: "New Subdivision",
+                accept: Messages.text("app.newSubdivision"),
+                alternative: Messages.text("app.tileSubdivision"),
+                refuse: Messages.text("app.dissolveSubdivision"),
+                default: Messages.text("app.newSubdivision"),
             },
-            "Paste Subdivision",
+            Messages.text("app.pasteSubdivision"),
         );
 
         switch (closure) {
@@ -2402,10 +2424,13 @@ export class App extends UIComponent<{}, IAppState> {
         }).join(", ");
 
         const closure = await this.confirmDialogRef.current?.show(
-            `The instrument ${names} is not present in this score. ` +
-            "Create a track for it and paste the content there?",
-            { accept: "Create Track", refuse: "Cancel", default: "Create Track" },
-            "Paste Track",
+            Messages.format("app.trackCreationQuestion", { instruments: names }),
+            {
+                accept: Messages.text("app.createTrack"),
+                refuse: Messages.text("action.cancel"),
+                default: Messages.text("app.createTrack"),
+            },
+            Messages.text("app.pasteTrack"),
         );
 
         return closure === DialogResponseClosure.Accept;
@@ -2414,26 +2439,25 @@ export class App extends UIComponent<{}, IAppState> {
     private showPasteResult(result: IPasteResult): void {
         switch (result.kind) {
             case PasteResultKind.InstrumentMismatch: {
-                void requisitions.execute("showWarning", "Cannot paste: at least one instrument does not match.");
+                void requisitions.execute("showWarning", { key: "notice.pasteInstrumentMismatch" });
 
                 break;
             }
 
             case PasteResultKind.MeterMismatch: {
-                void requisitions.execute("showWarning", "Cannot paste: the meter does not match.");
+                void requisitions.execute("showWarning", { key: "notice.pasteMeterMismatch" });
 
                 break;
             }
 
             case PasteResultKind.TrackCountMismatch: {
-                void requisitions.execute("showWarning", "Cannot paste: the track count does not match.");
+                void requisitions.execute("showWarning", { key: "notice.pasteTrackCountMismatch" });
 
                 break;
             }
 
             case PasteResultKind.TooComplex: {
-                void requisitions.execute("showWarning", "Cannot paste: the selection mixes subdivided and " +
-                    "plain notes, which is too complex to transfer.");
+                void requisitions.execute("showWarning", { key: "notice.pasteSubdivisionMix" });
 
                 break;
             }
@@ -2470,13 +2494,13 @@ export class App extends UIComponent<{}, IAppState> {
 
         if (this.undoManager?.canUndo) {
             const actions = {
-                accept: "Save Changes",
-                refuse: "Stay in Edit Mode",
-                alternative: "Ignore Changes",
-                default: "Stay in Edit Mode",
+                accept: Messages.text("app.saveChanges"),
+                refuse: Messages.text("setList.stayInEditMode"),
+                alternative: Messages.text("app.ignoreChanges"),
+                default: Messages.text("setList.stayInEditMode"),
             };
-            const confirmed = await this.confirmDialogRef.current?.show("You have unsaved changes. " +
-                "Do you want to save before exiting?", actions);
+            const confirmed = await this.confirmDialogRef.current?.show(
+                Messages.text("app.unsavedChangesQuestion"), actions);
 
             if (confirmed === DialogResponseClosure.Decline || confirmed === DialogResponseClosure.Cancel) {
                 return false;
@@ -2547,7 +2571,7 @@ export class App extends UIComponent<{}, IAppState> {
             });
 
         if (selectedInstruments.length === 0) {
-            void requisitions.execute("showWarning", "Select at least one instrument.");
+            void requisitions.execute("showWarning", { key: "notice.selectInstrument" });
 
             return;
         }
@@ -2622,9 +2646,10 @@ export class App extends UIComponent<{}, IAppState> {
                         lockConflict: { email: data.email!, lockedAt: data.lockedAt! },
                     });
 
-                    void requisitions.execute("showWarning",
-                        `Score is being edited by ${data.email}`
-                        + ` (since ${this.formatLockTimestamp(data.lockedAt!)})`);
+                    void requisitions.execute("showWarning", {
+                        key: "notice.scoreEditedBy",
+                        params: { email: data.email!, time: this.formatLockTimestamp(data.lockedAt!) },
+                    });
 
                     return Promise.resolve(true);
                 }
@@ -2635,7 +2660,7 @@ export class App extends UIComponent<{}, IAppState> {
                 if (data.status === 401) {
                     AppStorage.saveSetting("editMode", false);
                     this.setState({ editMode: false });
-                    void requisitions.execute("showWarning", "Your session has ended. Log in again to edit.");
+                    void requisitions.execute("showWarning", { key: "notice.sessionEndedEdit" });
                     void this.loginDialogRef.current?.show().then(this.handleLoginDialogResult);
 
                     return Promise.resolve(true);
@@ -2644,7 +2669,7 @@ export class App extends UIComponent<{}, IAppState> {
                 if (data.status === 403) {
                     AppStorage.saveSetting("editMode", false);
                     this.setState({ editMode: false });
-                    void requisitions.execute("showError", "You do not have permission to edit this score.");
+                    void requisitions.execute("showError", { key: "notice.noEditPermission" });
 
                     return Promise.resolve(true);
                 }
@@ -2652,7 +2677,7 @@ export class App extends UIComponent<{}, IAppState> {
 
             if (!this.dataModel.authenticated && !this.localEditingHintShown) {
                 this.localEditingHintShown = true;
-                void requisitions.execute("showInfo", "Editing locally. Sign in to save your changes.");
+                void requisitions.execute("showInfo", { key: "notice.editingLocally" });
             }
 
             this.setState({ editMode: true });
@@ -2690,11 +2715,11 @@ export class App extends UIComponent<{}, IAppState> {
      *
      * @param lockedAt The raw TIMESTAMP value from the database.
      *
-     * @returns A human-readable date string, or "unknown" if the input is invalid.
+     * @returns A human-readable date string, or the unknown text if the input is invalid.
      */
     private formatLockTimestamp(lockedAt: string): string {
         if (!lockedAt) {
-            return "unknown";
+            return Messages.text("app.unknownTime");
         }
 
         // MySQL TIMESTAMP: "2026-08-11 12:34:56" → "2026-08-11T12:34:56Z"
@@ -2703,10 +2728,10 @@ export class App extends UIComponent<{}, IAppState> {
         const date = new Date(normalised);
 
         if (isNaN(date.getTime())) {
-            return "unknown";
+            return Messages.text("app.unknownTime");
         }
 
-        return date.toLocaleString();
+        return Messages.date(date, { dateStyle: "short", timeStyle: "short" });
     }
 
     private async saveScore(): Promise<boolean> {
@@ -2721,7 +2746,7 @@ export class App extends UIComponent<{}, IAppState> {
 
         if (!this.dataModel.authenticated) {
             // Signing in reloads the score, so the prompt stays a hint instead of opening the login dialog here.
-            void requisitions.execute("showWarning", "Sign in to save this score.");
+            void requisitions.execute("showWarning", { key: "notice.signInToSave" });
 
             return false;
         }
@@ -2736,7 +2761,7 @@ export class App extends UIComponent<{}, IAppState> {
                 this.undoManager.clearHistory();
 
                 this.setState({ scoreSaved: true });
-                void requisitions.execute("showInfo", "Score saved.");
+                void requisitions.execute("showInfo", { key: "notice.scoreSaved" });
 
                 if (previousLockToken && arrangement.scoreId !== undefined
                     && arrangement.scoreId !== previousScoreId) {
@@ -2747,19 +2772,19 @@ export class App extends UIComponent<{}, IAppState> {
             }
 
             // The backend refused the save without content, which only happens when it could not be reached.
-            void requisitions.execute("showError", "Save failed — the backend could not be reached.");
+            void requisitions.execute("showError", { key: "notice.saveUnreachable" });
 
             return false;
         } catch (error) {
             const message = convertErrorToString(error);
-            void requisitions.execute("showError", message);
+            void requisitions.execute("showError", { key: "notice.unexpectedError", params: { detail: message } });
 
             return false;
         }
     }
 
     private async relockRecreatedScore(scoreId: PortableId): Promise<void> {
-        let reason = "The backend did not grant the lock.";
+        let reason = Messages.text("app.lockNotGranted");
 
         try {
             const lock = await this.dataModel.lockScore(scoreId);
@@ -2780,8 +2805,7 @@ export class App extends UIComponent<{}, IAppState> {
         this.setState({ lockToken: undefined }, () => {
             void requisitions.execute("editModeChanged", false);
         });
-        void requisitions.execute("showWarning", `The score was saved, but its edit lock could not be renewed. `
-            + `${reason} Editing has stopped.`);
+        void requisitions.execute("showWarning", { key: "notice.lockNotRenewed", params: { reason } });
     }
 
     private handleTimeParamsChange = (): Promise<boolean> => {
@@ -2997,7 +3021,7 @@ export class App extends UIComponent<{}, IAppState> {
             }, 1000);
         } catch (error) {
             console.error("MP3 export failed", error);
-            void requisitions.execute("showError", "The MP3 could not be exported. Please try again.");
+            void requisitions.execute("showError", { key: "notice.mp3ExportFailed" });
         } finally {
             this.exporting = false;
             this.exportDialogRef.current?.close(true);
@@ -3023,7 +3047,7 @@ export class App extends UIComponent<{}, IAppState> {
             return "";
         }
 
-        const bars = metrics.performedBars === 1 ? "1 bar" : `${metrics.performedBars} bars`;
+        const bars = Messages.format("common.bars", { count: metrics.performedBars });
         const duration = Math.round(100 * metrics.realTimeLength) / 100;
 
         return `${metrics.beatsPerBar}/${metrics.beatUnit} • ${bars} • ${duration} s`;

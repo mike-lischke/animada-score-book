@@ -8,7 +8,8 @@ import type { PortableId } from "../../supplement/PortableIds.js";
 import { EntityType } from "../Auth.js";
 import type { DbRead, DbRow, IDatabaseAdapter, IDbStatement } from "../database.js";
 import { Archive, ArchiveSection, type IArchiveDocument } from "./Archive.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "./ArchiveFormatError.js";
+import { ApiErrorCode } from "../../core/types/api.js";
+import { ArchiveFormatError } from "./ArchiveFormatError.js";
 import {
     ArchiveOperation, ArchivePlan, grantKey, scoreTagKey, type IArchivePlan, type IArchivePlanObject,
 } from "./ArchivePlan.js";
@@ -74,7 +75,7 @@ export class ArchiveApply {
             );
 
             if ((acquired[0]?.acquired ?? 0) !== 1) {
-                throw new ArchiveFormatError(ArchiveErrorCode.RestoreBusy,
+                throw new ArchiveFormatError(ApiErrorCode.ArchiveRestoreBusy,
                     "Another restore is running. Try again once it has finished.");
             }
 
@@ -91,7 +92,7 @@ export class ArchiveApply {
                 }
 
                 if (derivation.plan.planDigest !== planDigest) {
-                    throw new ArchiveFormatError(ArchiveErrorCode.StalePlan,
+                    throw new ArchiveFormatError(ApiErrorCode.ArchiveStalePlan,
                         "The destination changed since the preview. Review the new plan before applying it.");
                 }
 

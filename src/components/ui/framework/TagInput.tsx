@@ -8,6 +8,7 @@ import { createRef, type ComponentChild, type CSSProperties } from "preact";
 
 import { Device } from "../../../core/Device.js";
 import { NameText } from "../../../core/NameText.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { PortableId } from "../../../supplement/PortableIds.js";
 import { TagPalette } from "../../../core/TagPalette.js";
 import { Button } from "./Button.js";
@@ -218,8 +219,8 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         // Without a tag left to offer the button has nothing to show, so it says so instead of opening an empty list.
         const offered = this.availableCompletions().length > 0;
         const emptyTitle = pickerOnly
-            ? "Every tag you can use is already on this score"
-            : "Every tag you can use is already in this filter";
+            ? Messages.text("tagInput.allOnScore")
+            : Messages.text("tagInput.allInFilter");
 
         return (
             <Button
@@ -227,7 +228,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
                 imageOnly
                 round
                 isDefault
-                title={offered ? "Add a tag" : emptyTitle}
+                title={offered ? Messages.text("tagInput.add") : emptyTitle}
                 disabled={!offered}
                 onClick={this.handlePickerTrigger}
             >
@@ -261,7 +262,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
             colourPicker = (
                 <select
                     className="tag-input-colour-picker"
-                    title="Tag colour"
+                    title={Messages.text("tagInput.colour")}
                     value={colourIndex}
                     onChange={(e) => {
                         onBadgeColourChange(tag.id, Number((e.target as HTMLSelectElement).value));
@@ -407,7 +408,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         // the popup shrink to the frames of its padding.
         let content: ComponentChild;
         if (pills.length === 0) {
-            content = <span className="tag-input-picker-empty">No tag matches</span>;
+            content = <span className="tag-input-picker-empty">{Messages.text("tagInput.noMatch")}</span>;
         } else {
             content = pills;
         }
@@ -427,7 +428,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
                 boundsProvider={this.pickerBounds}
                 onClose={this.handlePickerClose}
             >
-                <div className="tag-input-picker" role="listbox" aria-label="Available tags">
+                <div className="tag-input-picker" role="listbox" aria-label={Messages.text("tagInput.available")}>
                     {content}
                 </div>
             </Popup>

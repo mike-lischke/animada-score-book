@@ -21,11 +21,12 @@ import type {
     IArchiveTargetData, IArchiveTargetsData,
 } from "../core/ArchiveTypes.js";
 import type { ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import { Messages, type MessageKey } from "../i18n/Messages.js";
 
-/** One area a restore can be limited to: the section name of the archive format, its caption and its icon. */
+/** One area a restore can be limited to: the section name of the archive format, its caption key and its icon. */
 interface IArchiveArea {
     section: string;
-    caption: string;
+    caption: MessageKey;
     icon: UIIcon;
 }
 
@@ -36,12 +37,12 @@ interface IArchiveOperationCounts {
 }
 
 const archiveAreas: IArchiveArea[] = [
-    { section: "groups", caption: "Groups", icon: UIIcon.Organization },
-    { section: "scores", caption: "Scores", icon: UIIcon.Music },
-    { section: "instruments", caption: "Instruments", icon: UIIcon.InstrumentTriangle },
-    { section: "tags", caption: "Tags", icon: UIIcon.Tag },
-    { section: "setLists", caption: "Set lists", icon: UIIcon.ListUnordered },
-    { section: "setListEntries", caption: "Running orders", icon: UIIcon.ListOrdered },
+    { section: "groups", caption: "archive.sectionGroups", icon: UIIcon.Organization },
+    { section: "scores", caption: "archive.sectionScores", icon: UIIcon.Music },
+    { section: "instruments", caption: "archive.sectionInstruments", icon: UIIcon.InstrumentTriangle },
+    { section: "tags", caption: "archive.sectionTags", icon: UIIcon.Tag },
+    { section: "setLists", caption: "archive.sectionSetLists", icon: UIIcon.ListUnordered },
+    { section: "setListEntries", caption: "archive.sectionRunningOrders", icon: UIIcon.ListOrdered },
 ];
 
 const selectableAreas = archiveAreas.map((area) => {
@@ -49,19 +50,21 @@ const selectableAreas = archiveAreas.map((area) => {
 });
 
 /** The captions of every section a plan can mention, the relationship rows of the format included. */
-const sectionCaptions: Record<string, string> = {
-    groups: "Groups",
-    scores: "Scores",
-    instruments: "Instruments",
-    tags: "Tags",
-    setLists: "Set lists",
-    setListEntries: "Running orders",
-    scoreTags: "Tag assignments",
-    grants: "Grants",
+const sectionCaptions: Partial<Record<string, MessageKey>> = {
+    groups: "archive.sectionGroups",
+    scores: "archive.sectionScores",
+    instruments: "archive.sectionInstruments",
+    tags: "archive.sectionTags",
+    setLists: "archive.sectionSetLists",
+    setListEntries: "archive.sectionRunningOrders",
+    scoreTags: "archive.sectionTagAssignments",
+    grants: "archive.sectionGrants",
 };
 
 const sectionCaption = (section: string): string => {
-    return sectionCaptions[section] ?? section;
+    const key = sectionCaptions[section];
+
+    return key === undefined ? section : Messages.text(key);
 };
 
 /**
@@ -150,7 +153,9 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         const planCard = this.renderPlan(plan);
         const reportCard = this.renderReport(report);
 
-        const actions: ComponentChild[] = [<Button key="close" caption="Close" onClick={this.handleClose} />];
+        const actions: ComponentChild[] = [
+            <Button key="close" caption={Messages.text("action.close")} onClick={this.handleClose} />,
+        ];
 
         return (
             <>
@@ -158,7 +163,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     ref={this.dialogRef}
                     id="archiveDialog"
                     className="archive-dialog"
-                    ariaLabel="Backup & Restore"
+                    ariaLabel={Messages.text("archive.title")}
                     header={header}
                     closeOnBackdropClick={true}
                     actions={actions}
@@ -190,12 +195,12 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     <Icon src={UIIcon.TrayArrowDown} />
                 </Container>
                 <Container className="archive-header-text" orientation={Orientation.TopDown}>
-                    <Label className="archive-title" caption="Backup & Restore" />
-                    <Label className="archive-subtitle" caption="Animada Score Book installation archive" />
+                    <Label className="archive-title" caption={Messages.text("archive.title")} />
+                    <Label className="archive-subtitle" caption={Messages.text("archive.subtitle")} />
                 </Container>
                 <Container className="archive-header-close" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Button className="dialog-close" imageOnly={true} title="Close"
+                    <Button className="dialog-close" imageOnly={true} title={Messages.text("action.close")}
                         onClick={this.handleClose}>
                         <Icon src={UIIcon.Close} />
                     </Button>
@@ -211,8 +216,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 <Icon src={UIIcon.Info} />
                 <Label
                     className="archive-alert-text"
-                    caption={"The archive carries the content of this installation. It never contains accounts, "
-                        + "passwords, memberships or disk files."}
+                    caption={Messages.text("archive.intro")}
                 />
             </Container>
         );
@@ -256,8 +260,8 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
     private renderExport(): ComponentChild {
         const { busy } = this.state;
 
-        const lead = this.renderCardLead(UIIcon.CloudDownload, "Export",
-            "Downloads scores, set lists, groups, tags, instruments and grants as one JSON file.");
+        const lead = this.renderCardLead(UIIcon.CloudDownload, Messages.text("archive.export"),
+            Messages.text("archive.exportText"));
 
         return (
             <Container className="archive-card" orientation={Orientation.LeftToRight}
@@ -271,7 +275,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                         }}
                     >
                         <Icon src={UIIcon.Download} />
-                        <span>Save Archive</span>
+                        <span>{Messages.text("archive.saveArchive")}</span>
                     </Button>
                 </Container>
             </Container>
@@ -280,7 +284,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
 
     private renderRestore(): ComponentChild {
         const lead = this.renderCardLead(UIIcon.Settings,
-            "Restore", "Choose an archive, limit the restore to some areas, then preview what it would do.");
+            Messages.text("archive.restore"), Messages.text("archive.restoreText"));
 
         return (
             <Container className="archive-card" orientation={Orientation.TopDown}
@@ -296,7 +300,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
     private renderDropzone(): ComponentChild {
         const { archiveName, busy } = this.state;
 
-        const fileName = archiveName ?? "No file selected";
+        const fileName = archiveName ?? Messages.text("archive.noFile");
 
         return (
             <label className="archive-dropzone">
@@ -304,11 +308,11 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     crossAlignment={ChildAlignment.Center}>
                     <Icon src={UIIcon.Upload} />
                     <Container className="archive-dropzone-text" orientation={Orientation.TopDown}>
-                        <Label className="archive-dropzone-title" caption="Choose JSON archive file" />
+                        <Label className="archive-dropzone-title" caption={Messages.text("archive.chooseFile")} />
                         <Label className="archive-dropzone-name" caption={fileName} />
                     </Container>
                 </Container>
-                <span className="archive-dropzone-browse">Browse…</span>
+                <span className="archive-dropzone-browse">{Messages.text("archive.browse")}</span>
                 <input
                     id="archive-file"
                     className="archive-file-input"
@@ -330,19 +334,21 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         const allSelected = sections.size === archiveAreas.length;
 
         const choices = archiveAreas.map((area) => {
+            const caption = Messages.text(area.caption);
+
             return (
                 <label key={area.section} className="archive-area">
                     <Checkbox
                         id={`archive-area-${area.section}`}
                         checked={sections.has(area.section)}
-                        ariaLabel={area.caption}
+                        ariaLabel={caption}
                         disabled={disabled}
                         onChange={(checked) => {
                             this.toggleArea(area.section, checked);
                         }}
                     />
                     <Icon src={area.icon} />
-                    <Label className="archive-area-caption" caption={area.caption} />
+                    <Label className="archive-area-caption" caption={caption} />
                 </label>
             );
         });
@@ -354,14 +360,14 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     crossAlignment={ChildAlignment.Center}>
                     <Label
                         className="archive-areas-title"
-                        caption="Areas to restore (all when everything is selected)"
+                        caption={Messages.text("archive.areas")}
                     />
                     <Container className="archive-areas-tools" orientation={Orientation.LeftToRight}
                         crossAlignment={ChildAlignment.Center}>
                         <Label className="archive-counter" caption={`${sections.size} / ${archiveAreas.length}`} />
                         <button type="button" className="archive-link" disabled={disabled}
                             onClick={this.handleToggleAll}>
-                            {allSelected ? "Deselect all" : "Select all"}
+                            {allSelected ? Messages.text("archive.deselectAll") : Messages.text("archive.selectAll")}
                         </button>
                     </Container>
                 </Container>
@@ -377,11 +383,11 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
 
         let hint: string;
         if (archive === undefined) {
-            hint = "Select a JSON archive to enable preview.";
+            hint = Messages.text("archive.hintChooseFile");
         } else if (sections.size === 0) {
-            hint = "Select at least one area to preview.";
+            hint = Messages.text("archive.hintChooseArea");
         } else {
-            hint = `Ready to preview ${sections.size} selected area${sections.size === 1 ? "" : "s"}.`;
+            hint = Messages.format("archive.hintReadyToPreview", { count: sections.size });
         }
 
         return (
@@ -395,7 +401,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     }}
                 >
                     <Icon src={UIIcon.Eye} />
-                    <span>Preview Restore</span>
+                    <span>{Messages.text("archive.previewRestore")}</span>
                 </Button>
             </Container>
         );
@@ -425,8 +431,11 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
             counts.set(object.section, entry);
         }
 
-        const lead = this.renderCardLead(UIIcon.Eye, "Preview", undefined, ChildAlignment.Center);
-        const totals = `${plan.objects.length} object${plan.objects.length === 1 ? "" : "s"} · ${creates} to create`;
+        const lead = this.renderCardLead(UIIcon.Eye, Messages.text("archive.preview"), undefined,
+            ChildAlignment.Center);
+        const objectCount = Messages.format("archive.objectCount", { count: plan.objects.length });
+        const createCount = Messages.format("archive.createCount", { count: creates });
+        const totals = `${objectCount} · ${createCount}`;
         const summary = this.renderPlanSummary(counts);
         const dependencies = this.renderPlanDependencies(plan);
         const blockers = this.renderPlanBlockers(plan.blockers);
@@ -466,7 +475,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         return (
             <Container className="archive-group" orientation={Orientation.TopDown}
                 crossAlignment={ChildAlignment.Stretch}>
-                <Label className="archive-group-title" caption="Included as dependencies" />
+                <Label className="archive-group-title" caption={Messages.text("archive.dependencies")} />
                 {rows}
             </Container>
         );
@@ -477,7 +486,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         const name = this.archiveRecordName(object.section, object.id);
         const objectText = `${sectionCaption(object.section)} · ${name ?? object.id ?? object.key}`;
         const requirerText = this.describePlanReference(plan, requirer.section, requirer.key);
-        const caption = `${objectText} — required by ${requirerText}`;
+        const caption = Messages.format("archive.requiredBy", { object: objectText, requirer: requirerText });
 
         return (
             <Container key={`dependency-${object.section}:${object.key}`} className="archive-dependency-row"
@@ -511,13 +520,13 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
 
         return (
             <div className="archive-plan-table-wrap">
-                <table className="archive-plan-table" aria-label="Restore plan summary">
+                <table className="archive-plan-table" aria-label={Messages.text("archive.planTable")}>
                     <thead>
                         <tr>
-                            <th scope="col">Area</th>
-                            <th scope="col">To create</th>
-                            <th scope="col">To reuse</th>
-                            <th scope="col">To bind</th>
+                            <th scope="col">{Messages.text("archive.columnArea")}</th>
+                            <th scope="col">{Messages.text("archive.columnToCreate")}</th>
+                            <th scope="col">{Messages.text("archive.columnToReuse")}</th>
+                            <th scope="col">{Messages.text("archive.columnToBind")}</th>
                         </tr>
                     </thead>
                     <tbody>{rows}</tbody>
@@ -561,11 +570,11 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 crossAlignment={ChildAlignment.Stretch}>
                 <Container className="archive-plan-section-heading" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
-                    <Label className="archive-group-title" caption="Blocking conflicts" />
+                    <Label className="archive-group-title" caption={Messages.text("archive.blockingConflicts")} />
                     <Container className="archive-conflict-badge" orientation={Orientation.LeftToRight}
                         crossAlignment={ChildAlignment.Center}>
                         <Icon src={UIIcon.Warning} />
-                        <span>{issues.length} unresolved</span>
+                        <span>{Messages.format("archive.unresolved", { count: issues.length })}</span>
                     </Container>
                 </Container>
                 {blockers}
@@ -585,7 +594,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         return (
             <Container className="archive-group" orientation={Orientation.TopDown}
                 crossAlignment={ChildAlignment.Stretch}>
-                <Label className="archive-group-title" caption="Notes" />
+                <Label className="archive-group-title" caption={Messages.text("archive.notes")} />
                 {warnings}
             </Container>
         );
@@ -594,11 +603,11 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
     private renderPlanActions(plan: IArchivePlanData, creates: number, busy: boolean): ComponentChild {
         let hint: string;
         if (plan.blockers.length > 0) {
-            hint = "Resolve the blocking conflicts to apply the plan.";
+            hint = Messages.text("archive.hintResolveConflicts");
         } else if (creates === 0) {
-            hint = "The destination already holds this content; nothing would be added.";
+            hint = Messages.text("archive.hintNothingToAdd");
         } else {
-            hint = `${creates} objects would be added in one transaction.`;
+            hint = Messages.format("archive.wouldAdd", { count: creates });
         }
 
         const applyDisabled = busy || plan.blockers.length > 0 || creates === 0;
@@ -613,7 +622,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     }}
                 >
                     <Icon src={UIIcon.Check} />
-                    <span>Apply Confirmed Plan</span>
+                    <span>{Messages.text("archive.applyConfirmed")}</span>
                 </Button>
             </Container>
         );
@@ -621,15 +630,24 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
 
     private renderBlocker(blocker: IArchiveIssueData, index: number): ComponentChild {
         const section = blocker.section;
-        const objectName = this.archiveRecordName(section, blocker.objectId);
-        const identity = objectName === undefined ? blocker.objectId : `"${objectName}" (ID: ${blocker.objectId})`;
-        const title = section === undefined ? "Archive" : sectionCaption(section);
-        const caption = identity === undefined ? title : `${title}: ${identity}`;
+        const { objectId } = blocker;
+        const objectName = this.archiveRecordName(section, objectId);
+        const sectionTitle = section === undefined ? Messages.text("archive.issueNoSection") : sectionCaption(section);
+
+        let identity: string | undefined;
+        if (objectName !== undefined && objectId !== undefined) {
+            identity = Messages.format("archive.identity", { name: objectName, id: objectId });
+        } else {
+            identity = objectId;
+        }
+
+        const caption = identity === undefined
+            ? sectionTitle
+            : Messages.format("archive.issueCaption", { title: sectionTitle, identity });
         const chooser = this.renderMappingChoice(blocker);
         const resolution = this.blockerResolution(blocker);
         const message = blocker.code === "reserved-object"
-            ? "This archived group has a reserved name or ID that does not match a built-in group. "
-            + "It cannot be imported or bound."
+            ? Messages.text("archive.reservedObject")
             : blocker.message;
 
         return (
@@ -679,36 +697,30 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         const { targets } = this.state;
 
         if (blocker.code === "reserved-object") {
-            return "Resolve the reserved-name or ID conflict in the source installation, then create a new backup "
-                + "and preview it again.";
+            return Messages.text("archive.resolutionReservedObject");
         }
 
         if (blocker.code === "reserved-missing") {
-            return "Ask the destination administrator to restore the missing built-in group through "
-                + "the installation's database setup, then preview again.";
+            return Messages.text("archive.resolutionReservedMissing");
         }
 
         if (blocker.section !== undefined && blocker.objectId !== undefined && mapableAreas.includes(blocker.section)
             && mapableIssues.has(blocker.code)) {
             if (targets === undefined) {
-                return "Destination objects are unavailable. Close and reopen this dialog to load them again.";
+                return Messages.text("archive.resolutionTargetsUnavailable");
             }
 
             const candidates = blocker.section === "groups" ? targets.groups : targets.tags;
             if (candidates.length === 0) {
-                return "No destination objects are available to bind. "
-                    + "Resolve the conflict at the source and export again.";
+                return Messages.text("archive.resolutionNoTargets");
             }
 
-            const scope = blocker.section === "tags" ? " with the same owner scope and instrument" : "";
-
-            return `Choose the existing destination object${scope} below to use it instead of the archived object. `
-                + "Existing content stays unchanged. Selecting an object refreshes the preview automatically.";
+            return blocker.section === "tags"
+                ? Messages.text("archive.resolutionBindTag")
+                : Messages.text("archive.resolutionBind");
         }
 
-        return "This conflict cannot be resolved by a binding. Existing content will not be overwritten. "
-            + "Resolve the reported problem in the source installation and create a new backup, "
-            + "then select that file and preview it again.";
+        return Messages.text("archive.resolutionUnbindable");
     }
 
     private renderMappingChoice(blocker: IArchiveIssueData): ComponentChild {
@@ -740,10 +752,13 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         return (
             <Container className="archive-bind-row" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Label className="archive-bind-label" caption="Use destination object" />
+                <Label className="archive-bind-label" caption={Messages.text("archive.bindLabel")} />
                 <select
                     className="archive-select"
-                    aria-label={`Destination ${sectionCaption(section).toLowerCase()} for ${objectId}`}
+                    aria-label={Messages.format("archive.selectLabel", {
+                        section: sectionCaption(section).toLowerCase(),
+                        id: objectId,
+                    })}
                     value={current?.targetId ?? ""}
                     onChange={(event) => {
                         void this.handleMapping(event);
@@ -752,7 +767,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                     data-archive-id={objectId}
                     disabled={busy}
                 >
-                    <option value="">— choose an existing object —</option>
+                    <option value="">{Messages.text("archive.chooseExisting")}</option>
                     {options}
                 </select>
             </Container>
@@ -779,14 +794,18 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 <Label
                     key={section.section}
                     className="archive-summary-row"
-                    caption={`${sectionCaption(section.section)}: ${section.created} created, `
-                        + `${section.reused} reused, ${section.mapped} bound`}
+                    caption={Messages.format("archive.reportRow", {
+                        section: sectionCaption(section.section),
+                        created: section.created,
+                        reused: section.reused,
+                        mapped: section.mapped,
+                    })}
                 />
             );
         });
 
-        const lead = this.renderCardLead(UIIcon.Check, "Result",
-            "The restore is complete; the destination now holds the confirmed plan.");
+        const lead = this.renderCardLead(UIIcon.Check, Messages.text("archive.result"),
+            Messages.text("archive.resultText"));
 
         return (
             <Container className="archive-card" orientation={Orientation.TopDown}
@@ -819,7 +838,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         try {
             const archive = await dataModel.exportArchive();
             if (archive === undefined) {
-                this.setState({ message: "The archive could not be exported." });
+                this.setState({ message: Messages.text("archive.exportFailed") });
 
                 return;
             }
@@ -830,7 +849,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
             anchor.download = `animada-archive-${new Date().toISOString().slice(0, 10)}.json`;
             anchor.click();
             URL.revokeObjectURL(url);
-            void NotificationCenter.showInfo("Archive downloaded.");
+            void NotificationCenter.showInfo({ key: "notice.archiveDownloaded" });
         } finally {
             this.setState({ busy: false });
         }
@@ -861,7 +880,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 archiveName: undefined,
                 plan: undefined,
                 report: undefined,
-                message: "The file is not a JSON document.",
+                message: Messages.text("archive.notJson"),
             });
         }
     };
@@ -933,7 +952,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
                 this.setState({
                     plan: undefined,
                     mappings,
-                    message: response.message ?? "The archive could not be previewed.",
+                    message: response.message ?? Messages.text("archive.previewFailed"),
                 });
 
                 return;
@@ -962,12 +981,12 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
         }).length;
 
         const closure = await this.confirmRef.current?.show(
-            `Add ${toCreate} objects to this installation?`,
-            { accept: "Apply" },
-            "Apply Restore Plan",
+            Messages.format("archive.confirmApply", { count: toCreate }),
+            { accept: Messages.text("archive.apply") },
+            Messages.text("archive.applyPlan"),
             [
-                "Existing content is never overwritten. Objects that the plan reuses or binds stay as they are.",
-                "The restore is applied in one transaction; a failure leaves the installation unchanged.",
+                Messages.text("archive.neverOverwrites"),
+                Messages.text("archive.oneTransaction"),
             ],
             undefined,
             true,
@@ -994,7 +1013,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
 
             if (response.ok && response.body !== undefined) {
                 this.setState({ report: response.body, plan: undefined });
-                void NotificationCenter.showInfo("The archive was applied.");
+                void NotificationCenter.showInfo({ key: "notice.archiveApplied" });
 
                 return;
             }
@@ -1002,7 +1021,7 @@ export class ArchiveDialog extends UIComponent<IArchiveDialogProperties, IArchiv
             // Without blockers the plan was refused as a whole: the destination changed or a restore is running.
             this.setState({
                 plan: undefined,
-                message: response.message ?? "The archive could not be applied.",
+                message: response.message ?? Messages.text("archive.applyFailed"),
             });
         } finally {
             this.setState({ busy: false });

@@ -11,6 +11,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 
 import { runMigrations } from "../../build/migration.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { convertErrorToString } from "../core/utils.js";
 import { PortableIds } from "../supplement/PortableIds.js";
 import { Auth } from "./Auth.js";
@@ -87,7 +88,7 @@ export class Router {
         // API routes.
         if (pathname === "/api") {
             if (!action) {
-                this.ctx.sendError(res, "Missing action");
+                this.ctx.sendError(res, ApiErrorCode.MissingAction);
 
                 return;
             }
@@ -390,11 +391,11 @@ export class Router {
                         break;
 
                     default:
-                        this.ctx.sendError(res, "Unknown action");
+                        this.ctx.sendError(res, ApiErrorCode.UnknownAction);
                 }
             } catch (e) {
                 console.error("API error:", convertErrorToString(e));
-                this.ctx.sendError(res, "Internal server error.", 500);
+                this.ctx.sendError(res, ApiErrorCode.Internal, 500);
             }
 
             return;
@@ -512,19 +513,6 @@ export class Router {
     };
 
     /**
-     * Reduces an exception to one line — stack traces and echoed SQL statements help nobody in the UI.
-     *
-     * @param e The exception to summarise.
-     *
-     * @returns The first line of the exception message, shortened to fit a message box.
-     */
-    private static summarizeError(e: unknown): string {
-        const details = convertErrorToString(e).split("\n")[0];
-
-        return details.length > 300 ? `${details.slice(0, 300)}…` : details;
-    }
-
-    /**
      * @param adapter The database adapter to query.
      * @param table The table to look for.
      *
@@ -557,9 +545,11 @@ export class Router {
 
     private async handleHealth(res: ServerResponse) {
         const { engine, host, port, database } = this.config.database;
-        const { loaded: configLoaded, error: configError } = getConfigStatus();
+        const { loaded: configLoaded, errorCode: configErrorCode, errorParams: configErrorParams } = getConfigStatus();
         const mailConfigured = EmailConfirmation.isAvailable(this.ctx);
-        const responseBase = { configLoaded, configError, engine, host, port, database, mailConfigured };
+        const responseBase = {
+            configLoaded, configErrorCode, configErrorParams, engine, host, port, database, mailConfigured,
+        };
 
         // Auth may not be injected yet during early startup.
         if (!this.authenticator) {
@@ -576,11 +566,13 @@ export class Router {
             const connResult = await this.auth.adapter.testConnection(this.config.database);
 
             if (!connResult.success) {
+                console.warn("The database is not reachable:", connResult.error);
+
                 this.ctx.sendJson(res, {
                     ...responseBase,
                     status: "error",
                     dbStatus: "db_unreachable",
-                    dbError: `Database unreachable: ${connResult.error ?? "unknown reason"}`,
+                    dbErrorCode: ApiErrorCode.DatabaseUnreachable,
                     initialized: false,
                     hasData: false,
                     hasUsers: false,
@@ -595,11 +587,13 @@ export class Router {
                     `Backend connected via health check: ${engine} @ ${host}:${port}/${database}`,
                 );
             } catch (e) {
+                console.error("Initialising the database from the health check failed:", convertErrorToString(e));
+
                 this.ctx.sendJson(res, {
                     ...responseBase,
                     status: "error",
                     dbStatus: "db_unreachable",
-                    dbError: `Database initialisation failed: ${(e as Error).message}`,
+                    dbErrorCode: ApiErrorCode.DatabaseInitialisationFailed,
                     initialized: false,
                     hasData: false,
                     hasUsers: false,
@@ -614,11 +608,13 @@ export class Router {
         try {
             await this.auth.adapter.ping();
         } catch (e) {
+            console.warn("The database does not answer:", convertErrorToString(e));
+
             this.ctx.sendJson(res, {
                 ...responseBase,
                 status: "error",
                 dbStatus: "db_unreachable",
-                dbError: `Database unreachable: ${(e as Error).message}`,
+                dbErrorCode: ApiErrorCode.DatabaseUnreachable,
                 initialized: false,
                 hasData: false,
                 hasUsers: false,
@@ -645,7 +641,7 @@ export class Router {
                 ...responseBase,
                 status: "error",
                 dbStatus: "schema_mismatch",
-                dbError: "The database schema is incomplete. Use Reset Database to rebuild it.",
+                dbErrorCode: ApiErrorCode.DatabaseSchemaIncomplete,
                 initialized: true,
                 hasData: false,
                 hasUsers: false,
@@ -679,7 +675,7 @@ export class Router {
                     const user = this.ctx.getAuthUser(req);
 
                     if (!user || !(await this.auth.isUserInAdminGroup(user.userId))) {
-                        this.ctx.sendError(res, "Forbidden", 403);
+                        this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
                         return;
                     }
@@ -708,7 +704,7 @@ export class Router {
             const result = await newAdapter.testConnection(this.config.database);
 
             if (!result.success) {
-                this.ctx.sendError(res, "Connection test failed. Check your credentials.", 400);
+                this.ctx.sendError(res, ApiErrorCode.ConnectionTestFailed);
 
                 return;
             }
@@ -729,9 +725,7 @@ export class Router {
                     // The reset closes the pool of the adapter it was given, so a failing reset
                     // (e.g. a broken seed file) would leave the backend without a working adapter.
                     await this.restoreAdapter(newAdapter);
-                    this.ctx.sendError(
-                        res, `Database overwrite failed: ${Router.summarizeError(e)}`, 500,
-                    );
+                    this.ctx.sendError(res, ApiErrorCode.DatabaseOverwriteFailed, 500);
                 }
 
                 return;
@@ -746,9 +740,7 @@ export class Router {
             await this.seedAnonymousUser(newAdapter);
         } catch (e) {
             console.error("Database initialisation failed:", convertErrorToString(e));
-            this.ctx.sendError(
-                res, `Database initialisation failed: ${Router.summarizeError(e)}`, 500,
-            );
+            this.ctx.sendError(res, ApiErrorCode.DatabaseInitialisationFailed, 500);
 
             return;
         }
@@ -773,7 +765,7 @@ export class Router {
             const usersExist = await this.auth.hasUsers();
 
             if (usersExist && (!user || !(await this.auth.isUserInAdminGroup(user.userId)))) {
-                this.ctx.sendError(res, "Forbidden", 403);
+                this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
                 return;
             }

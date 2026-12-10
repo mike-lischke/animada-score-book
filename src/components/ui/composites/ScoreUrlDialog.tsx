@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Messages } from "../../../i18n/Messages.js";
 import { Semaphore } from "../../../supplement/Semaphore.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -101,14 +102,14 @@ export class ScoreUrlDialog extends UIComponent<{}, IScoreUrlDialogState> {
                     <Button
                         id="accept"
                         key="accept"
-                        caption="OK"
+                        caption={Messages.text("action.ok")}
                         isDefault
                         onClick={this.handleButtonClick}
                     />,
                     <Button
                         id="cancel"
                         key="cancel"
-                        caption="Cancel"
+                        caption={Messages.text("action.cancel")}
                         onClick={this.handleButtonClick}
                     />,
                 ]}
@@ -119,7 +120,7 @@ export class ScoreUrlDialog extends UIComponent<{}, IScoreUrlDialogState> {
                     crossAlignment={ChildAlignment.Center}
                     style={{ gap: "8px" }}
                 >
-                    <Label caption="Score URL:" style={{ width: "120px" }} />
+                    <Label caption={Messages.text("scoreUrl.label")} style={{ minWidth: "120px" }} />
                     <Input
                         id="scoreUrl"
                         value={url}

@@ -8,6 +8,7 @@ import type { ComponentChild } from "preact";
 import type { ISbDmTrack } from "../../../core/ScoreBookDataModel.js";
 import { StaffRowGeometry, type IStaffRowGeometry } from "../../../core/StaffRowGeometry.js";
 import { TrackViewMode, type Mutable } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import {
@@ -115,7 +116,9 @@ export class TrackControls extends UIComponent<ITrackControlsProperties, ITrackC
             const mixerClassName = this.generateFinalClassName([
                 "actionControlSwitch", this.classFromProperty(mixerExpanded, "is-active"),
             ]);
-            const mixerTooltip = mixerExpanded ? "Collapse mixer" : "Expand mixer";
+            const mixerTooltip = mixerExpanded
+                ? Messages.text("track.collapseMixer")
+                : Messages.text("track.expandMixer");
 
             mixerToggle = (
                 <Button
@@ -179,8 +182,8 @@ export class TrackControls extends UIComponent<ITrackControlsProperties, ITrackC
                             }}
                         />
                         <div className="trackVolumeLegend" aria-hidden>
-                            <span className="trackVolumeLegendLeft">◀︎ Mute</span>
-                            <span className="trackVolumeLegendRight">Focus ▶︎</span>
+                            <span className="trackVolumeLegendLeft">◀︎ {Messages.text("track.mute")}</span>
+                            <span className="trackVolumeLegendRight">{Messages.text("track.focus")} ▶︎</span>
                         </div>
                     </Container>
                     <Container

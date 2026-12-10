@@ -10,6 +10,7 @@ import type { Articulation } from "../core/articulation.js";
 import type { ISbDmScore, ISbDmTrack, ScoreBookChangeReason } from "../core/ScoreBookDataModel.js";
 import type { PlayerPlayState } from "../player/ArrangementPlayer.js";
 import type { ISelectionDelta, ISelectionEntry, ISelectionRectChange } from "../ui/SelectionSerializer.js";
+import type { INotice } from "../i18n/Messages.js";
 import type { PortableId } from "./PortableIds.js";
 
 export type SimpleCallback = () => Promise<boolean>;
@@ -140,9 +141,9 @@ export interface IRequestTypeMap {
     "selectionRectChanged": (data: ISelectionRectChange) => Promise<boolean>;
     "errorLogChanged": SimpleCallback;
 
-    "showInfo": (text: string) => Promise<boolean>;
-    "showWarning": (text: string) => Promise<boolean>;
-    "showError": (text: string) => Promise<boolean>;
+    "showInfo": (notice: INotice) => Promise<boolean>;
+    "showWarning": (notice: INotice) => Promise<boolean>;
+    "showError": (notice: INotice) => Promise<boolean>;
     "notificationStateChanged": (state: INotificationState) => Promise<boolean>;
 
     "backendDisconnected": SimpleCallback;

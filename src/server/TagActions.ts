@@ -6,6 +6,7 @@
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
 import type { ITagFilterGroup, ITagOwnerScope } from "../core/types/tags.js";
@@ -147,7 +148,7 @@ export class TagActions {
         const context = await TagAccess.contextFor(this.ctx.auth, user);
 
         if (!TagAccess.canCreate(context)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -165,7 +166,7 @@ export class TagActions {
         }
 
         if (body.colorIndex !== undefined && colourIndex === undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
         }
@@ -202,7 +203,7 @@ export class TagActions {
         );
 
         if (taken.length > 0) {
-            this.ctx.sendError(res, "A tag with that name already exists.", 409);
+            this.ctx.sendError(res, ApiErrorCode.TagNameTaken, 409);
 
             return;
         }
@@ -224,7 +225,7 @@ export class TagActions {
 
         const created = await this.tagById(tagId);
         if (created === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
@@ -252,7 +253,7 @@ export class TagActions {
         const tag = tagId === undefined ? undefined : await this.tagById(tagId);
 
         if (tagId === undefined || tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
@@ -263,7 +264,7 @@ export class TagActions {
         const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
         if (rights.get(tag.id)?.editable !== true) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -283,7 +284,7 @@ export class TagActions {
             : TagPalette.optionalIndex(body.colorIndex);
 
         if (colourIndex === undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
         }
@@ -310,7 +311,7 @@ export class TagActions {
         );
 
         if (duplicate.length > 0) {
-            this.ctx.sendError(res, "A tag with that name already exists.", 409);
+            this.ctx.sendError(res, ApiErrorCode.TagNameTaken, 409);
 
             return;
         }
@@ -382,7 +383,7 @@ export class TagActions {
         const tag = tagId === undefined ? undefined : await this.tagById(tagId);
 
         if (tagId === undefined || tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
@@ -391,13 +392,13 @@ export class TagActions {
         const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
         if (rights.get(tag.id)?.editable !== true) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (tag.instrumentId !== null) {
-            this.ctx.sendError(res, "Instrument tags cannot be deleted.", 409);
+            this.ctx.sendError(res, ApiErrorCode.InstrumentTagNotDeletable, 409);
 
             return;
         }
@@ -455,7 +456,7 @@ export class TagActions {
         // An instrument tag follows the tracks of the score and is maintained by the backend; it is never assigned
         // by hand, even though the Admins group owns it.
         if (tag.instrumentId !== null) {
-            this.ctx.sendError(res, "Instrument tags follow the tracks of a score and cannot be assigned.", 400);
+            this.ctx.sendError(res, ApiErrorCode.InstrumentTagNotAssignable, 400);
 
             return;
         }
@@ -502,7 +503,7 @@ export class TagActions {
 
         if (tag.instrumentId !== null
             && await InstrumentTags.isInUse(this.ctx.auth.adapter, scoreId, tag.id)) {
-            this.ctx.sendError(res, `The score still uses the instrument of "${tag.name}".`, 409);
+            this.ctx.sendError(res, ApiErrorCode.TagInUse, 409, { tag: tag.name });
 
             return;
         }
@@ -544,7 +545,7 @@ export class TagActions {
         const reading = await this.effectiveFilterGroups(req, body.groups);
 
         if (reading === undefined) {
-            this.ctx.sendError(res, "Invalid tag combination");
+            this.ctx.sendError(res, ApiErrorCode.InvalidTagCombination);
 
             return;
         }
@@ -553,7 +554,8 @@ export class TagActions {
         // wider list than asked for, so the request is rejected instead.
         if (reading.ignoredTagIds.length > 0) {
             this.ctx.sendJson(res, {
-                error: "The filter names tags that are not available.",
+                code: ApiErrorCode.TagFilterUnavailable,
+                error: this.ctx.errorText(ApiErrorCode.TagFilterUnavailable),
                 ignoredTagIds: reading.ignoredTagIds,
             }, 409);
 
@@ -640,19 +642,19 @@ export class TagActions {
         const name = NameText.normalize(String(value ?? ""));
 
         if (name.length === 0) {
-            this.ctx.sendError(res, "Name required");
+            this.ctx.sendError(res, ApiErrorCode.NameRequired);
 
             return undefined;
         }
 
         if (!NameText.isWellFormed(name)) {
-            this.ctx.sendError(res, "A tag name must be valid Unicode.");
+            this.ctx.sendError(res, ApiErrorCode.NameInvalid);
 
             return undefined;
         }
 
         if (NameText.codePointCount(name) > TagAccess.maxNameLength) {
-            this.ctx.sendError(res, `A tag name may hold at most ${TagAccess.maxNameLength} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NameTooLong, 400, { max: TagAccess.maxNameLength });
 
             return undefined;
         }
@@ -675,7 +677,7 @@ export class TagActions {
     private async storableShares(res: ServerResponse, value: unknown,
         ownerGroupId: PortableId | null): Promise<PortableId[] | undefined> {
         if (!Array.isArray(value)) {
-            this.ctx.sendError(res, "sharedGroupIds must be a list of group ids");
+            this.ctx.sendError(res, ApiErrorCode.InvalidParameter, 400, { name: "sharedGroupIds" });
 
             return undefined;
         }
@@ -685,7 +687,7 @@ export class TagActions {
             const groupId = TagActions.optionalId(entry);
 
             if (groupId === undefined) {
-                this.ctx.sendError(res, "Invalid group id");
+                this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "groupId" });
 
                 return undefined;
             }
@@ -707,7 +709,7 @@ export class TagActions {
         );
 
         if (existing.length !== groupIds.length) {
-            this.ctx.sendError(res, "Unknown group");
+            this.ctx.sendError(res, ApiErrorCode.UnknownGroup);
 
             return undefined;
         }
@@ -801,14 +803,14 @@ export class TagActions {
         const worldGroupId = await this.ctx.auth.getWorldGroupId();
 
         if (worldGroupId !== undefined && groupIds.includes(worldGroupId)) {
-            this.ctx.sendError(res, "A set list cannot be shared with the World group.", 400);
+            this.ctx.sendError(res, ApiErrorCode.WorldGroupSetList, 400);
 
             return false;
         }
 
         const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, name, groupIds, listId);
         if (conflicting !== undefined) {
-            this.ctx.sendError(res, `The group "${conflicting}" already holds a set list with that name.`, 409);
+            this.ctx.sendError(res, ApiErrorCode.GroupSetListNameTaken, 409, { group: conflicting });
 
             return false;
         }
@@ -835,13 +837,13 @@ export class TagActions {
         | undefined> {
         // Instrument tags belong to the administrators, and the tag of a set list to the account that created it.
         if (tag.instrumentId !== null || DemoScores.isDemoTag(tag.id) || listId !== undefined) {
-            this.ctx.sendError(res, "The owner of this tag cannot be changed.", 409);
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerImmutable, 409);
 
             return undefined;
         }
 
         if (!context.isAdmin) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return undefined;
         }
@@ -863,7 +865,7 @@ export class TagActions {
     private async storableOwnerValue(res: ServerResponse, context: ITagAccessContext,
         value: unknown): Promise<{ groupId?: PortableId; userId?: PortableId; } | undefined> {
         if (value === undefined || value === null || typeof value !== "object") {
-            this.ctx.sendError(res, "A tag needs an owner");
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerRequired);
 
             return undefined;
         }
@@ -873,25 +875,25 @@ export class TagActions {
         const userId = TagActions.optionalId(record.userId);
 
         if (record.groupId !== undefined && groupId === undefined) {
-            this.ctx.sendError(res, "Invalid group id");
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "groupId" });
 
             return undefined;
         }
 
         if (record.userId !== undefined && userId === undefined) {
-            this.ctx.sendError(res, "Invalid user id");
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "userId" });
 
             return undefined;
         }
 
         if (groupId !== undefined && userId !== undefined) {
-            this.ctx.sendError(res, "A tag has a single owner");
+            this.ctx.sendError(res, ApiErrorCode.TagSingleOwner);
 
             return undefined;
         }
 
         if (groupId === undefined && userId === undefined) {
-            this.ctx.sendError(res, "A tag needs an owner");
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerRequired);
 
             return undefined;
         }
@@ -902,7 +904,7 @@ export class TagActions {
             );
 
             if (groups.length === 0) {
-                this.ctx.sendError(res, "Unknown group");
+                this.ctx.sendError(res, ApiErrorCode.UnknownGroup);
 
                 return undefined;
             }
@@ -912,7 +914,7 @@ export class TagActions {
 
         // A personal tag belongs to the account that edits it; handing it to another account is not a tag edit.
         if (userId !== context.userId) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return undefined;
         }
@@ -936,7 +938,7 @@ export class TagActions {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Authentication required.", 401);
+            this.ctx.sendError(res, ApiErrorCode.AuthenticationRequired, 401);
 
             return undefined;
         }
@@ -946,7 +948,7 @@ export class TagActions {
         const tagId = TagActions.optionalId(body.tagId);
 
         if (scoreId === undefined || tagId === undefined) {
-            this.ctx.sendError(res, "scoreId and tagId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId and tagId" });
 
             return undefined;
         }
@@ -954,7 +956,7 @@ export class TagActions {
         const tag = await this.tagById(tagId);
 
         if (tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return undefined;
         }
@@ -963,7 +965,7 @@ export class TagActions {
         const rights = (await TagRights.of(this.ctx.auth, user, [tag])).get(tag.id);
 
         if (rights?.readable !== true) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return undefined;
         }
@@ -976,14 +978,14 @@ export class TagActions {
         const readable = await this.ctx.auth.checkPermission(user, EntityType.Score, scoreId, AccessLevel.Read);
 
         if (scores.length === 0 || !readable) {
-            this.ctx.sendError(res, "Score not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
 
             return undefined;
         }
 
         // A tag is its own entity: changing it on a score follows the tag, not the score.
         if (!rights.editable) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return undefined;
         }
@@ -1010,7 +1012,7 @@ export class TagActions {
             return false;
         }
 
-        this.ctx.sendError(res, "Only the owner of the score or an administrator can change its Demo tag.", 403);
+        this.ctx.sendError(res, ApiErrorCode.DemoTagRestricted, 403);
 
         return true;
     }

@@ -8,6 +8,8 @@ import "preact/compat";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { AppMode, RunMode } from "../src/core/RunMode.js";
+import { Language } from "../src/i18n/Language.js";
+import { Messages } from "../src/i18n/Messages.js";
 import { localStorageMock, sessionStorageMock } from "./storage-mocks.js";
 
 // Required by auth.ts — the JWT secret is mandatory.
@@ -96,6 +98,9 @@ beforeEach(() => {
 
     // A test runs as a session unless it enters the demo itself.
     RunMode.enter(AppMode.Normal);
+
+    // The interface language is process-wide, so a test that switched it must not leak into the next one.
+    Messages.setLanguage(Language.English);
 });
 
 afterEach(() => {

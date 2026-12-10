@@ -8,6 +8,7 @@ import { createRef, type ComponentChild } from "preact";
 import { staffSpacePx } from "../../../core/MeasureLayout.js";
 import { ScoreSymbol } from "../../../core/ScoreSymbols.js";
 import type { IPoint } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions, RangeArticulationTool } from "../../../supplement/Requisitions.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -66,15 +67,16 @@ export class ToolsBar extends FloatingBar<ICommonUIProperties, IToolsBarState> {
         const { className } = this.props;
         const { activeTool, compact } = this.state;
 
-        const heading = <Label className="toolsBarHeading" caption="Tools" />;
+        const heading = <Label className="toolsBarHeading" caption={Messages.text("tools.heading")} />;
         const divider = <span className="toolsBarDivider" />;
 
         const expandedTools = <>
-            {this.renderTool(RangeArticulationTool.Crescendo, "Draw a crescendo hairpin",
-                "Crescendo", <Icon src={UIIcon.ChevronLeft} />)}
-            {this.renderTool(RangeArticulationTool.Decrescendo, "Draw a decrescendo hairpin",
-                "Decrescendo", <Icon src={UIIcon.ChevronRight} />)}
-            {this.renderTool(RangeArticulationTool.Forte, "Place forte (f)", "Forte",
+            {this.renderTool(RangeArticulationTool.Crescendo, Messages.text("tools.crescendoHint"),
+                Messages.text("tools.crescendo"), <Icon src={UIIcon.ChevronLeft} />)}
+            {this.renderTool(RangeArticulationTool.Decrescendo, Messages.text("tools.decrescendoHint"),
+                Messages.text("tools.decrescendo"), <Icon src={UIIcon.ChevronRight} />)}
+            {this.renderTool(RangeArticulationTool.Forte, Messages.text("tools.forteHint"),
+                Messages.text("tools.forte"),
                 <ScoreSymbolView symbol={ScoreSymbol.Forte} staffSpace={staffSpacePx} icon />)}
         </>;
 
@@ -111,7 +113,7 @@ export class ToolsBar extends FloatingBar<ICommonUIProperties, IToolsBarState> {
                 >
                     <span className="tools-mode-status-dot" />
                     <Label caption={this.modeCaption(activeTool)} />
-                    <Button caption="Cancel" onClick={this.handleCancel} />
+                    <Button caption={Messages.text("action.cancel")} onClick={this.handleCancel} />
                 </Container>
             );
         }
@@ -210,25 +212,25 @@ export class ToolsBar extends FloatingBar<ICommonUIProperties, IToolsBarState> {
 
         const items: IDropdownItem[] = [
             {
-                label: "Crescendo",
+                label: Messages.text("tools.crescendo"),
                 icon: <Icon src={UIIcon.ChevronLeft} />,
-                detail: activeTool === RangeArticulationTool.Crescendo ? "On" : undefined,
+                detail: activeTool === RangeArticulationTool.Crescendo ? Messages.text("play.on") : undefined,
                 onClick: () => {
                     this.startTool(RangeArticulationTool.Crescendo);
                 },
             },
             {
-                label: "Decrescendo",
+                label: Messages.text("tools.decrescendo"),
                 icon: <Icon src={UIIcon.ChevronRight} />,
-                detail: activeTool === RangeArticulationTool.Decrescendo ? "On" : undefined,
+                detail: activeTool === RangeArticulationTool.Decrescendo ? Messages.text("play.on") : undefined,
                 onClick: () => {
                     this.startTool(RangeArticulationTool.Decrescendo);
                 },
             },
             {
-                label: "Forte",
+                label: Messages.text("tools.forte"),
                 icon: <ScoreSymbolView symbol={ScoreSymbol.Forte} staffSpace={staffSpacePx} icon />,
-                detail: activeTool === RangeArticulationTool.Forte ? "On" : undefined,
+                detail: activeTool === RangeArticulationTool.Forte ? Messages.text("play.on") : undefined,
                 onClick: () => {
                     this.startTool(RangeArticulationTool.Forte);
                 },
@@ -248,7 +250,7 @@ export class ToolsBar extends FloatingBar<ICommonUIProperties, IToolsBarState> {
         return <Dropdown
             className="toolsBarOverflowMenu"
             icon={icon}
-            title="Placing tools"
+            title={Messages.text("tools.title")}
             items={items}
             closeOnSelect
         />;
@@ -295,15 +297,15 @@ export class ToolsBar extends FloatingBar<ICommonUIProperties, IToolsBarState> {
     private modeCaption(tool: RangeArticulationTool): string {
         switch (tool) {
             case RangeArticulationTool.Crescendo: {
-                return "Click a note to place a crescendo";
+                return Messages.text("tools.crescendoPlace");
             }
 
             case RangeArticulationTool.Decrescendo: {
-                return "Click a note to place a decrescendo";
+                return Messages.text("tools.decrescendoPlace");
             }
 
             default: {
-                return "Click a note or rest to place forte";
+                return Messages.text("tools.fortePlace");
             }
         }
     }

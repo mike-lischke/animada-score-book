@@ -6,6 +6,7 @@
 import type { ComponentChild } from "preact";
 
 import type { ScoreBookDataModel } from "../../core/ScoreBookDataModel.js";
+import { Messages } from "../../i18n/Messages.js";
 import { Button } from "./framework/Button.js";
 import { UIComponent, type ICommonUIProperties } from "./framework/UIComponent.js";
 import { InstrumentChooser } from "./InstrumentChooser.js";
@@ -34,7 +35,7 @@ export class InstrumentBrowser extends UIComponent<IInstrumentBrowserProperties>
                     })}
                     <br />
                     <br />
-                    <Button onClick={close}>Back</Button>
+                    <Button onClick={close}>{Messages.text("common.back")}</Button>
                 </div>
             </div>
         );

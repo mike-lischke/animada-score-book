@@ -100,6 +100,8 @@ export interface IArchiveResponseData<T> {
     status: number;
     body?: T;
     message?: string;
-    code?: number;
+
+    /** The reason the backend refused the request, when it stated one. */
+    code?: string;
     blockers?: IArchiveIssueData[];
 }

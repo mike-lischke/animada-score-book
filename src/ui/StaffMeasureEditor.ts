@@ -257,7 +257,7 @@ export class StaffMeasureEditor extends MeasureEditor {
         const created = this.dataModel.createSubdivisionOverSpan(measure.track.id, measure.number, start, end,
             actual, events);
         if (!created) {
-            void requisitions.execute("showWarning", "This selection does not cover whole subdivision units.");
+            void requisitions.execute("showWarning", { key: "notice.selectionNotWholeSubdivision" });
 
             return false;
         }

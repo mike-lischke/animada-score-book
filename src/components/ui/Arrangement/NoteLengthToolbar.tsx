@@ -14,6 +14,7 @@ import {
 import { reduceFraction } from "../../../core/serialisation/numeric-functions.js";
 import { StepGrid } from "../../../core/StepGrid.js";
 import { EditEntryMode } from "../../../core/types/general.js";
+import { Messages, type MessageKey } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { type ISelectionEntry } from "../../../ui/SelectionSerializer.js";
@@ -34,7 +35,7 @@ export interface INoteLengthToolbarProps extends ICommonUIProperties {
 
 interface INoteLengthOption {
     length: NoteLength;
-    tooltip: string;
+    tooltipKey: MessageKey;
     shortcut: number;
 }
 
@@ -60,12 +61,12 @@ interface ISharedNoteValue {
 
 /** Standard note lengths offered for note entry, longest first. */
 const noteLengthOptions: INoteLengthOption[] = [
-    { length: NoteLength.Whole, tooltip: "Whole note", shortcut: 1 },
-    { length: NoteLength.Half, tooltip: "Half note", shortcut: 2 },
-    { length: NoteLength.Quarter, tooltip: "Quarter note", shortcut: 3 },
-    { length: NoteLength.Eighth, tooltip: "Eighth note", shortcut: 4 },
-    { length: NoteLength.Sixteenth, tooltip: "Sixteenth note", shortcut: 5 },
-    { length: NoteLength.ThirtySecond, tooltip: "Thirty-second note", shortcut: 6 },
+    { length: NoteLength.Whole, tooltipKey: "note.whole", shortcut: 1 },
+    { length: NoteLength.Half, tooltipKey: "note.half", shortcut: 2 },
+    { length: NoteLength.Quarter, tooltipKey: "note.quarter", shortcut: 3 },
+    { length: NoteLength.Eighth, tooltipKey: "note.eighth", shortcut: 4 },
+    { length: NoteLength.Sixteenth, tooltipKey: "note.sixteenth", shortcut: 5 },
+    { length: NoteLength.ThirtySecond, tooltipKey: "note.thirtySecond", shortcut: 6 },
 ];
 
 /** Position, size and border width of a note head symbol, in the user units of the icon. */
@@ -176,7 +177,10 @@ export class NoteLengthToolbar extends UIComponent<INoteLengthToolbarProps, INot
                     className="selection-toolbar-action note-length-button"
                     isDefault={option.length === markedLength}
                     disabled={disabled}
-                    title={`${option.tooltip} (Alt/Cmd+${option.shortcut})`}
+                    title={Messages.format("note.shortcutTitle", {
+                        name: Messages.text(option.tooltipKey),
+                        shortcut: option.shortcut,
+                    })}
                     onClick={() => {
                         this.selectLength(option.length);
                     }}
@@ -194,7 +198,7 @@ export class NoteLengthToolbar extends UIComponent<INoteLengthToolbarProps, INot
                 className="selection-toolbar-action note-dot-button"
                 isDefault={markedDotted === true}
                 disabled={this.isDisabled(toggledValue)}
-                title="Dotted (Alt/Cmd+.)"
+                title={Messages.text("note.dotted")}
                 onClick={() => {
                     this.toggleDots();
                 }}

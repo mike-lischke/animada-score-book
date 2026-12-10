@@ -9,6 +9,7 @@ import { pxPerMillimeter, type IPrintLayout, type IPrintPage } from "../../../co
 import type { ISbDmArrangement, ISbDmTrack, ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import { TrackViewMode } from "../../../core/types/general.js";
 import type { ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { UIComponent, type ICommonUIProperties } from "../framework/UIComponent.js";
 import { PrintSystemView } from "./PrintSystemView.js";
@@ -134,7 +135,9 @@ export class PrintSheet extends UIComponent<IPrintSheetProperties> {
                 {guides}
                 <div className="print-sheet-header" style={headerStyle}>
                     {headerTitle}
-                    <span className="print-sheet-page-number">Page {page.number}</span>
+                    <span className="print-sheet-page-number">
+                        {Messages.format("print.page", { page: page.number })}
+                    </span>
                 </div>
                 {titleBlock}
                 <div className="print-sheet-content" style={contentStyle}>

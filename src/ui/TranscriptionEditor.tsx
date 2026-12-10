@@ -12,6 +12,7 @@ import { Icon } from "../components/ui/framework/Icon.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
+import { Messages } from "../i18n/Messages.js";
 
 export interface ITranscriptionEditorProperties extends ICommonUIProperties {
     url: string;
@@ -45,7 +46,9 @@ export class TranscriptionEditor extends UIComponent<ITranscriptionEditorPropert
                         src={UIIcon.Music}
                         style={{ fontSize: "30px", marginTop: "auto", color: "var(--color-primary)" }}
                     />
-                    <Label heading={true} style={{ marginLeft: "16px" }}>Transcribe a Song</Label>
+                    <Label heading={true} style={{ marginLeft: "16px" }}>
+                        {Messages.text("transcribe.title")}
+                    </Label>
                 </Container>
                 <input
                     type="file"

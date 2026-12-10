@@ -134,12 +134,14 @@ exports[`TrackControls > renders with the minimum props 1`] = `
             <span
               class="trackVolumeLegendLeft"
             >
-              ◀︎ Mute
+              ◀︎ 
+              Mute
             </span>
             <span
               class="trackVolumeLegendRight"
             >
-              Focus ▶︎
+              Focus
+               ▶︎
             </span>
           </div>
         </div>
@@ -207,12 +209,14 @@ exports[`TrackControls > renders with the minimum props 1`] = `
             <span
               class="trackVolumeLegendLeft"
             >
-              ◀︎ Mute
+              ◀︎ 
+              Mute
             </span>
             <span
               class="trackVolumeLegendRight"
             >
-              Focus ▶︎
+              Focus
+               ▶︎
             </span>
           </div>
         </div>

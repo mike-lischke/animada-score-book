@@ -7,6 +7,7 @@ import { type ComponentChild, createRef } from "preact";
 
 import type { ISbDmInstrument, ISbDmTrack, ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import { StaffRowGeometry, type IStaffRowGeometry } from "../../../core/StaffRowGeometry.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { DialogResponseClosure } from "../framework/Dialog.js";
 import { Container } from "../framework/Container.js";
 import { Icon } from "../framework/Icon.js";
@@ -65,20 +66,20 @@ export class TrackEditSidebar extends UIComponent<ITrackEditSidebarProps> {
                 >
                     <button
                         className="track-edit-trigger"
-                        title="Track actions"
-                        aria-label="Track actions"
+                        title={Messages.text("track.actions")}
+                        aria-label={Messages.text("track.actions")}
                         onClick={(e) => {
                             this.handleOpenToolbar(track, e);
                         }}
                     >
-                        <Icon src={UIIcon.KebabVertical} width={16} height={16} alt="Track actions" />
+                        <Icon src={UIIcon.KebabVertical} width={16} height={16} alt={Messages.text("track.actions")} />
                     </button>
                 </Container>
             );
         });
 
         const emptyState = tracks.length === 0 ? (
-            <div className="trackEditEmpty">No tracks</div>
+            <div className="trackEditEmpty">{Messages.text("track.empty")}</div>
         ) : undefined;
 
         return (
@@ -109,28 +110,28 @@ export class TrackEditSidebar extends UIComponent<ITrackEditSidebarProps> {
 
         const items: ISelectionToolbarAction[] = [{
             id: "add",
-            tooltip: "Add a new track. Its position in the arrangement depends on the instrument you choose.",
+            tooltip: Messages.text("track.addHint"),
             icon: <Icon src={UIIcon.Add} />,
             onClick: () => {
                 void this.handleAdd(track);
             },
         }, {
             id: "duplicate",
-            tooltip: "Duplicate this track, including all notes and settings.",
+            tooltip: Messages.text("track.duplicateHint"),
             icon: <Icon src={UIIcon.Copy} />,
             onClick: () => {
                 this.handleDuplicate(track);
             },
         }, {
             id: "clear",
-            tooltip: "Clear all notes and settings from this track.",
+            tooltip: Messages.text("track.clearHint"),
             icon: <Icon src={UIIcon.ClearAll} />,
             onClick: () => {
                 this.handleClear(track);
             },
         }, {
             id: "delete",
-            tooltip: "Delete this track and all notes in it.",
+            tooltip: Messages.text("track.deleteHint"),
             icon: <Icon src={UIIcon.Trash} />,
             destructive: true,
             onClick: () => {
@@ -152,8 +153,8 @@ export class TrackEditSidebar extends UIComponent<ITrackEditSidebarProps> {
         });
 
         const selection = await this.selectionDialogRef.current?.show({
-            title: "Add Tracks",
-            message: "Choose the instruments for the new tracks.",
+            title: Messages.text("track.addTitle"),
+            message: Messages.text("track.addMessage"),
             items: instruments.map((instrument) => {
                 return {
                     id: instrument.typeId,
@@ -164,8 +165,8 @@ export class TrackEditSidebar extends UIComponent<ITrackEditSidebarProps> {
             }),
             multiSelect: true,
             defaultItemId: track.instrument.typeId,
-            acceptLabel: "Add Tracks",
-            cancelLabel: "Cancel",
+            acceptLabel: Messages.text("track.addTitle"),
+            cancelLabel: Messages.text("action.cancel"),
         });
 
         if (selection?.closure !== DialogResponseClosure.Accept) {

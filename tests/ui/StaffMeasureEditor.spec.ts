@@ -521,7 +521,7 @@ describe("StaffMeasureEditor input", { concurrent: false }, () => {
 
             expect(editor.enterNote("1")).toBe(false);
             expect(editor.enterRest()).toBe(false);
-            expect(execute).toHaveBeenCalledWith("showWarning", "Delete the simile before entering notes or rests.");
+            expect(execute).toHaveBeenCalledWith("showWarning", { key: "notice.simileBlocksEntry" });
             expect(execute.mock.calls.filter(([topic]) => {
                 return topic === "showWarning";
             })).toHaveLength(2);

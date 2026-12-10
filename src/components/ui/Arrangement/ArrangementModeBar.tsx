@@ -6,6 +6,7 @@
 import type { ComponentChild } from "preact";
 
 import { EditEntryMode, TrackViewMode, type IPoint } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import { Container } from "../framework/Container.js";
 import { FloatingBar, type IFloatingBarState } from "../framework/FloatingBar.js";
@@ -17,32 +18,6 @@ import type { ICommonUIProperties } from "../framework/UIComponent.js";
 /** The distance the bar keeps from the overlay's left and top edges while it sits in its default place. */
 const modeBarLeft = 6;
 const modeBarTop = 4;
-
-const viewOptions: ReadonlyArray<ISegmentOption<TrackViewMode>> = [
-    {
-        value: TrackViewMode.Grid,
-        label: "Grid",
-        title: "Show the score as a note grid (G)",
-    },
-    {
-        value: TrackViewMode.Staff,
-        label: "Staff",
-        title: "Show the score as staff notation (S)",
-    },
-];
-
-const entryOptions: ReadonlyArray<ISegmentOption<EditEntryMode>> = [
-    {
-        value: EditEntryMode.Overwrite,
-        label: "Overwrite",
-        title: "Enter notes by replacing the content at the cursor (O)",
-    },
-    {
-        value: EditEntryMode.Insert,
-        label: "Insert",
-        title: "Enter notes by pushing the content behind the cursor (I)",
-    },
-];
 
 export interface IArrangementModeBarProperties extends ICommonUIProperties {
     trackViewMode: TrackViewMode;
@@ -60,8 +35,34 @@ export class ArrangementModeBar extends FloatingBar<IArrangementModeBarPropertie
     public render(): ComponentChild {
         const { trackViewMode, entryMode } = this.props;
 
+        const viewOptions: ReadonlyArray<ISegmentOption<TrackViewMode>> = [
+            {
+                value: TrackViewMode.Grid,
+                label: Messages.text("mode.grid"),
+                title: Messages.text("mode.gridTitle"),
+            },
+            {
+                value: TrackViewMode.Staff,
+                label: Messages.text("mode.staff"),
+                title: Messages.text("mode.staffTitle"),
+            },
+        ];
+
+        const entryOptions: ReadonlyArray<ISegmentOption<EditEntryMode>> = [
+            {
+                value: EditEntryMode.Overwrite,
+                label: Messages.text("mode.overwrite"),
+                title: Messages.text("mode.overwriteTitle"),
+            },
+            {
+                value: EditEntryMode.Insert,
+                label: Messages.text("mode.insert"),
+                title: Messages.text("mode.insertTitle"),
+            },
+        ];
+
         const viewSection = <>
-            <Label className="mode-bar-heading" caption="View" />
+            <Label className="mode-bar-heading" caption={Messages.text("mode.headingView")} />
             <SegmentedSwitch
                 className="track-view-mode-switch"
                 options={viewOptions}
@@ -74,7 +75,7 @@ export class ArrangementModeBar extends FloatingBar<IArrangementModeBarPropertie
         if (entryMode !== undefined) {
             entrySection = <>
                 <span className="mode-bar-divider" />
-                <Label className="mode-bar-heading" caption="Entry" />
+                <Label className="mode-bar-heading" caption={Messages.text("mode.headingEntry")} />
                 <SegmentedSwitch options={entryOptions} value={entryMode} onChange={this.handleEntryModeChange} />
             </>;
         }

@@ -11,6 +11,7 @@ import type { ISbDmTrack, ISbDmTrackPiece, ScoreBookDataModel } from "../../../c
 import { compareFractions } from "../../../core/serialisation/numeric-functions.js";
 import type { IAudioData, IFraction } from "../../../core/types/general.js";
 import { EditEntryMode } from "../../../core/types/general.js";
+import { Messages, type MessageKey } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { SelectionSerializer, type ISelectionEntry } from "../../../ui/SelectionSerializer.js";
@@ -37,14 +38,14 @@ interface IArticulationToolbarState {
 
 interface IArticulationOption {
     articulation: Articulation;
-    tooltip: string;
+    tooltipKey: MessageKey;
 }
 
 /** The articulation choices offered by the toolbar, in display order. */
 const articulationOptions: IArticulationOption[] = [
-    { articulation: Articulation.Accent, tooltip: "Accent" },
-    { articulation: Articulation.Muted, tooltip: "Damped" },
-    { articulation: Articulation.Ghost, tooltip: "Ghost" },
+    { articulation: Articulation.Accent, tooltipKey: "articulation.accent" },
+    { articulation: Articulation.Muted, tooltipKey: "articulation.damped" },
+    { articulation: Articulation.Ghost, tooltipKey: "articulation.ghost" },
 ];
 
 /**
@@ -102,7 +103,7 @@ export class ArticulationToolbar extends UIComponent<IArticulationToolbarProps, 
                     className="selection-toolbar-action articulationButton"
                     isDefault={option.articulation === activeArticulation}
                     disabled={!canEnter || !isAvailable}
-                    title={option.tooltip}
+                    title={Messages.text(option.tooltipKey)}
                     onClick={() => {
                         this.selectArticulation(option.articulation);
                     }}

@@ -6,6 +6,7 @@
 import { createRef, type ComponentChild } from "preact";
 
 import releaseNotes from "../../../../release-notes.md?raw";
+import { Messages } from "../../../i18n/Messages.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
 import { Dialog } from "../framework/Dialog.js";
@@ -47,8 +48,8 @@ export class ReleaseNotesDialog extends UIComponent<ICommonUIProperties> {
             <Dialog
                 id="releaseNotesDialog"
                 ref={this.dialogRef}
-                caption="Release Notes"
-                actions={[<Button value="close" caption="Close" />]}
+                caption={Messages.text("footer.releaseNotes")}
+                actions={[<Button value="close" caption={Messages.text("action.close")} />]}
             >
                 <Container className="releaseNotesBody" orientation={Orientation.TopDown}>
                     {body}

@@ -13,6 +13,7 @@ import { Label } from "../components/ui/framework/Label.js";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
+import { Messages } from "../i18n/Messages.js";
 
 /** What a reload attempt found out. */
 export enum ConfirmationReloadResult {
@@ -198,9 +199,9 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                         <Icon src={UIIcon.Check} />
                     </span>
                 </div>
-                <Label className="email-confirmation-title">Check your inbox</Label>
+                <Label className="email-confirmation-title">{Messages.text("setup.checkInbox")}</Label>
                 <Label className="email-confirmation-subtitle" wrap>
-                    We sent a confirmation link that creates the administrator account and finishes the setup.
+                    {Messages.text("setup.sentLink")}
                 </Label>
                 <span className="email-confirmation-address">
                     <span className="email-confirmation-address-at">@</span>
@@ -217,12 +218,12 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
 
         return (
             <Container className="email-confirmation-steps" orientation={Orientation.TopDown} gap={12}>
-                <Label className="email-confirmation-steps-caption">Next steps</Label>
-                {this.renderStep(1, firstStepState, "Open the email and confirm",
-                    "Click the confirmation link in the email to finish the installation.")}
+                <Label className="email-confirmation-steps-caption">{Messages.text("setup.nextSteps")}</Label>
+                {this.renderStep(1, firstStepState, Messages.text("setup.stepOpenMail"),
+                    Messages.text("setup.stepOpenMailText"))}
                 <div className="email-confirmation-divider" />
-                {this.renderStep(2, secondStepState, "Reload this page",
-                    "The app does not update itself. Reload the page once you have confirmed the link.")}
+                {this.renderStep(2, secondStepState, Messages.text("setup.stepReload"),
+                    Messages.text("setup.stepReloadText"))}
             </Container>
         );
     }
@@ -273,9 +274,9 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
             >
                 <Icon src={UIIcon.Info} width={16} height={16} style={{ marginTop: "2px" }} />
                 <Label className="email-confirmation-note-text" wrap>
-                    <strong>Didn't receive the email?</strong>
+                    <strong>{Messages.text("setup.noEmail")}</strong>
                     {" "}
-                    Resending creates a new link. The previous link stops working right away.
+                    {Messages.text("setup.resendNote")}
                 </Label>
             </Container>
         );
@@ -286,7 +287,9 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
         const dotClass = confirmed
             ? "email-confirmation-pending-dot email-confirmation-pending-dot-done"
             : "email-confirmation-pending-dot";
-        const confirmationText = confirmed ? "Confirmed" : "Waiting for confirmation";
+        const confirmationText = confirmed
+            ? Messages.text("setup.confirmed")
+            : Messages.text("setup.waitingForConfirmation");
 
         return (
             <Container
@@ -314,15 +317,15 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                         crossAlignment={ChildAlignment.Center}
                         gap={8}
                     >
-                        <span className="email-confirmation-step-chip">Step 2 of 2 · Setup</span>
+                        <span className="email-confirmation-step-chip">{Messages.text("setup.step2of2")}</span>
                         <span className="email-confirmation-pending">
                             <span className={dotClass} />
                             {confirmationText}
                         </span>
                     </Container>
-                    <Label className="email-confirmation-wide-title">Check your inbox</Label>
+                    <Label className="email-confirmation-wide-title">{Messages.text("setup.checkInbox")}</Label>
                     <Label className="email-confirmation-wide-subtitle" wrap>
-                        We sent a confirmation link that creates the administrator account and finishes the setup.
+                        {Messages.text("setup.sentLink")}
                     </Label>
                 </Container>
             </Container>
@@ -348,7 +351,7 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                     gap={2}
                     style={{ flex: 1, minWidth: 0 }}
                 >
-                    <Label className="email-confirmation-recipient-label">Recipient address</Label>
+                    <Label className="email-confirmation-recipient-label">{Messages.text("setup.recipient")}</Label>
                     <Label className="email-confirmation-recipient-address">{email}</Label>
                 </Container>
                 <Button
@@ -357,7 +360,7 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                     onClick={this.handleCopy}
                 >
                     <Icon src={copyIcon} width={16} height={16} />
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? Messages.text("common.copied") : Messages.text("common.copy")}
                 </Button>
             </Container>
         );
@@ -368,10 +371,10 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
         const firstStepState = confirmed ? ConfirmationStepState.Done : ConfirmationStepState.Active;
         const secondStepState = confirmed ? ConfirmationStepState.Active : ConfirmationStepState.Pending;
 
-        const firstStep = this.renderWideStep(1, firstStepState, "Open the email and confirm",
-            "Click the confirmation link in the email to finish the installation.", UIIcon.OpenInNew);
-        const secondStep = this.renderWideStep(2, secondStepState, "Reload this page",
-            "The app does not update itself. Reload the page once you have confirmed the link.", UIIcon.Sync);
+        const firstStep = this.renderWideStep(1, firstStepState, Messages.text("setup.stepOpenMail"),
+            Messages.text("setup.stepOpenMailText"), UIIcon.OpenInNew);
+        const secondStep = this.renderWideStep(2, secondStepState, Messages.text("setup.stepReload"),
+            Messages.text("setup.stepReloadText"), UIIcon.Sync);
 
         return (
             <Container className="email-confirmation-wide-steps" orientation={Orientation.TopDown} gap={10}>
@@ -454,10 +457,9 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                     gap={2}
                     style={{ flex: 1 }}
                 >
-                    <Label className="email-confirmation-wide-note-title">Didn't receive the email?</Label>
+                    <Label className="email-confirmation-wide-note-title">{Messages.text("setup.noEmail")}</Label>
                     <Label className="email-confirmation-wide-note-body" wrap>
-                        Resending creates a new link. The previous link stops working right away. Also check your spam
-                        folder.
+                        {Messages.text("setup.resendNoteWide")}
                     </Label>
                 </Container>
             </Container>
@@ -500,8 +502,7 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                     disabled={reloading}
                     onClick={this.handleReloadClick}
                 >
-                    <Icon src={UIIcon.Sync} width={16} height={16} />
-                    {reloading ? "Checking…" : "Reload page"}
+                    {reloading ? Messages.text("setup.checking") : Messages.text("setup.reloadPage")}
                 </Button>
                 <Button
                     id="email-confirmation-mail"
@@ -565,7 +566,7 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
                 onClick={this.handleReloadClick}
             >
                 <Icon src={UIIcon.Sync} width={16} height={16} />
-                {reloading ? "Checking…" : "Reload page"}
+                {reloading ? Messages.text("setup.checking") : Messages.text("setup.reloadPage")}
             </Button>
         );
 
@@ -632,10 +633,10 @@ export class EmailConfirmationDialog extends UIComponent<IEmailConfirmationDialo
         try {
             const result = await onReload();
             if (result === ConfirmationReloadResult.NotConfirmed) {
-                message = "The link has not been opened yet. Open it in your inbox, then reload again.";
+                message = Messages.text("setup.linkNotOpened");
             }
         } catch {
-            message = "Reloading failed. Check your connection and try again.";
+            message = Messages.text("setup.reloadFailed");
         }
 
         this.setState({ reloading: false, reloadMessage: message });

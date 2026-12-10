@@ -13,9 +13,10 @@ import { expect, test } from "@playwright/test";
 import { createConnection } from "mysql2/promise";
 
 import { builtInGroupIds, builtInInstrumentIds } from "../../src/core/BuiltInIds.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
 import { Archive, ArchiveSection, type IArchiveDocument } from "../../src/server/archive/Archive.js";
 import { ArchiveApply } from "../../src/server/archive/ArchiveApply.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
+import { ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
 import { ArchiveExport } from "../../src/server/archive/ArchiveExport.js";
 import { ArchiveOperation, ArchivePlan } from "../../src/server/archive/ArchivePlan.js";
 import { DatabaseEngine, type IDatabaseConfig } from "../../src/server/database.js";
@@ -137,7 +138,7 @@ test.describe.serial("Archive apply against a real database", () => {
         );
 
         expect(error).toBeInstanceOf(ArchiveFormatError);
-        expect((error as ArchiveFormatError).code).toBe(ArchiveErrorCode.StalePlan);
+        expect((error as ArchiveFormatError).code).toBe(ApiErrorCode.ArchiveStalePlan);
         expect(await countOf(adapter, "SELECT COUNT(*) AS count FROM `groups` WHERE name = ?", ["Bateria"])).toBe(0);
     });
 
@@ -209,7 +210,7 @@ test.describe.serial("Archive apply against a real database", () => {
             return e;
         });
 
-        expect((error as ArchiveFormatError).code).toBe(ArchiveErrorCode.StalePlan);
+        expect((error as ArchiveFormatError).code).toBe(ApiErrorCode.ArchiveStalePlan);
         expect(await countOf(adapter, "SELECT COUNT(*) AS count FROM `groups`")).toBe(groupCount);
     });
 

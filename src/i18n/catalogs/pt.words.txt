@@ -1,0 +1,17 @@
+# Words the European Portuguese catalog needs on top of the Portuguese dictionary: instrument names, anglicisms
+# and the Portuguese spelling of foreign terms. Only src/i18n/catalogs/pt.ts is checked against this list.
+#
+# A bare word is accepted in the European Portuguese catalog, a leading `!` forbids it.
+Duina
+malformado
+Nonina
+Octina
+Quartina
+Quintina
+recarregamento
+recarregamentos
+Reconstrua
+repertórios
+Septina
+Sextina
+Unbindable
