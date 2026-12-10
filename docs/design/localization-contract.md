@@ -482,9 +482,10 @@ the generic code from 3.2.
 
 Phase 2 built the layer and its first slice. Phase 3 then moved the whole interface onto catalog keys: the notices,
 the editor toolbars, the library, set lists and tags, the administration, the setup and archive dialogs, the shell
-(`App.tsx`, header, footer, error boundary, `main.tsx`), the print preview and the dialog composites. The German
-catalog is complete by type (`Record<MessageKey, MessageValue>`), so a new English key without a German one does not
-compile. Only the animation diagnostics overlay and the server's own texts still hold English literals.
+(`App.tsx`, header, footer, error boundary, `main.tsx`), the print preview and the dialog composites. Phase 6
+translated Portuguese and Brazilian Portuguese completely, so all four catalogs are `Record<MessageKey, MessageValue>`
+and a new English key without a translation does not compile. Only the animation diagnostics overlay and the server's
+own texts still hold English literals.
 
 | Part | Where |
 | --- | --- |

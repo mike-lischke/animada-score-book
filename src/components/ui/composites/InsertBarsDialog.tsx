@@ -92,7 +92,7 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption={Messages.text("insertBars.count")} style={{ width: "140px" }} />
+                        <Label caption={Messages.text("insertBars.count")} style={{ minWidth: "140px" }} />
                         <Input
                             id="insertBarsCount"
                             value={count}

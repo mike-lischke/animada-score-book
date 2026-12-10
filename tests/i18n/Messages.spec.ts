@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiErrorCode } from "../../src/core/types/api.js";
 import { Language, Languages } from "../../src/i18n/Language.js";
 import { Messages } from "../../src/i18n/Messages.js";
+import { brazilianPortugueseMessages } from "../../src/i18n/catalogs/pt-BR.js";
+import { germanMessages } from "../../src/i18n/catalogs/de.js";
+import { englishMessages } from "../../src/i18n/catalogs/en.js";
 import { portugueseMessages } from "../../src/i18n/catalogs/pt.js";
 import { fillPlaceholders, selectPluralForm } from "../../src/i18n/types.js";
 
@@ -60,14 +63,25 @@ describe("Messages", () => {
         expect(Messages.setLanguage(Language.English)).toBe(true);
     });
 
-    it("renders a message in the active language and falls back to English for a key a translation leaves out", () => {
+    it("renders a message in the active language", () => {
         Messages.setLanguage(Language.Portuguese);
 
         expect(Messages.text("settings.title")).toBe("Definições");
+        expect(Messages.text("notice.scoreSaved")).toBe("Partitura guardada.");
+    });
 
-        // The Portuguese catalog carries the first slice only, so notices come from the English fallback.
-        expect(portugueseMessages["notice.scoreSaved"]).toBeUndefined();
-        expect(Messages.text("notice.scoreSaved")).toBe("Score saved.");
+    it("translates every key in every catalog", () => {
+        const catalogs = [
+            { name: "de", messages: germanMessages },
+            { name: "pt", messages: portugueseMessages },
+            { name: "pt-BR", messages: brazilianPortugueseMessages },
+        ];
+
+        for (const { name, messages } of catalogs) {
+            for (const key of Object.keys(englishMessages)) {
+                expect(messages[key as keyof typeof messages], `${name} misses ${key}`).toBeDefined();
+            }
+        }
     });
 
     it("states the active language in the document", () => {

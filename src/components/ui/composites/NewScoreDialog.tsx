@@ -170,7 +170,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption={Messages.text("newScore.titleLabel")} style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.titleLabel")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreTitle"
                             value={title}
@@ -186,7 +186,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption={Messages.text("newScore.timeSignature")} style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.timeSignature")} style={{ minWidth: "120px" }} />
                         <select
                             id="newScoreTimeSignature"
                             className="du-select du-select-bordered du-select-sm"
@@ -201,7 +201,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption={Messages.text("newScore.bars")} style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.bars")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreBars"
                             value={barCount}
@@ -215,7 +215,7 @@ export class NewScoreDialog extends UIComponent<{}, INewScoreDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption={Messages.text("newScore.tempo")} style={{ width: "120px" }} />
+                        <Label caption={Messages.text("newScore.tempo")} style={{ minWidth: "120px" }} />
                         <Input
                             id="newScoreTempo"
                             value={tempo}

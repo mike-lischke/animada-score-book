@@ -120,7 +120,7 @@ export class ScoreUrlDialog extends UIComponent<{}, IScoreUrlDialogState> {
                     crossAlignment={ChildAlignment.Center}
                     style={{ gap: "8px" }}
                 >
-                    <Label caption={Messages.text("scoreUrl.label")} style={{ width: "120px" }} />
+                    <Label caption={Messages.text("scoreUrl.label")} style={{ minWidth: "120px" }} />
                     <Input
                         id="scoreUrl"
                         value={url}
