@@ -2837,7 +2837,7 @@ export class ScoreBookDataModel {
         if (res.status === 409) {
             const data = await res.json() as IErrorAnswer;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "Score is locked by another user.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.scoreLocked"));
         }
 
         if (!res.ok) {
@@ -2883,7 +2883,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            return { ok: false, error: "The backend could not be reached." };
+            return { ok: false, error: Messages.text("error.networkUnreachable") };
         }
 
         if (res.ok) {
@@ -2897,7 +2897,9 @@ export class ScoreBookDataModel {
             // Not a JSON body — the status line remains the only information available.
         }
 
-        return { ok: false, error: ScoreBookDataModel.refusalOf(body) ?? `HTTP ${res.status} ${res.statusText}` };
+        return { ok: false, error: ScoreBookDataModel.refusalOf(body) ?? Messages.format("error.saveFailed", {
+            status: res.status,
+        }) };
     }
 
     public async deleteEntry(entry: ISbDmScore): Promise<void> {
@@ -2988,7 +2990,7 @@ export class ScoreBookDataModel {
         if (!res?.ok) {
             const data = res ? await res.json() as IErrorAnswer : undefined;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "Failed to set permissions.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.permissionsFailed"));
         }
     }
 
@@ -3267,7 +3269,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
         if (!res.ok) {
@@ -3283,7 +3285,7 @@ export class ScoreBookDataModel {
                 throw new Error(refusal);
             }
 
-            throw new Error(`Creating the user failed: HTTP ${res.status} ${res.statusText}`.trimEnd());
+            throw new Error(Messages.format("error.userCreateFailed", { status: res.status }));
         }
 
         const data = await res.json() as IErrorAnswer & { success?: boolean; id?: PortableId; };
@@ -3372,7 +3374,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
         if (res.ok) {
@@ -3386,8 +3388,8 @@ export class ScoreBookDataModel {
             // A non-JSON response still has an HTTP status to report.
         }
 
-        throw new Error(message ?? `The confirmation mail could not be sent: HTTP ${res.status} ${res.statusText}`
-            .trimEnd());
+        throw new Error(message
+            ?? Messages.format("error.confirmationMailRequestFailed", { status: res.status }));
     }
 
     /**
@@ -3464,7 +3466,7 @@ export class ScoreBookDataModel {
         });
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
         const data = await res.json() as IErrorAnswer & {
@@ -3832,7 +3834,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (res === undefined) {
-            return { success: false, error: "The set list could not be created." };
+            return { success: false, error: Messages.text("error.setListCreateFailed") };
         }
 
         const data = await res.json() as IErrorAnswer & {
@@ -4008,7 +4010,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (res === undefined) {
-            return { success: false, error: "The element could not be inserted." };
+            return { success: false, error: Messages.text("error.setListElementInsertFailed") };
         }
 
         const data = await res.json() as IErrorAnswer & {
@@ -4119,7 +4121,7 @@ export class ScoreBookDataModel {
         if (!res?.ok) {
             const data = res ? await res.json() as IErrorAnswer : undefined;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "The tag could not be created.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagCreateFailed"));
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4154,7 +4156,7 @@ export class ScoreBookDataModel {
         if (!res?.ok) {
             const data = res ? await res.json() as IErrorAnswer : undefined;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "The tag could not be saved.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagSaveFailed"));
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4180,7 +4182,7 @@ export class ScoreBookDataModel {
         if (!res?.ok) {
             const data = res ? await res.json() as IErrorAnswer : undefined;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "The tag could not be deleted.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagDeleteFailed"));
         }
 
         // A set-list tag takes its list with it, so the selector cannot keep showing the old state.
@@ -4380,7 +4382,7 @@ export class ScoreBookDataModel {
         if (res.status === 409) {
             const data = await res.json() as IErrorAnswer;
 
-            throw new Error(ScoreBookDataModel.refusalOf(data) ?? "Score is locked by another user.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.scoreLocked"));
         }
 
         if (!res.ok) {
@@ -4451,18 +4453,18 @@ export class ScoreBookDataModel {
      */
     private static async saveFailureMessage(res: Response): Promise<string> {
         if (res.status === 401) {
-            return "Your session has ended — log in again to save this score.";
+            return Messages.text("error.saveSessionEnded");
         }
 
         if (res.status === 403) {
-            return "You do not have permission to save this score.";
+            return Messages.text("error.saveForbidden");
         }
 
         const data = await res.json().catch(() => {
             return undefined;
         }) as IErrorAnswer | undefined;
 
-        return ScoreBookDataModel.refusalOf(data) ?? `Saving failed: HTTP ${res.status} ${res.statusText}`;
+        return ScoreBookDataModel.refusalOf(data) ?? Messages.format("error.saveFailed", { status: res.status });
     }
 
     /**
@@ -6282,7 +6284,7 @@ export class ScoreBookDataModel {
      */
     private async setListChangeResult(res: Response | undefined): Promise<ISetListChangeResult> {
         if (res === undefined) {
-            return { success: false, error: "The set list change could not be saved." };
+            return { success: false, error: Messages.text("error.setListChangeFailed") };
         }
 
         const data = await res.json() as IErrorAnswer & {
@@ -6533,7 +6535,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (response === undefined) {
-            return { ok: false, status: 0, message: "The backend is unreachable." };
+            return { ok: false, status: 0, message: Messages.text("error.networkUnreachable") };
         }
 
         const body = await response.json().catch(() => {

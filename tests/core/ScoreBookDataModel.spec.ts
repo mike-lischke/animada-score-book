@@ -17,6 +17,7 @@ import { reduceFraction } from "../../src/core/serialisation/numeric-functions.j
 import { tryParsePackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
 import { ApiErrorCode } from "../../src/core/types/api.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import type { IFraction, IMeasureEvent, IRangeArticulation, IRangeArticulationAnchor }
     from "../../src/core/types/general.js";
 import { RangeArticulationKind, RepeatMark } from "../../src/core/types/general.js";
@@ -2300,7 +2301,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
 
         await expect(model.createUser("new@example.com", "New User"))
-            .rejects.toThrow("Creating the user failed: HTTP 502 Bad Gateway");
+            .rejects.toThrow("Creating the user failed (HTTP 502).");
         expect(disconnects).toBe(0);
     });
 
@@ -2308,7 +2309,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
         vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Network error"));
 
         await expect(model.createUser("new@example.com", "New User"))
-            .rejects.toThrow("Backend unreachable.");
+            .rejects.toThrow(Messages.text("error.networkUnreachable"));
         expect(disconnects).toBe(1);
     });
 
