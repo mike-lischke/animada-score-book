@@ -810,7 +810,7 @@ test.describe("Users & Groups Dialog", () => {
         await editor.locator("input[type='password']").fill("12345");
         await editor.locator("button").filter({ hasText: "Save" }).click();
 
-        await expect(editor).toContainText("Password must be at least 6 characters");
+        await expect(editor).toContainText("The password needs at least 6 characters.");
         expect(api.getPasswordUpdates()).toHaveLength(0);
 
         await editor.locator("input[type='password']").fill("newpass123");
