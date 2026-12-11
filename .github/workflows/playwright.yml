@@ -22,6 +22,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    # Each browser project gets a runner of its own. Both projects used to share two workers on one runner, so every
+    # test waited for the other project; separate runners halve the wall-clock time and keep the two browsers from
+    # competing for the same CPU cores.
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - chromium
+          - webkit
+
     container:
       # Must match the @playwright/test version in package.json.
       image: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -61,13 +71,13 @@ jobs:
           DB_USER: root
           DB_PASSWORD: localRoot#123
           DB_PORT: "3306"
-        run: npm run test:e2e
+        run: npm run test:e2e -- --project=${{ matrix.project }}
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
@@ -76,7 +86,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.project }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

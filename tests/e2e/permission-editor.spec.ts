@@ -211,6 +211,18 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
             return;
         }
 
+        if (action === "listTags") {
+            await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ tags: [] }) });
+
+            return;
+        }
+
+        if (action === "listTagOwnerScopes") {
+            await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ scopes: [] }) });
+
+            return;
+        }
+
         // Fallback — log unhandled actions so we can see what's missing.
         const unhandledAction = url.searchParams.get("action") ?? "(none)";
 

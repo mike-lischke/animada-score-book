@@ -231,5 +231,7 @@ const statusOf = (config: IServerConfig, fileError: ApiErrorCode | undefined): I
             : { loaded: false, errorCode: fileError };
     }
 
-    return fileError === undefined ? { loaded: true } : { loaded: false, errorCode: fileError };
+    // The environment variables alone can carry a deployment, so a configuration they complete is usable without a
+    // file. The file problem is no failure of its own: it explains the missing settings above and nothing else.
+    return { loaded: true };
 };
