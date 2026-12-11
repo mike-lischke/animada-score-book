@@ -24,13 +24,16 @@ jobs:
 
     # Each browser project gets a runner of its own. Both projects used to share two workers on one runner, so every
     # test waited for the other project; separate runners halve the wall-clock time and keep the two browsers from
-    # competing for the same CPU cores.
+    # competing for the same CPU cores. WebKit boots a page more than three times slower than Chromium, so it uses the
+    # four cores of its runner as workers while Chromium needs only two.
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - chromium
-          - webkit
+        include:
+          - project: chromium
+            workers: 2
+          - project: webkit
+            workers: 4
 
     container:
       # Must match the @playwright/test version in package.json.
@@ -71,7 +74,7 @@ jobs:
           DB_USER: root
           DB_PASSWORD: localRoot#123
           DB_PORT: "3306"
-        run: npm run test:e2e -- --project=${{ matrix.project }}
+        run: npm run test:e2e -- --project=${{ matrix.project }} --workers=${{ matrix.workers }}
 
       - name: Upload Playwright report
         if: always()
