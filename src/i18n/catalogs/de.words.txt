@@ -12,6 +12,7 @@ nontuplet
 Oktole
 Partituransicht
 Partiturbreite
+Partiturdaten
 Septole
 Sextole
 Unbindable
