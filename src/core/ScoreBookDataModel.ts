@@ -22,6 +22,7 @@ import { stringifyPackedArrangement } from "./serialisation/snapshot-packing.js"
 import { computeIsTuplet, maxTupletLevels } from "./tuplets.js";
 
 import { requisitions } from "../supplement/Requisitions.js";
+import { Messages } from "../i18n/Messages.js";
 import type {
     IScoreLineup, IScoreListEntry, IScoreMeta, ISetListElement, ISetListInfo, ISetListOrder, ISetListOrderEntry,
     ISetListRunningOrder, ISoundLibFsNode,
@@ -39,12 +40,19 @@ import type {
     IRepeatBar, ISubdivision
 } from "./types/general.js";
 import { RangeArticulationKind, RepeatMark } from "./types/general.js";
-import type { ITagCombination, ITagInfo, ITagOwnerScope } from "./types/tags.js";
+import type { ITagCombination, ITagInfo, ITagOwnerChange, ITagOwnerScope } from "./types/tags.js";
 import { getNewId } from "./utils.js";
 
 export interface ISubdivisionSlotContent {
     noteStyleId?: string;
     articulation?: INoteArticulation;
+}
+
+/** The shape the backend refuses a request with: a code for the reason, or (transitionally) its English text. */
+interface IErrorAnswer {
+    error?: string;
+    code?: string;
+    params?: Record<string, string | number>;
 }
 
 interface IScoreLockResult {
@@ -665,9 +673,14 @@ export interface ISbDmArrangement extends ISbDmCommon {
     /** Indicates whether a count-in should be used before starting playback. */
     countIn: boolean;
 
+    toSnapshot(): IArrangementSnapshot;
     addTrack(instrument: ISbDmInstrument, id?: number): ISbDmTrack;
     removeTrack(track: ISbDmTrack): void;
     duplicateTrack(track: ISbDmTrack): ISbDmTrack;
+    insertBars(barNumber: number, count: number, before: boolean, copyContent: boolean): void;
+    deleteBar(barNumber: number): void;
+    clearBar(barNumber: number): void;
+    duplicateBar(barNumber: number): void;
 
     applyArrangementSnapshot(arrangementSnapshot: IArrangementSnapshot, instruments: ISbDmInstrument[]): void;
 }
@@ -823,6 +836,18 @@ interface IWhoamiResponse {
     group?: IGroupInfo;
 
     capabilities: ICapabilities;
+}
+
+/** The outcome of a sign-in attempt. */
+export interface ILoginResult {
+    /** Whether the session is established. */
+    ok: boolean;
+
+    /** The code of the reason the backend refused the attempt, when it stated one. */
+    code?: string;
+
+    /** Whether the backend answered at all. False when it could not be reached. */
+    answered: boolean;
 }
 
 /** How the session logged in, as the tab remembers it so a token refresh can state it again. */
@@ -2564,8 +2589,7 @@ export class ScoreBookDataModel {
             return false;
         }
 
-        (arrangement as Arrangement).insertBars(arrangement.timeParams.length,
-            bar - arrangement.timeParams.length, false, false);
+        arrangement.insertBars(arrangement.timeParams.length, bar - arrangement.timeParams.length, false, false);
 
         return true;
     }
@@ -2607,7 +2631,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).insertBars(barNumber, count, before, copyContent);
+        arrangement.insertBars(barNumber, count, before, copyContent);
         // A copied bar can need more room than the default width.
         this.widenMeasuresToFloor();
         void requisitions.execute("arrangementMutated", undefined);
@@ -2628,7 +2652,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).deleteBar(barNumber);
+        arrangement.deleteBar(barNumber);
         void requisitions.execute("arrangementMutated", undefined);
     }
 
@@ -2643,7 +2667,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).clearBar(barNumber);
+        arrangement.clearBar(barNumber);
         void requisitions.execute("arrangementMutated", undefined);
     }
 
@@ -2658,7 +2682,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        (arrangement as Arrangement).duplicateBar(barNumber);
+        arrangement.duplicateBar(barNumber);
         this.widenMeasuresToFloor();
         void requisitions.execute("arrangementMutated", undefined);
     }
@@ -2811,9 +2835,9 @@ export class ScoreBookDataModel {
         }
 
         if (res.status === 409) {
-            const data = await res.json() as { error?: string; };
+            const data = await res.json() as IErrorAnswer;
 
-            throw new Error(data.error ?? "Score is locked by another user.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.scoreLocked"));
         }
 
         if (!res.ok) {
@@ -2859,21 +2883,23 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            return { ok: false, error: "The backend could not be reached." };
+            return { ok: false, error: Messages.text("error.networkUnreachable") };
         }
 
         if (res.ok) {
             return { ok: true };
         }
 
-        let body: { error?: string; } = {};
+        let body: IErrorAnswer = {};
         try {
-            body = await res.json() as { error?: string; };
+            body = await res.json() as IErrorAnswer;
         } catch {
             // Not a JSON body — the status line remains the only information available.
         }
 
-        return { ok: false, error: body.error ?? `HTTP ${res.status} ${res.statusText}` };
+        return { ok: false, error: ScoreBookDataModel.refusalOf(body) ?? Messages.format("error.saveFailed", {
+            status: res.status,
+        }) };
     }
 
     public async deleteEntry(entry: ISbDmScore): Promise<void> {
@@ -2962,9 +2988,9 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res?.ok) {
-            const data = res ? await res.json() as { error?: string; } : undefined;
+            const data = res ? await res.json() as IErrorAnswer : undefined;
 
-            throw new Error(data?.error ?? "Failed to set permissions.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.permissionsFailed"));
         }
     }
 
@@ -3000,24 +3026,29 @@ export class ScoreBookDataModel {
      *
      * @param email The email address of the account.
      * @param password The password.
-     * @returns True if login was successful.
+     *
+     * @returns The outcome, including the backend's reason when it refused the attempt.
      */
-    public async login(email: string, password: string): Promise<boolean> {
+    public async login(email: string, password: string): Promise<ILoginResult> {
         const res = await this.fetchApi("/api?action=login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password }),
-        }, false); // Don't attach auth header for login request.
+        }, false, true); // Don't attach auth header for login request; a refusal is read below.
 
         if (!res) {
-            return false;
+            return { ok: false, answered: false };
+        }
+
+        if (!res.ok) {
+            return { ok: false, answered: true, code: await ScoreBookDataModel.errorCodeOf(res) };
         }
 
         const data = await res.json() as ILoginResponse;
 
         this.applySession(data.token, data.user, data.capabilities);
 
-        return true;
+        return { ok: true, answered: true };
     }
 
     /**
@@ -3026,24 +3057,29 @@ export class ScoreBookDataModel {
      *
      * @param groupName The group name.
      * @param password  The group's shared password.
-     * @returns True if login was successful.
+     *
+     * @returns The outcome, including the backend's reason when it refused the attempt.
      */
-    public async groupLogin(groupName: string, password: string): Promise<boolean> {
+    public async groupLogin(groupName: string, password: string): Promise<ILoginResult> {
         const res = await this.fetchApi("/api?action=groupLogin", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ groupName, password }),
-        }, false);
+        }, false, true);
 
         if (!res) {
-            return false;
+            return { ok: false, answered: false };
+        }
+
+        if (!res.ok) {
+            return { ok: false, answered: true, code: await ScoreBookDataModel.errorCodeOf(res) };
         }
 
         const data = await res.json() as ILoginResponse;
 
         this.applySession(data.token, data.user, data.capabilities, data.group);
 
-        return true;
+        return { ok: true, answered: true };
     }
 
     /**
@@ -3206,10 +3242,11 @@ export class ScoreBookDataModel {
             return [];
         }
 
-        const data = await res.json() as { users?: IUserRow[]; error?: string; };
+        const data = await res.json() as IErrorAnswer & { users?: IUserRow[]; };
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
 
         return data.users ?? [];
@@ -3232,29 +3269,30 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
         if (!res.ok) {
-            let body: unknown;
+            let body: IErrorAnswer | undefined;
             try {
-                body = await res.json();
+                body = await res.json() as IErrorAnswer;
             } catch {
                 // A non-JSON response still has an HTTP status to report.
             }
 
-            if (typeof body === "object" && body !== null && "error" in body
-                && typeof body.error === "string" && body.error !== "") {
-                throw new Error(body.error);
+            const refusal = ScoreBookDataModel.refusalOf(body);
+            if (refusal !== undefined) {
+                throw new Error(refusal);
             }
 
-            throw new Error(`Creating the user failed: HTTP ${res.status} ${res.statusText}`.trimEnd());
+            throw new Error(Messages.format("error.userCreateFailed", { status: res.status }));
         }
 
-        const data = await res.json() as { success?: boolean; id?: PortableId; error?: string; };
+        const data = await res.json() as IErrorAnswer & { success?: boolean; id?: PortableId; };
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
 
         return data.id!;
@@ -3291,10 +3329,11 @@ export class ScoreBookDataModel {
             return;
         }
 
-        const data = await res.json() as { error?: string; };
+        const data = await res.json() as IErrorAnswer;
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
     }
 
@@ -3314,10 +3353,11 @@ export class ScoreBookDataModel {
             return;
         }
 
-        const data = await res.json() as { error?: string; };
+        const data = await res.json() as IErrorAnswer;
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
     }
 
@@ -3334,7 +3374,7 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
         if (res.ok) {
@@ -3343,13 +3383,13 @@ export class ScoreBookDataModel {
 
         let message: string | undefined;
         try {
-            message = (await res.json() as { error?: string; }).error;
+            message = ScoreBookDataModel.refusalOf(await res.json() as IErrorAnswer);
         } catch {
             // A non-JSON response still has an HTTP status to report.
         }
 
-        throw new Error(message ?? `The confirmation mail could not be sent: HTTP ${res.status} ${res.statusText}`
-            .trimEnd());
+        throw new Error(message
+            ?? Messages.format("error.confirmationMailRequestFailed", { status: res.status }));
     }
 
     /**
@@ -3381,10 +3421,11 @@ export class ScoreBookDataModel {
             return [];
         }
 
-        const data = await res.json() as { groups?: IGroupRow[]; error?: string; };
+        const data = await res.json() as IErrorAnswer & { groups?: IGroupRow[]; };
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
 
         return data.groups ?? [];
@@ -3425,15 +3466,16 @@ export class ScoreBookDataModel {
         });
 
         if (!res) {
-            throw new Error("Backend unreachable.");
+            throw new Error(Messages.text("error.networkUnreachable"));
         }
 
-        const data = await res.json() as {
-            success?: boolean; id?: PortableId; colorIndex?: number; error?: string;
+        const data = await res.json() as IErrorAnswer & {
+            success?: boolean; id?: PortableId; colorIndex?: number;
         };
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
 
         return { id: data.id!, colorIndex: data.colorIndex! };
@@ -3487,10 +3529,11 @@ export class ScoreBookDataModel {
             return;
         }
 
-        const data = await res.json() as { error?: string; };
+        const data = await res.json() as IErrorAnswer;
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
     }
 
@@ -3510,10 +3553,11 @@ export class ScoreBookDataModel {
             return;
         }
 
-        const data = await res.json() as { error?: string; };
+        const data = await res.json() as IErrorAnswer;
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
     }
 
@@ -3560,10 +3604,11 @@ export class ScoreBookDataModel {
             return [];
         }
 
-        const data = await res.json() as { members?: IGroupMember[]; error?: string; };
+        const data = await res.json() as IErrorAnswer & { members?: IGroupMember[]; };
+        const refusal = ScoreBookDataModel.refusalOf(data);
 
-        if (data.error) {
-            throw new Error(data.error);
+        if (refusal !== undefined) {
+            throw new Error(refusal);
         }
 
         return data.members ?? [];
@@ -3789,15 +3834,20 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (res === undefined) {
-            return { success: false, error: "The set list could not be created." };
+            return { success: false, error: Messages.text("error.setListCreateFailed") };
         }
 
-        const data = await res.json() as {
-            success?: boolean; id?: PortableId; revision?: number; conflict?: boolean; error?: string;
+        const data = await res.json() as IErrorAnswer & {
+            success?: boolean; id?: PortableId; revision?: number; conflict?: boolean;
         };
 
         if (!res.ok || data.success !== true) {
-            return { success: false, conflict: data.conflict, revision: data.revision, error: data.error };
+            return {
+                success: false,
+                conflict: data.conflict,
+                revision: data.revision,
+                error: ScoreBookDataModel.refusalOf(data),
+            };
         }
 
         await this.reloadSetLists();
@@ -3960,15 +4010,15 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (res === undefined) {
-            return { success: false, error: "The element could not be inserted." };
+            return { success: false, error: Messages.text("error.setListElementInsertFailed") };
         }
 
-        const data = await res.json() as {
-            success?: boolean; id?: PortableId; revision?: number; error?: string;
+        const data = await res.json() as IErrorAnswer & {
+            success?: boolean; id?: PortableId; revision?: number;
         };
 
         if (!res.ok || data.success !== true) {
-            return { success: false, revision: data.revision, error: data.error };
+            return { success: false, revision: data.revision, error: ScoreBookDataModel.refusalOf(data) };
         }
 
         await this.reloadSetLists();
@@ -4015,8 +4065,11 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res?.ok) {
-            const data = res ? await res.json() as { error?: string; } : undefined;
-            void requisitions.execute("showError", data?.error ?? "The entry could not be saved.");
+            const data = res ? await res.json() as IErrorAnswer : undefined;
+            const refusal = ScoreBookDataModel.refusalOf(data);
+            void requisitions.execute("showError", refusal === undefined
+                ? { key: "notice.entryNotSaved" }
+                : { key: "notice.entryNotSavedReason", params: { detail: refusal } });
 
             return false;
         }
@@ -4048,20 +4101,27 @@ export class ScoreBookDataModel {
      * never has to know which of the two happened.
      *
      * @param name The name of the new tag.
-     * @param groupId The owner scope; undefined creates a global tag.
+     * @param owner The owner scope, `null` for the installation's shared vocabulary, or undefined for the account
+     * that creates the tag.
      * @param colorIndex The index of the tag colour in the palette; without one the backend picks it.
+     * @param sharedGroupIds The groups the tag is shared with, which may use it read-only.
      *
-     * @returns The created or reused tag, or undefined when the backend refused the request.
+     * @returns The created or reused tag.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
-    public async createTag(name: string, groupId?: PortableId, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async createTag(name: string, owner?: ITagOwnerChange | null, colorIndex?: number,
+        sharedGroupIds?: PortableId[]): Promise<ITagInfo> {
         const res = await this.fetchApi("/api?action=createTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, groupId, colorIndex }),
+            body: JSON.stringify({ name, owner, colorIndex, sharedGroupIds }),
         }, true, true);
 
         if (!res?.ok) {
-            return undefined;
+            const data = res ? await res.json() as IErrorAnswer : undefined;
+
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagCreateFailed"));
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4071,23 +4131,32 @@ export class ScoreBookDataModel {
     }
 
     /**
-     * Renames a tag or changes its colour.
+     * Renames a tag, changes its colour, replaces the groups it is shared with or moves it to another owner. For a
+     * set-list tag the shared groups are the audience of its list, so this is where its rights are set.
      *
      * @param id The tag to change.
      * @param name The new name, or undefined to keep the current one.
      * @param colorIndex The new palette index, or undefined to keep the current one.
+     * @param sharedGroupIds The groups to share the tag with, or undefined to keep the current audience.
+     * @param owner The new owner, `null` for the installation's shared vocabulary, or undefined to keep the current
+     * owner. Only an administrator may move a tag.
      *
-     * @returns The updated tag, or undefined when the backend refused the request.
+     * @returns The updated tag.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
-    public async updateTag(id: PortableId, name?: string, colorIndex?: number): Promise<ITagInfo | undefined> {
+    public async updateTag(id: PortableId, name?: string, colorIndex?: number, sharedGroupIds?: PortableId[],
+        owner?: ITagOwnerChange | null): Promise<ITagInfo> {
         const res = await this.fetchApi("/api?action=updateTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, name, colorIndex }),
+            body: JSON.stringify({ id, name, colorIndex, sharedGroupIds, owner }),
         }, true, true);
 
         if (!res?.ok) {
-            return undefined;
+            const data = res ? await res.json() as IErrorAnswer : undefined;
+
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagSaveFailed"));
         }
 
         const data = await res.json() as { tag: ITagInfo; };
@@ -4100,16 +4169,20 @@ export class ScoreBookDataModel {
      * Deletes a tag. Its assignments go with it.
      *
      * @param id The tag to delete.
+     *
+     * @throws {Error} When the backend refuses the request, with the message it gave.
      */
     public async deleteTag(id: PortableId): Promise<void> {
         const res = await this.fetchApi("/api?action=deleteTag", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id }),
-        });
+        }, true, true);
 
-        if (!res) {
-            return;
+        if (!res?.ok) {
+            const data = res ? await res.json() as IErrorAnswer : undefined;
+
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.tagDeleteFailed"));
         }
 
         // A set-list tag takes its list with it, so the selector cannot keep showing the old state.
@@ -4231,7 +4304,7 @@ export class ScoreBookDataModel {
             return;
         }
 
-        AppStorage.saveCurrentScore(stringifyPackedArrangement((arrangement as Arrangement).toSnapshot()));
+        AppStorage.saveCurrentScore(stringifyPackedArrangement(arrangement.toSnapshot()));
     }
 
     /**
@@ -4249,7 +4322,7 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        const snapshot = (arrangement as Arrangement).toSnapshot();
+        const snapshot = arrangement.toSnapshot();
         const content = stringifyPackedArrangement(snapshot);
 
         if (arrangement.scoreId === undefined) {
@@ -4269,7 +4342,7 @@ export class ScoreBookDataModel {
                 return undefined;
             }
 
-            (arrangement as Arrangement).scoreId = data.id;
+            arrangement.scoreId = data.id;
 
             await this.assignNewArrangementTags(data.id);
             await this.reloadTags();
@@ -4307,9 +4380,9 @@ export class ScoreBookDataModel {
         }
 
         if (res.status === 409) {
-            const data = await res.json() as { error?: string; };
+            const data = await res.json() as IErrorAnswer;
 
-            throw new Error(data.error ?? "Score is locked by another user.");
+            throw new Error(ScoreBookDataModel.refusalOf(data) ?? Messages.text("error.scoreLocked"));
         }
 
         if (!res.ok) {
@@ -4345,24 +4418,53 @@ export class ScoreBookDataModel {
     }
 
     /**
+     * @param res The response the backend refused a request with.
+     *
+     * @returns The code of the stated reason, or undefined when the answer names none.
+     */
+    private static async errorCodeOf(res: Response): Promise<string | undefined> {
+        try {
+            const body = await res.json() as { code?: unknown; };
+
+            return typeof body.code === "string" ? body.code : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * @param answer The body the backend refused a request with.
+     *
+     * @returns The reason in the active language when the answer states a code, its own text when it states only
+     * that, and undefined for an answer that states no reason at all.
+     */
+    private static refusalOf(answer: IErrorAnswer | undefined): string | undefined {
+        if (answer?.code !== undefined) {
+            return Messages.apiError(answer.code, answer.params);
+        }
+
+        return answer?.error === undefined || answer.error === "" ? undefined : answer.error;
+    }
+
+    /**
      * @param res The response the backend refused a save with.
      *
      * @returns The reason the save failed, stated with the status the backend answered with.
      */
     private static async saveFailureMessage(res: Response): Promise<string> {
         if (res.status === 401) {
-            return "Your session has ended — log in again to save this score.";
+            return Messages.text("error.saveSessionEnded");
         }
 
         if (res.status === 403) {
-            return "You do not have permission to save this score.";
+            return Messages.text("error.saveForbidden");
         }
 
         const data = await res.json().catch(() => {
             return undefined;
-        }) as { error?: string; } | undefined;
+        }) as IErrorAnswer | undefined;
 
-        return data?.error ?? `Saving failed: HTTP ${res.status} ${res.statusText}`;
+        return ScoreBookDataModel.refusalOf(data) ?? Messages.format("error.saveFailed", { status: res.status });
     }
 
     /**
@@ -6062,14 +6164,14 @@ export class ScoreBookDataModel {
             return undefined;
         }
 
-        (arrangement as Arrangement).scoreId = data.id;
+        arrangement.scoreId = data.id;
         this.lockToken = undefined;
 
         await this.reloadTags();
         await this.queryScores(this.scoreListCombination, this.activeSetList);
 
         // Re-serialize with the new ID so that AppStorage and future saves use the correct ID.
-        return stringifyPackedArrangement((arrangement as Arrangement).toSnapshot());
+        return stringifyPackedArrangement(arrangement.toSnapshot());
     }
 
     /**
@@ -6134,8 +6236,11 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (!res?.ok) {
-            const data = res ? await res.json() as { error?: string; } : undefined;
-            void requisitions.execute("showError", data?.error ?? "The tag change was refused.");
+            const data = res ? await res.json() as IErrorAnswer : undefined;
+            const refusal = ScoreBookDataModel.refusalOf(data);
+            void requisitions.execute("showError", refusal === undefined
+                ? { key: "notice.tagChangeRefused" }
+                : { key: "notice.tagChangeRefusedReason", params: { detail: refusal } });
 
             return false;
         }
@@ -6179,15 +6284,20 @@ export class ScoreBookDataModel {
      */
     private async setListChangeResult(res: Response | undefined): Promise<ISetListChangeResult> {
         if (res === undefined) {
-            return { success: false, error: "The set list change could not be saved." };
+            return { success: false, error: Messages.text("error.setListChangeFailed") };
         }
 
-        const data = await res.json() as {
-            success?: boolean; revision?: number; conflict?: boolean; error?: string;
+        const data = await res.json() as IErrorAnswer & {
+            success?: boolean; revision?: number; conflict?: boolean;
         };
 
         if (!res.ok || data.success !== true) {
-            return { success: false, conflict: data.conflict, revision: data.revision, error: data.error };
+            return {
+                success: false,
+                conflict: data.conflict,
+                revision: data.revision,
+                error: ScoreBookDataModel.refusalOf(data),
+            };
         }
 
         return { success: true, revision: data.revision };
@@ -6425,12 +6535,12 @@ export class ScoreBookDataModel {
         }, true, true);
 
         if (response === undefined) {
-            return { ok: false, status: 0, message: "The backend is unreachable." };
+            return { ok: false, status: 0, message: Messages.text("error.networkUnreachable") };
         }
 
         const body = await response.json().catch(() => {
             return undefined;
-        }) as { error?: string; code?: number; blockers?: IArchiveIssueData[]; } | undefined;
+        }) as IErrorAnswer & { blockers?: IArchiveIssueData[]; } | undefined;
 
         if (response.ok) {
             return { ok: true, status: response.status, body: body as T };
@@ -6439,7 +6549,7 @@ export class ScoreBookDataModel {
         return {
             ok: false,
             status: response.status,
-            message: body?.error,
+            message: ScoreBookDataModel.refusalOf(body),
             code: body?.code,
             blockers: body?.blockers,
         };
@@ -6466,7 +6576,7 @@ export class ScoreBookDataModel {
             res = await fetch(url, mergedOptions);
         } catch {
             void requisitions.execute("backendDisconnected", undefined);
-            void requisitions.execute("showError", "Backend connection lost — network request failed.");
+            void requisitions.execute("showError", { key: "notice.backendConnectionLost" });
 
             return undefined;
         }
@@ -6490,7 +6600,7 @@ export class ScoreBookDataModel {
                     res = await fetch(url, mergedOptions);
                 } catch {
                     void requisitions.execute("backendDisconnected", undefined);
-                    void requisitions.execute("showError", "Backend connection lost — retry failed.");
+                    void requisitions.execute("showError", { key: "notice.backendConnectionLost" });
 
                     return undefined;
                 }
@@ -6509,13 +6619,13 @@ export class ScoreBookDataModel {
 
             // 403 means the user lacks permission — not a disconnect.
             if (res.status === 403) {
-                void requisitions.execute("showError", "You do not have permission for this action.");
+                void requisitions.execute("showError", { key: "notice.permissionDenied" });
 
                 return undefined;
             }
 
             void requisitions.execute("backendDisconnected", undefined);
-            void requisitions.execute("showError", `Backend request failed: HTTP ${res.status} ${res.statusText}`);
+            void requisitions.execute("showError", { key: "notice.httpError", params: { status: res.status } });
 
             return undefined;
         }

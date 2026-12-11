@@ -17,6 +17,9 @@ export interface IToggleProperties extends ICommonUIProperties {
     checkState?: CheckState;
     disabled?: boolean;
 
+    /** The accessible name of the toggle, which a bare toggle has none of otherwise. */
+    ariaLabel?: string;
+
     /** When true, the toggle is rendered rotated 90° (handle moves vertically). */
     vertical?: boolean;
 
@@ -55,7 +58,8 @@ export class Toggle extends UIComponent<IToggleProperties> {
 
     public render(): ComponentChild {
         const {
-            id, checkState = CheckState.Unchecked, vertical, disabled = false, uncheckedIcon, checkedIcon,
+            id, checkState = CheckState.Unchecked, vertical, disabled = false, uncheckedIcon, checkedIcon, ariaLabel,
+            title,
         } = this.props;
 
         const className = this.generateFinalClassName([
@@ -64,18 +68,21 @@ export class Toggle extends UIComponent<IToggleProperties> {
             ...(vertical ? ["toggle-vertical"] : []),
         ]);
 
-        const input = (
-            <input
-                id={id}
-                ref={this.toggleRef}
-                type="checkbox"
-                checked={checkState === CheckState.Checked}
-                disabled={disabled}
-                onInput={this.handleInput}
-            />
-        );
-
         if (uncheckedIcon !== undefined || checkedIcon !== undefined) {
+            const input = (
+                <input
+                    id={id}
+                    ref={this.toggleRef}
+                    className={className}
+                    type="checkbox"
+                    checked={checkState === CheckState.Checked}
+                    disabled={disabled}
+                    title={title}
+                    aria-label={ariaLabel}
+                    onInput={this.handleInput}
+                />
+            );
+
             return (
                 <label className={className} {...this.dataAttributes}>
                     {input}
@@ -93,6 +100,8 @@ export class Toggle extends UIComponent<IToggleProperties> {
                 type="checkbox"
                 checked={checkState === CheckState.Checked}
                 disabled={disabled}
+                title={title}
+                aria-label={ariaLabel}
                 onInput={this.handleInput}
                 {...this.dataAttributes}
             />

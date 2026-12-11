@@ -8,6 +8,7 @@ import { createRef } from "preact";
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { StatusDialog, type IStatusContent } from "../components/ui/composites/StatusDialog.js";
+import { Messages } from "../i18n/Messages.js";
 import { requisitions } from "../supplement/Requisitions.js";
 
 enum DisconnectPhase {
@@ -103,8 +104,8 @@ export class BackendDisconnectedDialog
             case DisconnectPhase.Disconnected: {
                 return {
                     icon: UIIcon.Error,
-                    title: "Backend Connection Lost",
-                    message: "The application cannot function without the backend.",
+                    title: Messages.text("setup.connectionLostTitle"),
+                    message: Messages.text("setup.connectionLostMessage"),
                     detail: errorDetail || undefined,
                     showSpinner: true,
                 };
@@ -113,9 +114,9 @@ export class BackendDisconnectedDialog
             case DisconnectPhase.Reconnecting: {
                 return {
                     icon: UIIcon.Sync,
-                    title: "Backend Connection Lost",
-                    message: "The application cannot function without the backend.",
-                    detail: `Reconnecting… (attempt ${attemptCount})`,
+                    title: Messages.text("setup.connectionLostTitle"),
+                    message: Messages.text("setup.connectionLostMessage"),
+                    detail: Messages.format("setup.reconnecting", { count: attemptCount }),
                     showSpinner: true,
                 };
             }
@@ -123,8 +124,8 @@ export class BackendDisconnectedDialog
             case DisconnectPhase.Reconnected: {
                 return {
                     icon: UIIcon.Check,
-                    title: "Backend Connection Restored!",
-                    message: "Resuming normal operation…",
+                    title: Messages.text("setup.connectionRestoredTitle"),
+                    message: Messages.text("setup.resuming"),
                 };
             }
         }
@@ -135,7 +136,7 @@ export class BackendDisconnectedDialog
 
         this.setState({ phase: DisconnectPhase.Reconnected });
         this.statusRef.current?.update(this.buildContent());
-        void requisitions.execute("showInfo", "Backend connection restored.");
+        void requisitions.execute("showInfo", { key: "notice.backendRestored" });
 
         this.dismissTimer = setTimeout(() => {
             this.closingIntentionally = true;
@@ -162,7 +163,7 @@ export class BackendDisconnectedDialog
 
             if (res.ok) {
                 const data = await res.json() as {
-                    status: string; initialized: boolean; dbStatus?: string; dbError?: string;
+                    status: string; initialized: boolean; dbStatus?: string; dbErrorCode?: string;
                 };
 
                 if (data.status === "ok" && data.initialized) {
@@ -173,10 +174,10 @@ export class BackendDisconnectedDialog
                 }
 
                 // The backend is reachable but the database is not — show a specific detail.
-                if (data.dbStatus === "db_unreachable" && data.dbError) {
+                if (data.dbStatus === "db_unreachable" && data.dbErrorCode !== undefined) {
                     this.setState({
                         phase: DisconnectPhase.Disconnected,
-                        errorDetail: data.dbError,
+                        errorDetail: Messages.apiError(data.dbErrorCode),
                     });
                     this.statusRef.current?.update(this.buildContent());
 

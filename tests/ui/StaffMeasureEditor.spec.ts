@@ -5,7 +5,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { Articulation } from "../../src/core/articulation.js";
 import { NoteLength } from "../../src/core/rest-notation.js";
 import {
@@ -55,7 +54,7 @@ const makeNoteStyle = (id: string, accent: boolean): IAudioData => {
 const setEvents = (model: ScoreBookDataModel, events: IMeasureEvent[]): ISbDmTrackPiece => {
     const measure = model.arrangement!.tracks[0].measures[0];
     measure.events.splice(0, measure.events.length, ...events);
-    hydrateMeasureEvents(model.arrangement! as Arrangement);
+    hydrateMeasureEvents(model.arrangement!);
 
     return measure;
 };
@@ -522,7 +521,7 @@ describe("StaffMeasureEditor input", { concurrent: false }, () => {
 
             expect(editor.enterNote("1")).toBe(false);
             expect(editor.enterRest()).toBe(false);
-            expect(execute).toHaveBeenCalledWith("showWarning", "Delete the simile before entering notes or rests.");
+            expect(execute).toHaveBeenCalledWith("showWarning", { key: "notice.simileBlocksEntry" });
             expect(execute.mock.calls.filter(([topic]) => {
                 return topic === "showWarning";
             })).toHaveLength(2);

@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { KeyboardKeys } from "../../../core/utils.js";
 import { Button } from "./Button.js";
 import { UIIcon } from "./UIIcon.js";
@@ -16,7 +17,10 @@ export interface IInputProperties extends ICommonUIProperties {
     placeholder?: string;
     password?: boolean;
 
-    /** When auto focus is set then all content is selected as well. */
+    /**
+     * When auto focus is set then all content is selected as well. A phone ignores it, since the focus alone would
+     * raise its on-screen keyboard without the user having asked to type.
+     */
     autoFocus?: boolean;
 
     value?: string;
@@ -71,8 +75,9 @@ export class Input extends UIComponent<IInputProperties, IInputState> {
 
     public override componentDidMount(): void {
         const { autoFocus } = this.props;
-        if (this.inputRef.current && autoFocus) {
-            const element = this.inputRef.current;
+        const element = this.inputRef.current;
+
+        if (element !== null && autoFocus && Device.allowsAutomaticFocus(element)) {
             element.focus();
             if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
                 element.select();

@@ -16,7 +16,6 @@ import {
     BananaDrumMigrator, type IBananaDrumPolyrhythmSnapshot, type IBananaDrumSnapshot
 } from "../../src/core/serialisation/migration/BananaDrumMigrator.js";
 import { TimeParams } from "../../src/core/TimeParams.js";
-import { Track } from "../../src/core/Track.js";
 import { PlayerPlayState } from "../../src/player/ArrangementPlayer.js";
 import type { IAudioData } from "../../src/core/types/general.js";
 import { TimeCoordinator } from "../../src/player/TimeCoordinator.js";
@@ -116,7 +115,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         };
 
         const arrangement = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]).arrangement;
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
 
@@ -143,7 +142,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         };
 
         const arrangement = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]).arrangement;
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const stepsPerBar = 16;
         track.measures[0].events.forEach((event, index) => {
@@ -177,7 +176,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
 
         const result = render(<GridMeasureRow measure={track.measures[0]} track={track} dataModel={dataModel} />);
@@ -199,7 +198,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
         const scoreElementRegistry = new ScoreElementRegistry();
 
@@ -228,7 +227,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
         const scoreElementRegistry = new ScoreElementRegistry();
 
@@ -268,7 +267,7 @@ describe("Polyrhythm UI Integration", { concurrent: false }, () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         arrangement.applyArrangementSnapshot(BananaDrumMigrator.toSnapshot(snapshot, [instrument]), [instrument]);
 
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
         const dataModel = new TestScoreBookDataModel(arrangement, [instrument]);
         const scoreElementRegistry = new ScoreElementRegistry();
 

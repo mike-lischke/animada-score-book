@@ -1052,7 +1052,7 @@ export abstract class MeasureEditor {
             return false;
         }
 
-        void requisitions.execute("showWarning", "Delete the simile before entering notes or rests.");
+        void requisitions.execute("showWarning", { key: "notice.simileBlocksEntry" });
 
         return true;
     }

@@ -6,6 +6,7 @@
 import type { ComponentChild } from "preact";
 
 import type { UndoManager } from "../../../core/UndoManager.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -73,7 +74,7 @@ export class UndoRedoControls extends UIComponent<IUndoRedoProps, IUndoRedoState
                     className="headerIconButton"
                     disabled={!canUndo}
                     onClick={undoManager.undo}
-                    title="Revert your last change"
+                    title={Messages.text("undo.revert")}
                 >
                     <Icon src={UIIcon.Discard} width={20} height={20} />
                 </Button>
@@ -83,7 +84,7 @@ export class UndoRedoControls extends UIComponent<IUndoRedoProps, IUndoRedoState
                     className="headerIconButton"
                     disabled={!canRedo}
                     onClick={undoManager.redo}
-                    title="Redo the last change you reverted"
+                    title={Messages.text("undo.redo")}
                 >
                     <Icon src={UIIcon.Redo} width={20} height={20} />
                 </Button>

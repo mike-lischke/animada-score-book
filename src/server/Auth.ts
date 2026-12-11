@@ -108,13 +108,6 @@ export const isValidEntityType = (value: string): value is EntityType => {
     return entityTypeValues.includes(value);
 };
 
-export enum LoginAuditEvent {
-    Login = "login",
-    GroupLogin = "group_login",
-    Refresh = "refresh",
-    Logout = "logout",
-}
-
 /** Summary of a user's relationship to an entity's permissions. */
 export interface IPermissionSummary {
     isOwner: boolean;
@@ -598,21 +591,6 @@ export class Auth {
     }
 
     /**
-     * Records a login audit event.
-     *
-     * @param userId    The user ID.
-     * @param event     The type of login event.
-     * @param groupId   The group ID (only for group_login events).
-     * @param ipAddress The client IP address (optional).
-     */
-    public async recordLoginAudit(userId: PortableId, event: LoginAuditEvent, groupId?: PortableId,
-        ipAddress?: string): Promise<void> {
-        await this.adapter.execute(`INSERT INTO login_audit (user_id, event, group_id, ip_address) VALUES (?, ?, ?, ?)`,
-            [userId, event, groupId ?? null, ipAddress ?? null],
-        );
-    }
-
-    /**
      * Checks whether a user is a member of the Admins group.
      *
      * @param userId  The user id.
@@ -672,7 +650,9 @@ export class Auth {
         const newRaw = crypto.randomBytes(32).toString("hex");
         const newHash = crypto.createHash("sha256").update(newRaw).digest("hex");
 
-        await this.adapter.execute("UPDATE users SET refresh_token_hash = ? WHERE id = ?", [newHash, userId]);
+        await this.adapter.execute(
+            "UPDATE users SET refresh_token_hash = ?, last_login = NOW() WHERE id = ?", [newHash, userId],
+        );
 
         return {
             userId,

@@ -260,8 +260,8 @@
 | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Instrument administration, instrument image upload                    | No reachable UI; upload endpoint does not match the migrated schema |
 | Feature flags (`features` table, `EntityType.Feature`)                | No UI, no reads, admin-only placeholder                             |
-| Audit log viewer                                                      | Does not exist; `login_audit` is write-only                         |
-| Tags, favourites, virtual folders (`docs/design/score-navigation.md`) | Design draft, not implemented                                       |
+| Audit log viewer                                                      | Not applicable; login events are not retained                       |
+| Favourites and virtual folders (`docs/design/score-navigation.md`)    | Design draft; tags themselves are implemented, favourites are not   |
 | Force unlock, `clearAll`                                              | API-only, no UI                                                     |
 | Recording or live input                                               | Not implemented                                                     |
 | `Diamond` notehead, unused hand and stick techniques                  | Not used by any instrument                                          |

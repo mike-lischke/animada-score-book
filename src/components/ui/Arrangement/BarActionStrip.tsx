@@ -8,6 +8,7 @@ import { type ComponentChild, createRef } from "preact";
 import { staffSpacePx } from "../../../core/MeasureLayout.js";
 import { ScoreSymbol } from "../../../core/ScoreSymbols.js";
 import type { IRepeatBar } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
 import { Button } from "../framework/Button.js";
 import { Container } from "../framework/Container.js";
@@ -187,8 +188,8 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
                     key={action.key}
                     className="bar-action-button"
                     data-action={action.key}
-                    aria-label={`${action.label}, bar ${barNumber}`}
-                    title={`${action.label}, bar ${barNumber}`}
+                    aria-label={Messages.format("bar.actionHint", { action: action.label, bar: barNumber })}
+                    title={Messages.format("bar.actionHint", { action: action.label, bar: barNumber })}
                     disabled={action.disabled?.(barNumber) === true}
                     isDefault={action.active?.(barNumber) === true}
                     onClick={() => {
@@ -225,17 +226,17 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
         return [{
             key: "insert-left",
             kind: BarActionKind.InsertLeft,
-            label: "Insert bars to the left",
+            label: Messages.text("bar.insertLeft"),
             icon: insertLeftIcon,
         }, {
             key: "clear",
             kind: BarActionKind.Clear,
-            label: "Clear bar",
+            label: Messages.text("bar.clear"),
             icon: <Icon src={UIIcon.ClearAll} />,
         }, {
             key: "delete",
             kind: BarActionKind.Delete,
-            label: "Delete bar",
+            label: Messages.text("bar.delete"),
             icon: <Icon src={UIIcon.Trash} />,
             disabled: () => {
                 return !canDelete;
@@ -243,12 +244,12 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
         }, {
             key: "duplicate",
             kind: BarActionKind.Duplicate,
-            label: "Duplicate bar",
+            label: Messages.text("bar.duplicate"),
             icon: <Icon src={UIIcon.Copy} />,
         }, {
             key: "repeat-start",
             kind: BarActionKind.RepeatStart,
-            label: "Repeat start",
+            label: Messages.text("bar.repeatStart"),
             icon: <ScoreSymbolView symbol={ScoreSymbol.RepeatStart} staffSpace={staffSpacePx} icon />,
             disabled: (barNumber) => {
                 // A section that opens needs a bar after it that closes it.
@@ -260,7 +261,7 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
         }, {
             key: "repeat-end",
             kind: BarActionKind.RepeatEnd,
-            label: "Repeat end",
+            label: Messages.text("bar.repeatEnd"),
             icon: <ScoreSymbolView symbol={ScoreSymbol.RepeatEnd} staffSpace={staffSpacePx} icon />,
             active: (barNumber) => {
                 return repeatBars?.get(barNumber)?.end === true;
@@ -270,7 +271,7 @@ export class BarActionStrip extends UIComponent<IBarActionStripProps> {
             // row, the one that inserts on the right closes it.
             key: "insert-right",
             kind: BarActionKind.InsertRight,
-            label: "Insert bars to the right",
+            label: Messages.text("bar.insertRight"),
             icon: insertRightIcon,
         }];
     }

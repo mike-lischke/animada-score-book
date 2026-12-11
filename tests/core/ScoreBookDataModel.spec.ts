@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppStorage } from "../../src/core/AppStorage.js";
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { ScoreLineupStatus } from "../../src/core/DatabaseTypes.js";
 import { MeasureLayout } from "../../src/core/MeasureLayout.js";
 import { HairpinEnd, RangeArticulations } from "../../src/core/RangeArticulations.js";
@@ -17,9 +16,12 @@ import { TagCombination } from "../../src/core/TagCombination.js";
 import { reduceFraction } from "../../src/core/serialisation/numeric-functions.js";
 import { tryParsePackedArrangement } from "../../src/core/serialisation/snapshot-packing.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import type { IFraction, IMeasureEvent, IRangeArticulation, IRangeArticulationAnchor }
     from "../../src/core/types/general.js";
 import { RangeArticulationKind, RepeatMark } from "../../src/core/types/general.js";
+import type { INotice } from "../../src/i18n/Messages.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 import { createInstrument, setCellNote } from "../unit-test-helpers.js";
 import { instrumentIdOf } from "../instrument-ids.js";
@@ -134,26 +136,48 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
 
         const result = await model.login("admin@example.com", "admin");
 
-        expect(result).toBe(true);
+        expect(result.ok).toBe(true);
         expect(model.authenticated).toBe(true);
         expect(model.user?.email).toBe("admin@example.com");
         expect(model.canWriteScores).toBe(true);
         expect(authChangedCalls).toBe(1);
     });
 
-    it("login failure keeps unauthenticated state", async () => {
+    it("login failure keeps unauthenticated state and reports the backend's reason", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
             ok: false,
             status: 401,
             statusText: "Unauthorized",
+            json: () => {
+                return Promise.resolve({
+                    error: "Invalid email address or password",
+                    code: ApiErrorCode.InvalidCredentials,
+                });
+            },
         } as Response);
 
         const result = await model.login("bad", "wrong");
 
-        expect(result).toBe(false);
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(true);
+        expect(result.code).toBe(ApiErrorCode.InvalidCredentials);
         expect(model.authenticated).toBe(false);
         expect(model.canWriteScores).toBe(false);
         expect(authChangedCalls).toBe(0);
+    });
+
+    it("login failure without a readable answer states no reason", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+            ok: false,
+            status: 429,
+            statusText: "Too Many Requests",
+        } as Response);
+
+        const result = await model.login("bad", "wrong");
+
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(true);
+        expect(result.code).toBeUndefined();
     });
 
     it("logout clears auth state and fires authChanged", async () => {
@@ -192,7 +216,8 @@ describe("ScoreBookDataModel — Auth State", { concurrent: false }, () => {
 
         const result = await model.login("admin", "admin");
 
-        expect(result).toBe(false);
+        expect(result.ok).toBe(false);
+        expect(result.answered).toBe(false);
         expect(model.authenticated).toBe(false);
     });
 
@@ -2276,7 +2301,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
 
         await expect(model.createUser("new@example.com", "New User"))
-            .rejects.toThrow("Creating the user failed: HTTP 502 Bad Gateway");
+            .rejects.toThrow("Creating the user failed (HTTP 502).");
         expect(disconnects).toBe(0);
     });
 
@@ -2284,7 +2309,7 @@ describe("ScoreBookDataModel — User creation", { concurrent: false }, () => {
         vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Network error"));
 
         await expect(model.createUser("new@example.com", "New User"))
-            .rejects.toThrow("Backend unreachable.");
+            .rejects.toThrow(Messages.text("error.networkUnreachable"));
         expect(disconnects).toBe(1);
     });
 
@@ -2336,7 +2361,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
         model.startNewArrangement([createInstrument("a", 0, 0)]);
 
         // A DB-backed id, which puts the model on its "update an existing score" path.
-        (model.arrangement as Arrangement).scoreId = id(10996);
+        model.arrangement!.scoreId = id(10996);
 
         authChangedCalls = 0;
         authChangedHandler = () => {
@@ -2361,7 +2386,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("includes the new score ID in the snapshot returned by the first save", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         const localId = arrangement.id;
         arrangement.scoreId = undefined;
 
@@ -2395,7 +2420,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("recreates a deleted score without retaining its old identity or lock", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         const localId = arrangement.id;
         model.lockToken = "old-lock";
         let updates = 0;
@@ -2437,7 +2462,7 @@ describe("ScoreBookDataModel — Saving and locking", { concurrent: false }, () 
     });
 
     it("keeps the previous identity and lock if recreating a deleted score fails", async () => {
-        const arrangement = model.arrangement as Arrangement;
+        const arrangement = model.arrangement!;
         model.lockToken = "old-lock";
 
         vi.spyOn(globalThis, "fetch")
@@ -2549,7 +2574,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
     let model: ScoreBookDataModel;
     let tagsChangedCalls: number;
     let changedScoreIds: Array<ReturnType<typeof id>>;
-    let errorMessages: string[];
+    let errorNotices: INotice[];
 
     const tagJson = {
         id: id(5), name: "Caixa", colorIndex: 2, instrumentId: instrumentIdOf("5"),
@@ -2570,8 +2595,8 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         return Promise.resolve(true);
     };
 
-    const handleShowError = (text: string): Promise<boolean> => {
-        errorMessages.push(text);
+    const handleShowError = (notice: INotice): Promise<boolean> => {
+        errorNotices.push(notice);
 
         return Promise.resolve(true);
     };
@@ -2581,7 +2606,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         model = new ScoreBookDataModel();
         tagsChangedCalls = 0;
         changedScoreIds = [];
-        errorMessages = [];
+        errorNotices = [];
 
         requisitions.register("tagsChanged", handleTagsChanged);
         requisitions.register("scoreTagsChanged", handleScoreTagsChanged);
@@ -2644,7 +2669,7 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
 
         const created = await model.createTag("caixa");
 
-        expect(created?.id).toBe(id(5));
+        expect(created.id).toBe(id(5));
         expect(model.tags).toHaveLength(1);
     });
 
@@ -2779,7 +2804,10 @@ describe("ScoreBookDataModel — tags", { concurrent: false }, () => {
         const removed = await model.unassignTag(id(1), id(5));
 
         expect(removed).toBe(false);
-        expect(errorMessages).toEqual(["The score still uses the instrument of \"Caixa\"."]);
+        expect(errorNotices).toEqual([{
+            key: "notice.tagChangeRefusedReason",
+            params: { detail: "The score still uses the instrument of \"Caixa\"." },
+        }]);
         expect(changedScoreIds).toEqual([]);
     });
 

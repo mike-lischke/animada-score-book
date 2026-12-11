@@ -145,7 +145,7 @@ test("changes a rest's length with the length hotkey", async ({ page }) => {
 test("changes a rest's length with the length toolbar", async ({ page }) => {
     const noteBehind = await leftOf(page, 5);
 
-    await page.locator(".note-length-button").nth(1).click({ force: true });
+    await page.locator(".note-length-button").nth(1).click();
     await expect.poll(() => {
         return growOf(page, 4);
     }).toBe("0.5");
@@ -157,7 +157,7 @@ test("changes a rest's length with the length toolbar", async ({ page }) => {
 test("grows a rest by the augmentation dot", async ({ page }) => {
     expect(await restSpanOf(page)).toBe("0.250");
 
-    await page.locator(".note-dot-button").click({ force: true });
+    await page.locator(".note-dot-button").click();
 
     // The dot makes the rest a dotted quarter, which stands as one glyph wherever it is: the notes
     // behind the rest give way.

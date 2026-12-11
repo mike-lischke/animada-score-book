@@ -77,8 +77,4 @@
         padding: 0 4px;
         color: var(--color-success);
     }
-
-    &.faded {
-        color: color-mix(in oklab, currentColor 60%, transparent);
-    }
 }

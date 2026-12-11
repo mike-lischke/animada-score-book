@@ -6,6 +6,7 @@
 import { Component, type ComponentChild } from "preact";
 
 import { requisitions } from "../../supplement/Requisitions.js";
+import { Messages } from "../../i18n/Messages.js";
 import { Button } from "./framework/Button.js";
 import { Icon } from "./framework/Icon.js";
 import { UIIcon } from "./framework/UIIcon.js";
@@ -48,7 +49,10 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
     /* istanbul ignore next */
     public override componentDidCatch(error: Error, errorInfo: unknown): void {
         console.error("ErrorBoundary caught an error:", error, errorInfo);
-        void requisitions.execute("showError", ErrorBoundary.messageOf(error));
+        void requisitions.execute("showError", {
+            key: "notice.unexpectedError",
+            params: { detail: ErrorBoundary.messageOf(error) },
+        });
     }
 
     public override componentWillUnmount(): void {
@@ -119,7 +123,7 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
                 <img className="error-boundary-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
                 <div className="error-boundary-identity">
                     <span className="error-boundary-app-name">Animada Score Book</span>
-                    <span className="error-boundary-app-tagline">Scores and arrangements for bateria groups</span>
+                    <span className="error-boundary-app-tagline">{Messages.text("errorBoundary.tagline")}</span>
                 </div>
             </div>
         );
@@ -132,11 +136,10 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
                     <span className="error-boundary-badge" aria-hidden="true">
                         <Icon src={UIIcon.Warning} />
                     </span>
-                    <h1 className="error-boundary-title">Something went wrong</h1>
+                    <h1 className="error-boundary-title">{Messages.text("errorBoundary.title")}</h1>
                 </div>
                 <p className="error-boundary-description">
-                    An unexpected error interrupted this view, so its content cannot be shown right now. You can try
-                    again, reload the app or report the problem so we can fix it.
+                    {Messages.text("errorBoundary.description")}
                 </p>
             </div>
         );
@@ -146,11 +149,11 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
         return (
             <div className="error-boundary-recovery">
                 <div className="error-boundary-actions">
-                    <Button isDefault caption="Retry" onClick={this.handleRetry} />
-                    <Button caption="Reload app" onClick={this.handleReload} />
+                    <Button isDefault caption={Messages.text("errorBoundary.retry")} onClick={this.handleRetry} />
+                    <Button caption={Messages.text("errorBoundary.reload")} onClick={this.handleReload} />
                 </div>
                 <p className="error-boundary-action-hint">
-                    Reloading restarts the app and may discard unsaved changes.
+                    {Messages.text("errorBoundary.reloadHint")}
                 </p>
             </div>
         );
@@ -159,10 +162,11 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
     private renderHelp(): ComponentChild {
         return (
             <section className="error-boundary-help" aria-labelledby="errorBoundaryHelpTitle">
-                <h2 id="errorBoundaryHelpTitle" className="error-boundary-section-title">Still not working?</h2>
+                <h2 id="errorBoundaryHelpTitle" className="error-boundary-section-title">
+                    {Messages.text("errorBoundary.helpTitle")}
+                </h2>
                 <p className="error-boundary-help-text">
-                    Report the problem on GitHub so we can look into it. Please mention what you were doing when the
-                    error appeared, which score was open and what you expected to happen.
+                    {Messages.text("errorBoundary.helpText")}
                 </p>
                 <a
                     className="error-boundary-report-link"
@@ -170,7 +174,7 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
                     target="_blank"
                     rel="noreferrer noopener"
                 >
-                    Report this problem on GitHub
+                    {Messages.text("errorBoundary.report")}
                 </a>
             </section>
         );
@@ -182,12 +186,12 @@ export class ErrorBoundary extends Component<{}, IErrorBoundaryState> {
             return undefined;
         }
 
-        const copyCaption = copied ? "Copied" : "Copy details";
-        const copyStatusText = copied ? "Copied to clipboard" : "";
+        const copyCaption = copied ? Messages.text("errorBoundary.copied") : Messages.text("errorBoundary.copyDetails");
+        const copyStatusText = copied ? Messages.text("errorBoundary.copiedStatus") : "";
 
         return (
             <details className="error-boundary-details">
-                <summary>Technical details</summary>
+                <summary>{Messages.text("errorBoundary.technicalDetails")}</summary>
                 <div className="error-boundary-details-body">
                     <pre className="error-boundary-details-text">{details}</pre>
                     <div className="error-boundary-details-actions">

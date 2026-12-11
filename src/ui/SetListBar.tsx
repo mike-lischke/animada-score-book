@@ -13,6 +13,7 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { ISetListInfo } from "../core/DatabaseTypes.js";
+import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 
 /** One pill of the selector: all readable scores, or one set list. */
@@ -96,7 +97,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
                 ref={this.rowRef}
                 className={this.state.hasOverflow ? "set-list-tabs set-list-tabs-cut" : "set-list-tabs"}
                 role="tablist"
-                aria-label="Set lists"
+                aria-label={Messages.text("setLists.label")}
                 onKeyDown={this.handleRowKeyDown}
                 onScroll={this.handleRowScroll}
             >
@@ -107,7 +108,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
         return (
             <Container className={this.generateFinalClassName(["set-list-bar"])} orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Label className="set-list-bar-label" caption="Active set list" />
+                <Label className="set-list-bar-label" caption={Messages.text("setLists.active")} />
                 {row}
                 {canCreate && !editing && this.renderAddButton()}
                 {canEdit && this.renderEditButton(editing)}
@@ -122,7 +123,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
     private renderAddButton(): ComponentChild {
         return (
             <Button id="setListsAdd" className="set-list-add" imageOnly={true} round={true} isDefault={true}
-                title="Add set list" onClick={this.handleAddClick}>
+                title={Messages.text("setLists.add")} onClick={this.handleAddClick}>
                 <Icon src={UIIcon.Add} />
             </Button>
         );
@@ -135,7 +136,7 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
         const { lists, allScoresCount } = this.props;
 
         return [
-            { name: "All Scores", count: allScoresCount },
+            { name: Messages.text("setLists.all"), count: allScoresCount },
             ...lists.map((list) => {
                 return { id: list.id, name: list.name, count: list.memberCount };
             }),
@@ -175,7 +176,8 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
                     }}
                 >
                     <span className="set-list-pill-name">{tab.name}</span>
-                    <span className="set-list-pill-count" aria-label={`${tab.count} scores`}>{tab.count}</span>
+                    <span className="set-list-pill-count"
+                        aria-label={Messages.format("filter.scoreCount", { count: tab.count })}>{tab.count}</span>
                 </button>
                 {deletable && this.renderDeleteButton(tab.id!)}
             </div>
@@ -189,7 +191,8 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
      */
     private renderDeleteButton(listId: PortableId): ComponentChild {
         return (
-            <Button className="set-list-pill-delete" imageOnly={true} plain={true} title="Delete set list"
+            <Button className="set-list-pill-delete" imageOnly={true} plain={true}
+                title={Messages.text("setLists.delete")}
                 onClick={() => {
                     this.props.onDelete(listId);
                 }}>
@@ -208,10 +211,12 @@ export class SetListBar extends UIComponent<ISetListBarProperties, ISetListBarSt
         const className = editing ? "edit-switch is-active" : "edit-switch";
 
         return (
-            <Button id="setListsEdit" className={className} title="Edit the running order and the scores of this list"
+            <Button id="setListsEdit" className={className} title={Messages.text("setLists.editHint")}
                 aria-pressed={editing} onClick={this.handleEditClick}>
                 <span className="edit-switch-dot" aria-hidden="true" />
-                <span className="edit-switch-label">{editing ? "Editing" : "Edit"}</span>
+                <span className="edit-switch-label">
+                    {editing ? Messages.text("setLists.editing") : Messages.text("setLists.editShort")}
+                </span>
             </Button>
         );
     }

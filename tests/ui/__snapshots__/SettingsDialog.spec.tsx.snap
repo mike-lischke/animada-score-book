@@ -2,6 +2,7 @@
 
 exports[`SettingsDialog (class) > matches a snapshot of the offered settings 1`] = `
 [
+  "Language",
   "Color theme",
   "Music font",
   "Track viewer zoom",

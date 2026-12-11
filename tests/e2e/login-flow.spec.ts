@@ -97,7 +97,10 @@ test.describe("Login Flow", () => {
             await route.fulfill({
                 status: 401,
                 contentType: "application/json",
-                body: JSON.stringify({ error: "Invalid email address or password" }),
+                body: JSON.stringify({
+                    error: "Invalid email address or password",
+                    code: "invalidCredentials",
+                }),
             });
         });
 
@@ -110,8 +113,8 @@ test.describe("Login Flow", () => {
         await loginDialog.locator("#login-password").fill("wrong");
         await loginDialog.locator("#login-button-login").click();
 
-        // Dialog stays open with error visible.
+        // Dialog stays open with the message the client renders for the backend's code.
         await expect(page.locator("#loginDialog")).toBeVisible();
-        await expect(loginDialog).toContainText("Invalid email address or password");
+        await expect(loginDialog).toContainText("The email address or the password is not correct.");
     });
 });

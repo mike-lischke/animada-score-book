@@ -4,11 +4,13 @@
  */
 
 /* daisyUI gives a button a depth shadow in its own colour: two soft bands below it and a light line inside its top
-   edge. The design wants flat buttons, so the two parts are emptied instead of replacing box-shadow, which would
-   also drop whatever daisyUI draws there for its other states. */
-.btn {
-    --btn-shadow: 0 0 0 0 transparent;
-    --btn-inset: 0 0 0 0 transparent;
+   edge. The design wants flat buttons, so the variables that carry both are emptied - in the base state daisyUI
+   fills them in and in the hover that fills them again. They are emptied instead of replacing box-shadow, which
+   would also drop whatever daisyUI or an app class draws there. */
+.btn,
+.btn:hover {
+    --du-btn-shadow: 0 0 0 0 transparent;
+    --du-btn-inset: 0 0 0 0 transparent;
 }
 
 /* A glyph follows the foreground of the button that carries it. The icon style states a content colour of its own,

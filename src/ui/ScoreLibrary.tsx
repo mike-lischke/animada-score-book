@@ -17,6 +17,7 @@ import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, MessageType, Orientation } from "../components/ui/framework/ui-types.js";
 import { AppStorage, type IUISettings } from "../core/AppStorage.js";
+import { Device } from "../core/Device.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import type { ISetListElement, ISetListInfo, ISetListRunningOrder } from "../core/DatabaseTypes.js";
 import { SetListEntryKind } from "../core/DatabaseTypes.js";
@@ -24,7 +25,8 @@ import {
     ScoreBookChangeReason, ScoreQueryResult, type ISbDmScore, type ScoreBookDataModel
 } from "../core/ScoreBookDataModel.js";
 import { TagCombination } from "../core/TagCombination.js";
-import { globalTagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
+import { tagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
+import { Messages } from "../i18n/Messages.js";
 import { ScoreCard } from "./ScoreCard.js";
 import { SetListBar } from "./SetListBar.js";
 import { SetListElementCard } from "./SetListElementCard.js";
@@ -193,8 +195,17 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      */
     private placesBeforeListChange?: Map<string, DOMRect>;
 
-    /** The set list the running query fetches the cards for, or undefined while the overall view is being loaded. */
-    private pendingSetListId?: PortableId;
+    /** All readable scores, read once when the library opens; the view filters this catalogue locally. */
+    private scoreCatalogue?: ISbDmScore[];
+
+    /** The running orders of the set lists, read once when the library opens. */
+    private readonly setListOrders = new Map<PortableId, ISetListRunningOrder>();
+
+    /** Counts catalogue invalidations, so a fetch that a newer one replaced cannot store its stale answer. */
+    private catalogueGeneration = 0;
+
+    /** The catalogue fetch that is running, which concurrent queries share. */
+    private catalogueLoading?: { generation: number; promise: Promise<boolean>; };
 
     /** Drops the cards of a finished fade out from the state. */
     private leavingTimer?: ReturnType<typeof setTimeout>;
@@ -263,13 +274,8 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                 this.dialogRef.current?.close(true);
 
                 // A closed library leaves no card in edit mode, so reopening it starts with read-only tags. The
-                // set-list editor closes as well, which means the cards have to be restricted to the list again.
-                const { setListEditing } = this.state;
+                // set-list editor closes as well; opening the library reads the collection again anyway.
                 this.setState({ editingScoreId: undefined, setListEditing: false });
-
-                if (setListEditing) {
-                    void this.queryList(this.state.manualFilter, this.state.activeSetListId);
-                }
             }
         }
 
@@ -304,13 +310,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                     id="scoreLibraryDialog"
                     ref={this.dialogRef}
                     className="score-library-dialog"
-                    ariaLabel="Scores and Repertoires"
+                    ariaLabel={Messages.text("library.title")}
+                    header={header}
                     closeOnBackdropClick={true}
                     canClose={this.canCloseLibrary}
                     onClose={this.handleDialogClose}
                 >
                     <Container id="libraryPaneContent" orientation={Orientation.TopDown}>
-                        {header}
                         {filter}
                         {setListBar}
                         <Container id="scoreListSplit" orientation={Orientation.LeftToRight}
@@ -329,17 +335,22 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     /**
      * Opens the dialog and puts the cursor into the filter field, which is where a library about scores starts. The
      * content of the dialog lives in the portal it builds while opening, so the field can only be reached afterwards.
+     * A phone leaves the field alone: its on-screen keyboard would cover half of the collection right away.
      */
     private openDialog(): void {
         this.dialogRef.current?.open();
 
         // The cards outlive a close, and the content may have changed while the dialog was away: a score was
-        // imported, or an administrator restored an archive. Opening therefore asks for the list the filter
-        // produces now instead of showing what the previous visit left behind.
+        // imported, or an administrator restored an archive. Opening therefore drops the cached collection and reads
+        // it once; every filter and set-list switch after that works from that answer.
+        this.invalidateCatalogue();
         void this.applyFilter();
 
         setTimeout(() => {
-            document.querySelector<HTMLInputElement>("#scoreLibraryDialog .tag-input-field-inline")?.focus();
+            const field = document.querySelector<HTMLInputElement>("#scoreLibraryDialog .tag-input-field-inline");
+            if (field !== null && Device.allowsAutomaticFocus(field)) {
+                field.focus();
+            }
         }, 0);
     }
 
@@ -387,8 +398,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         if (setListCloseBlocked) {
             blocked = (
                 <Label id="setListCloseBlocked" messageType={MessageType.Error} wrap={true}
-                    caption={"This set list has changes that are not saved yet. Save or discard them with the edit " +
-                        "switch first."} />
+                    caption={Messages.text("library.unsavedSetList")} />
             );
         }
 
@@ -451,11 +461,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const actions = (
             <Container className="score-library-header-actions du-join" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Button className="du-join-item" id="scoreListNewScore" imageOnly title="New Score"
+                <Button className="du-join-item" id="scoreListNewScore" imageOnly
+                    title={Messages.text("library.newScore")}
                     onClick={this.handleNewScoreClick}>
                     <Icon src={UIIcon.NewScore} />
                 </Button>
-                <Button className="du-join-item" id="scoreListImportScore" imageOnly title="Import Score"
+                <Button className="du-join-item" id="scoreListImportScore" imageOnly
+                    title={Messages.text("library.importScore")}
                     onClick={this.handleImportClick}>
                     <Icon src={UIIcon.CloudDownload} />
                 </Button>
@@ -463,10 +475,15 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         );
 
         return (
-            <Container className="score-library-header" orientation={Orientation.LeftToRight}
+            <Container className="dialog-header score-library-header" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
-                <Icon src={UIIcon.Library} className="score-library-icon" />
-                <Label heading={true}>Scores and Repertoires</Label>
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    <Icon src={UIIcon.Library} />
+                </Container>
+                <Container className="dialog-header-text" orientation={Orientation.TopDown}>
+                    <Label className="dialog-title" caption={Messages.text("library.title")} />
+                </Container>
                 {actions}
             </Container>
         );
@@ -566,7 +583,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             <Container id="scoreListLoading" className="score-list-loading" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
                 <ProgressIndicator />
-                <Label caption="Loading the scores…" />
+                <Label caption={Messages.text("library.loadingScores")} />
             </Container>
         );
     }
@@ -574,11 +591,12 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private renderFailedState(): ComponentChild {
         return (
             <Container id="scoreListFailed" className="score-list-problem" orientation={Orientation.TopDown}>
-                <Label caption="The scores could not be loaded." wrap={true} />
-                <Button id="scoreListRetry" className="score-filter-reset" plain={true} title="Load the scores again"
+                <Label caption={Messages.text("library.loadFailed")} wrap={true} />
+                <Button id="scoreListRetry" className="score-filter-reset" plain={true}
+                    title={Messages.text("library.retry")}
                     onClick={this.handleFilterRetry}>
                     <Icon src={UIIcon.Refresh} />
-                    <span>Try again</span>
+                    <span>{Messages.text("library.retry")}</span>
                 </Button>
             </Container>
         );
@@ -596,19 +614,19 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return tag?.name ?? `#${tagId}`;
         });
 
-        let caption = "The filter names tags that are not available.";
+        let caption = Messages.text("library.tagsUnavailable");
         if (names.length > 0) {
-            caption = `The filter names tags that are not available: ${names.join(", ")}.`;
+            caption = Messages.format("library.tagsUnavailableNames", { names: names.join(", ") });
         }
 
         return (
             <Container id="scoreListInvalidFilter" className="score-list-problem" orientation={Orientation.TopDown}>
                 <Label caption={caption} wrap={true} />
-                <Label caption="Remove them or reset the filter to see the scores again." wrap={true} />
+                <Label caption={Messages.text("library.tagsUnavailableHint")} wrap={true} />
                 <Button id="scoreListResetInvalid" className="score-filter-reset" plain={true}
-                    title="Remove the unavailable tags" onClick={this.handleFilterReset}>
+                    title={Messages.text("library.removeUnavailable")} onClick={this.handleFilterReset}>
                     <Icon src={UIIcon.ClearAll} />
-                    <span>Reset filter</span>
+                    <span>{Messages.text("filter.reset")}</span>
                 </Button>
             </Container>
         );
@@ -618,13 +636,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const restricted = this.activeSetList() !== undefined;
         const hasFilter = !TagCombination.isEmpty(this.effectiveCombination());
 
-        let caption = "No score matches the selected tags.";
+        let caption = Messages.text("library.noMatch");
         if (restricted) {
             caption = hasFilter
-                ? "No score in this set list matches the selected tags."
-                : "This set list holds no scores you can read.";
+                ? Messages.text("library.noMatchInSetList")
+                : Messages.text("library.setListEmpty");
         } else if (!hasFilter) {
-            caption = "The library holds no scores yet.";
+            caption = Messages.text("library.empty");
         }
 
         return <Label className="score-list-empty" caption={caption} wrap />;
@@ -808,7 +826,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return {
                 caption: tag.name,
                 tagId: tag.id,
-                owner: tag.groupName ?? globalTagOwnerCaption,
+                owner: tagOwnerCaption(tag),
             };
         });
     }
@@ -869,7 +887,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         if (id === "copyUrl") {
             const url = `${window.location.origin}${import.meta.env.BASE_URL}?score=${score.id}`;
             void navigator.clipboard.writeText(url);
-            void NotificationCenter.showInfo("Score URL copied to clipboard.");
+            void NotificationCenter.showInfo({ key: "notice.scoreUrlCopied" });
 
             return;
         }
@@ -890,9 +908,10 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     };
 
     private handleAuthChanged = (): Promise<boolean> => {
-        // Write access, readable scores and the usable catalogue all belong to the session, so the list is queried
+        // Write access, readable scores and the usable catalogue all belong to the session, so the collection is read
         // again when another account takes over. The filter stays; tags it may no longer use are reported.
-        void this.applyFilter();
+        this.invalidateCatalogue();
+        this.refreshView();
 
         return Promise.resolve(true);
     };
@@ -904,47 +923,55 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     };
 
     private handleScoreBookLoaded = (reason: ScoreBookChangeReason): Promise<boolean> => {
-        // A query refreshes the model itself, and the answer of the running one brings the cards of a set list along
-        // with its elements. Replacing them here would show the list without them for a moment.
-        if (reason === ScoreBookChangeReason.LibraryRefreshed && this.pendingSetListId !== undefined) {
-            return Promise.resolve(true);
-        }
-
-        // Loading a score or renaming one leaves the list as it is; only a different set of scores is replaced.
+        // A refresh the model ran itself, or a score it dropped, replaces the score rows. Taking them as the new
+        // catalogue keeps the filter and the set-list order in force without another request.
         if (reason === ScoreBookChangeReason.EntryDeleted
             || reason === ScoreBookChangeReason.LibraryRefreshed) {
-            const scores = this.currentScores();
-            const editingScoreId = this.state.editingScoreId;
-            const stillVisible = scores.some((score) => {
-                return score.id === editingScoreId;
-            });
+            if (this.scoreCatalogue !== undefined) {
+                const catalogue = [...this.props.dataModel.scores];
+                this.scoreCatalogue = catalogue;
 
-            this.setState({ scores, editingScoreId: stillVisible ? editingScoreId : undefined });
+                const editingScoreId = this.state.editingScoreId;
+                const stillVisible = editingScoreId === undefined || catalogue.some((score) => {
+                    return score.id === editingScoreId;
+                });
+
+                if (!stillVisible) {
+                    this.setState({ editingScoreId: undefined });
+                }
+
+                this.refreshView();
+            }
         }
 
         return Promise.resolve(true);
     };
 
     private handleScoreEntryUpdated = (): Promise<boolean> => {
-        this.setState({ scores: this.currentScores() });
+        // The model updates the score object itself, which the catalogue holds. Reapplying the view picks up a name
+        // that the filter matches differently now.
+        this.refreshView();
 
         return Promise.resolve(true);
     };
 
     private handlePermChanged = (): Promise<boolean> => {
-        this.setState({ scores: this.currentScores() });
+        // The readable set may have changed, so the collection is read again.
+        this.invalidateCatalogue();
+        this.refreshView();
 
         return Promise.resolve(true);
     };
 
     private handleScoreTagsChanged = (): Promise<boolean> => {
-        // A tag change can move a score in or out of the current filter, so the list is queried again.
-        void this.applyFilter();
+        // A tag change can move a score in or out of the filter or into another set list. The model updated the score
+        // object, so the cached catalogue shows the change as soon as the view is rebuilt.
+        this.refreshView();
 
         return Promise.resolve(true);
     };
 
-    private handleSetListsChanged = (): Promise<boolean> => {
+    private handleSetListsChanged = async (): Promise<boolean> => {
         const { dataModel } = this.props;
         const lists = dataModel.setLists;
         const activeId = this.state.activeSetListId;
@@ -953,21 +980,35 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         });
 
         if (!stillVisible) {
-            // The selected list was deleted or left the caller's reach; the notice is set by the query that found
-            // out. Falling back to All Scores keeps the collection usable.
-            this.setState({ setLists: lists, activeSetListId: undefined, setListEditing: false });
-            void this.queryList(this.state.manualFilter, undefined);
+            // The selected list was deleted or left the caller's reach. Falling back to All Scores keeps the
+            // collection usable, and the notice names what happened.
+            this.setState({
+                setLists: lists,
+                activeSetListId: undefined,
+                setListRunningOrder: undefined,
+                setListEditing: false,
+                setListNotice: Messages.text("library.setListGone"),
+            });
+        } else {
+            this.setState({ setLists: lists });
+        }
 
+        if (!this.props.open) {
             return Promise.resolve(true);
         }
 
-        this.setState({ setLists: lists });
+        // Reordering a list or changing its members changes the running order, so the cached orders are read again.
+        if (this.scoreCatalogue !== undefined && this.catalogueLoading === undefined) {
+            await this.loadSetListOrders();
+        }
+
+        this.refreshView();
 
         return Promise.resolve(true);
     };
 
     private handleSetListSelect = (id?: PortableId): void => {
-        const { activeSetListId, setListEditing, setListDraftPending } = this.state;
+        const { activeSetListId, setListEditing, setListDraftPending, setListRunningOrder } = this.state;
 
         if (id === activeSetListId) {
             return;
@@ -981,7 +1022,14 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return;
         }
 
-        this.setState({ activeSetListId: id, setListEditing: false, setListNotice: undefined });
+        // The overall view has no running order. Leaving the old list's order in place would show its sequence until
+        // the answer for the wider list arrives.
+        this.setState({
+            activeSetListId: id,
+            setListRunningOrder: id === undefined ? undefined : setListRunningOrder,
+            setListEditing: false,
+            setListNotice: undefined,
+        });
         void this.queryList(this.state.manualFilter, id);
     };
 
@@ -1091,10 +1139,14 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         })?.name;
 
         const closure = await this.confirmDialogRef.current?.show(
-            `Delete the set list "${name ?? ""}"?`,
-            { accept: "Delete", refuse: "Cancel", default: "Cancel" },
-            "Delete Set List",
-            ["The list and its saved order are removed. The scores themselves stay."],
+            Messages.format("library.deleteSetListQuestion", { name: name ?? "" }),
+            {
+                accept: Messages.text("action.delete"),
+                refuse: Messages.text("action.cancel"),
+                default: Messages.text("action.cancel"),
+            },
+            Messages.text("library.deleteSetListTitle"),
+            [Messages.text("library.deleteSetListText")],
             undefined,
             true,
         );
@@ -1105,7 +1157,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
 
         const result = await dataModel.deleteSetList(id);
         if (!result.success) {
-            this.setState({ setListNotice: result.error ?? "The set list could not be deleted." });
+            this.setState({ setListNotice: Messages.text("library.deleteSetListFailed") });
         }
     }
 
@@ -1121,8 +1173,9 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
 
     private handleTagsChanged = (): Promise<boolean> => {
         // A deleted tag stays in the filter and is reported: dropping it would answer a wider question than the user
-        // asked. Everything else keeps the list it had.
-        void this.applyFilter();
+        // asked. The catalogue and the scores' assignments may have changed with the tag, so both are read again.
+        this.invalidateCatalogue();
+        this.refreshView();
 
         return Promise.resolve(true);
     };
@@ -1244,14 +1297,6 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     }
 
     /**
-     * @returns The scores of the current filter in the order the backend gave them: the saved order of a set list,
-     * or the name order of the repertoire.
-     */
-    private currentScores(): ISbDmScore[] {
-        return [...this.props.dataModel.scores];
-    }
-
-    /**
      * @returns The tag ids of the first row that the user may put on a score.
      */
     private assignableTagIds(): PortableId[] {
@@ -1322,7 +1367,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return {
                 caption: tag.name,
                 tagId: tag.id,
-                owner: tag.groupName ?? globalTagOwnerCaption,
+                owner: tagOwnerCaption(tag),
                 colorIndex: tag.colorIndex,
             };
         });
@@ -1384,16 +1429,24 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const leaving: ILeavingCard[] = [];
         this.state.scores.forEach((score, index) => {
             const rect = kept.has(score.id) ? undefined : places.get(`score:${score.id}`);
-            if (rect !== undefined) {
-                leaving.push({
-                    score,
-                    position: index + 1,
-                    left: rect.left - hostRect.left + host.scrollLeft,
-                    top: rect.top - hostRect.top + host.scrollTop,
-                    width: rect.width,
-                    height: rect.height,
-                });
+            if (rect === undefined) {
+                return;
             }
+
+            // Only a card inside the visible area has a fade out worth showing; a card scrolled far out of view would
+            // only add a copy that nobody sees and that could cover the cards remaining on screen.
+            if (rect.bottom <= hostRect.top || rect.top >= hostRect.bottom) {
+                return;
+            }
+
+            leaving.push({
+                score,
+                position: index + 1,
+                left: rect.left - hostRect.left + host.scrollLeft,
+                top: rect.top - hostRect.top + host.scrollTop,
+                width: rect.width,
+                height: rect.height,
+            });
         });
 
         return leaving;
@@ -1471,14 +1524,14 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     }
 
     /**
-     * Queries the list for the current filter and set-list selection. A filter that names tags the catalogue does
-     * not hold is reported without a query, so its wider answer never reaches the screen.
+     * Shows the list for the current filter and set-list selection. The collection is read once when the library
+     * opens; this method only filters that catalogue, so a filter or a list switch needs no request of its own. A
+     * filter that names tags the catalogue does not hold is reported without touching the list.
      *
      * @param groups The AND groups of the manual filter.
      * @param setListId The set list to restrict the list to, or undefined for all readable scores.
      */
     private async queryList(groups: ITagFilterGroup[], setListId: PortableId | undefined): Promise<void> {
-        const { dataModel } = this.props;
         const request = ++this.filterRequest;
         const combination = this.effectiveCombination(groups);
 
@@ -1491,89 +1544,190 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return;
         }
 
-        // The filter is usable again, so a report about unavailable tags would be stale while the query runs. The
-        // list keeps showing what it had, and only a query that takes noticeably long is named as loading.
+        // The filter is usable again, so a report about unavailable tags would be stale while the collection is read.
         if (this.state.listState === ScoreListState.InvalidFilter) {
             this.setState({ listState: ScoreListState.Ready, ignoredTagIds: [] });
         }
 
-        this.loadingTimer = setTimeout(() => {
-            this.loadingTimer = undefined;
+        if (this.scoreCatalogue === undefined || this.catalogueLoading !== undefined) {
+            this.loadingTimer = setTimeout(() => {
+                this.loadingTimer = undefined;
 
-            if (request === this.filterRequest) {
-                this.setState({ listState: ScoreListState.Loading, ignoredTagIds: [] });
+                if (request === this.filterRequest) {
+                    this.setState({ listState: ScoreListState.Loading, ignoredTagIds: [] });
+                }
+            }, ScoreLibrary.loadingDelay);
+
+            const loaded = await this.loadCatalogue();
+            this.stopLoadingTimer();
+
+            // A newer filter was applied while the collection was on its way; that call applies its own view.
+            if (request !== this.filterRequest) {
+                return;
             }
-        }, ScoreLibrary.loadingDelay);
+
+            if (!loaded) {
+                this.setState({ listState: ScoreListState.Failed, ignoredTagIds: [] });
+
+                return;
+            }
+        }
 
         // The cards change their sequence and their number with the list that is activated, so their places have to
-        // be read while they still stand where the previous view put them. The answer itself may already have
-        // replaced the scores of the model, so reading them later would measure a half-applied list.
-        const placesBeforeQuery = setListId === undefined ? undefined : this.measureCards();
+        // be read while they still stand where the previous view put them. Without motion the places are of no use:
+        // the cards then simply take their new places instead of sliding and fading.
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const places = setListId === undefined || reduceMotion ? undefined : this.measureCards();
 
-        this.pendingSetListId = setListId;
-        const outcome = setListId === undefined
-            ? await dataModel.queryScores(combination)
-            : await dataModel.queryScores(combination, setListId);
-        this.pendingSetListId = undefined;
+        this.showCatalogueView(groups, setListId, places);
+    }
 
-        // A newer filter was applied while this answer was on its way, and that filter is the one the user asked for.
-        if (request !== this.filterRequest) {
+    /**
+     * @param groups The AND groups of the manual filter.
+     * @param setListId The set list the view is restricted to, or undefined for all readable scores.
+     * @param places Where the cards stood before the change, for the slide animation, or undefined without motion.
+     */
+    private showCatalogueView(groups: ITagFilterGroup[], setListId: PortableId | undefined,
+        places: Map<string, DOMRect> | undefined): void {
+        const { dataModel } = this.props;
+        const list = setListId === undefined
+            ? undefined
+            : dataModel.setLists.find((candidate) => {
+                return candidate.id === setListId;
+            });
+
+        if (setListId !== undefined && list === undefined) {
+            // The list was deleted or left the caller's reach while the collection was cached. All scores are shown
+            // again, with a note that names what happened instead of silently widening the list.
+            this.setState({
+                activeSetListId: undefined,
+                setListRunningOrder: undefined,
+                setListNotice: Messages.text("library.setListGone"),
+            });
+
+            this.showCatalogueView(groups, undefined, places);
+
             return;
         }
 
-        this.stopLoadingTimer();
+        const scores = this.filterCatalogue(groups, list?.tagId);
+        const leavingCards = this.leavingCardsOf(places, scores);
 
-        switch (outcome.result) {
-            case ScoreQueryResult.Applied: {
-                const scores = this.currentScores();
-                const leavingCards = this.leavingCardsOf(placesBeforeQuery, scores);
+        this.placesBeforeListChange = places;
+        this.scheduleLeavingCleanup(leavingCards.length > 0);
 
-                this.placesBeforeListChange = placesBeforeQuery;
-                this.scheduleLeavingCleanup(leavingCards.length > 0);
+        this.setState({
+            listState: ScoreListState.Ready,
+            ignoredTagIds: [],
+            scores,
+            setListRunningOrder: setListId === undefined ? undefined : this.setListOrders.get(setListId),
+            leavingCards,
+        });
+    }
 
-                this.setState({
-                    listState: ScoreListState.Ready,
-                    ignoredTagIds: [],
-                    scores,
-                    setListRunningOrder: outcome.setListRunningOrder,
-                    leavingCards,
-                });
+    /**
+     * @param groups The AND groups of the manual filter.
+     * @param listTagId The tag that makes a score a member of the active set list, or undefined for all scores.
+     *
+     * @returns The scores of the filter in the catalogue's order.
+     */
+    private filterCatalogue(groups: readonly ITagFilterGroup[], listTagId: PortableId | undefined): ISbDmScore[] {
+        const catalogue = this.scoreCatalogue ?? [];
+        const combination = this.effectiveCombination(groups);
 
-                break;
+        return catalogue.filter((score) => {
+            if (listTagId !== undefined && !score.tagIds.includes(listTagId)) {
+                return false;
             }
 
-            case ScoreQueryResult.InvalidFilter: {
-                this.setState({
-                    listState: ScoreListState.InvalidFilter,
-                    ignoredTagIds: outcome.ignoredTagIds,
-                });
+            return TagCombination.matches(combination, { tagIds: new Set(score.tagIds), name: score.name });
+        });
+    }
 
-                break;
+    /**
+     * @returns The collection read once when the library opens, shared by queries that ask while it is on its way.
+     */
+    private loadCatalogue(): Promise<boolean> {
+        const running = this.catalogueLoading;
+        if (running?.generation === this.catalogueGeneration) {
+            return running.promise;
+        }
+
+        const generation = this.catalogueGeneration;
+        const promise = this.fetchCatalogue(generation);
+        this.catalogueLoading = { generation, promise };
+
+        return promise;
+    }
+
+    /**
+     * @param generation The catalogue generation the read belongs to; an answer for an older one is dropped.
+     *
+     * @returns Whether the catalogue and the running orders are cached now.
+     */
+    private async fetchCatalogue(generation: number): Promise<boolean> {
+        try {
+            const outcome = await this.props.dataModel.queryScores(TagCombination.empty);
+
+            if (generation !== this.catalogueGeneration || outcome.result !== ScoreQueryResult.Applied) {
+                return false;
             }
 
-            case ScoreQueryResult.SetListUnavailable: {
-                // The list was deleted or left the caller's reach. All scores are shown again, with a note that
-                // names what happened instead of silently widening the list.
-                this.setState({
-                    activeSetListId: undefined,
-                    setListNotice: "The selected set list is no longer available. All scores are shown again.",
-                });
+            this.scoreCatalogue = [...this.props.dataModel.scores];
+            await this.loadSetListOrders();
 
-                void this.queryList(groups, undefined);
-
-                break;
+            return generation === this.catalogueGeneration;
+        } catch {
+            return false;
+        } finally {
+            if (this.catalogueLoading?.generation === generation) {
+                this.catalogueLoading = undefined;
             }
+        }
+    }
 
-            case ScoreQueryResult.Failed: {
-                this.setState({ listState: ScoreListState.Failed, ignoredTagIds: [] });
+    /**
+     * Reads the running order of every set list the caller can reach, which the view applies from the cache later.
+     */
+    private async loadSetListOrders(): Promise<void> {
+        const generation = this.catalogueGeneration;
+        const { dataModel } = this.props;
+        const lists = [...dataModel.setLists];
 
-                break;
-            }
+        const entries = await Promise.all(lists.map(async (list) => {
+            const order = await dataModel.loadSetListScores(list.id);
 
-            case ScoreQueryResult.Superseded: {
-                // A newer filter is already on its way, and its answer is the one that counts.
-                break;
-            }
+            return [list.id, { elements: order.elements, order: order.order }] as const;
+        }));
+
+        // A catalogue read that replaced this one has its own orders, so an answer for an older generation is dropped.
+        if (generation !== this.catalogueGeneration) {
+            return;
+        }
+
+        this.setListOrders.clear();
+        entries.forEach(([id, runningOrder]) => {
+            this.setListOrders.set(id, runningOrder);
+        });
+    }
+
+    /**
+     * Drops the cached collection and the running orders, so the next query reads them from the backend again.
+     */
+    private invalidateCatalogue(): void {
+        this.catalogueGeneration++;
+        this.scoreCatalogue = undefined;
+        this.setListOrders.clear();
+        this.catalogueLoading = undefined;
+    }
+
+    /**
+     * Applies the current filter and set list again while the library is open. A catalogue read that is still on
+     * its way applies the view itself when it finishes.
+     */
+    private refreshView(): void {
+        if (this.props.open && this.catalogueLoading === undefined) {
+            void this.applyFilter();
         }
     }
 

@@ -197,6 +197,10 @@ const waitForBackend = async (timeoutMs = 30000): Promise<void> => {
 
 test.describe.serial("Setup: real database integration", () => {
     test.beforeAll(async () => {
+        // Starting the backend migrates and seeds the database, which outlasts the 30 second test timeout on a
+        // loaded CI runner. A hook of its own budget lets the wait below report why the backend did not come up.
+        test.setTimeout(90_000);
+
         // Create a fresh test database.
         dbConnection = await createConnection({
             host: dbHost, port: dbPort, user: dbUser, password: dbPassword,
@@ -223,7 +227,10 @@ test.describe.serial("Setup: real database integration", () => {
         // The Playwright webServer already built dist/ — we just need the backend to serve it.
         // Start the backend with the test database name so it can auto-initialize.
         // The setup dialog no longer has editable form fields — config comes from env vars.
-        backendProcess = spawn("npx", ["tsx", "src/server/backend.ts"], {
+        //
+        // The server is started as a node process of its own instead of through `npx`: a package runner forwards
+        // no signal, so the server would survive the shutdown below and hold the port for the next project.
+        backendProcess = spawn(process.execPath, ["--import", "tsx", resolve("src/server/backend.ts")], {
             env: {
                 ...process.env,
                 JWT_SECRET: "e2e-test-secret",
@@ -258,16 +265,26 @@ test.describe.serial("Setup: real database integration", () => {
     });
 
     test.afterAll(async () => {
-        if (backendProcess) {
-            backendProcess.kill("SIGTERM");
-            await new Promise<void>((resolvePromise) => {
-                backendProcess!.on("exit", () => {
-                    resolvePromise();
+        const server = backendProcess;
+        if (server?.exitCode === null) {
+            server.kill("SIGTERM");
+
+            const exited = await new Promise<boolean>((resolvePromise) => {
+                server.on("exit", () => {
+                    resolvePromise(true);
                 });
                 setTimeout(() => {
-                    resolvePromise();
+                    resolvePromise(false);
                 }, 5000);
             });
+
+            // The port has to be free for the next project that runs this spec, so a server that ignores the
+            // termination request is stopped for good.
+            if (!exited) {
+                server.kill("SIGKILL");
+            }
+
+            backendProcess = undefined;
         }
 
         await mailSink?.close();
@@ -352,7 +369,7 @@ test.describe.serial("Setup: real database integration", () => {
 
         const tables = [
             "scores", "instruments", "instrument_images", "users", "email_verifications",
-            "login_audit", "groups", "user_groups", "permissions", "entity_groups", "tags", "score_tags",
+            "groups", "user_groups", "permissions", "entity_groups", "tags", "score_tags",
         ];
 
         for (const table of tables) {

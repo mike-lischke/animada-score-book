@@ -117,27 +117,6 @@ export class TagFilter {
     }
 
     /**
-     * @param problem The reason a filter cannot be used.
-     *
-     * @returns The sentence the client shows for it.
-     */
-    public static problemMessage(problem: TagFilterProblem): string {
-        switch (problem) {
-            case TagFilterProblem.UnavailableTag: {
-                return "The filter names a tag that no longer exists.";
-            }
-
-            case TagFilterProblem.NotUsable: {
-                return "The filter names a tag you cannot use.";
-            }
-
-            case TagFilterProblem.Malformed: {
-                return "The tag filter is not valid.";
-            }
-        }
-    }
-
-    /**
      * Checks a requested filter against the tags the caller may use. An unknown tag and a tag of a scope the caller
      * cannot use are reported separately, because the client can offer different remedies for them.
      *

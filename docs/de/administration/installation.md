@@ -79,6 +79,8 @@ Das Frontend nimmt einen Basis-Pfad zur Build-Zeit (`--base <path>`). Eine Ausli
 
 Die Anwendung selbst weiß nichts von diesem Aufbau: `--base` ändert nur die URLs, die sie ausgibt, ein Build ohne den Schalter behält `/`, und beide Auslieferungen teilen eine `backend-config.json`, eine Datenbank und einen Prozess. Registrierung und Demo-Katalog werden ebenfalls dort konfiguriert, siehe [Das Backend konfigurieren](configuration.md).
 
+Ein Build mit `--base /app/` zeigt außerdem die Schaltfläche `Documentation` im Footer. Sie öffnet `<origin>/docs` in einem neuen Tab, die Website muss das veröffentlichte Handbuch also dort ausliefern. Ein Build aus der Wurzel des Origins hat keine Dokumentationsadresse und blendet die Schaltfläche aus; die Übergabe beim Anmelden folgt derselben Regel.
+
 ## Das Backend konfigurieren
 
 Das Backend liest `backend-config.json` aus dem Verzeichnis, in dem es gestartet wird. Die Datei ist nicht optional: Sie enthält die Datenbankverbindung, und ohne brauchbaren Datenbankblock meldet der Browser nur, dass die Konfiguration fehlt. In einer Hosting-Umgebung werden Datenbankkonto und Zugangsdaten vom Hoster bereitgestellt, der von der Anwendung aus nicht erreichbar ist, diese Werte werden also immer von Hand eingetragen.

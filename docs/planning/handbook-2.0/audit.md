@@ -146,7 +146,7 @@ Severity: **document** = listed in the handbook; **internal** = tracked, not use
 | L-01 | No automatic zoom, pinch or wheel zoom; zoom is manual 50–150 %                                               | document |
 | L-02 | Dynamics can only be placed in the staff view in edit mode                                                    | document |
 | L-03 | Instruments are defined in code; no instrument administration, no per-install sound library UI                | document |
-| L-04 | No audit-log viewer; `login_audit` is written but never read                                                  | document |
+| L-04 | Login events are not retained; no audit-log viewer is provided                                                  | document |
 | L-05 | No self-service password change, no device/session management                                                 | document |
 | L-06 | No backup/restore tooling; `build/dump-seed.ts` covers folders and scores only                                | document |
 | L-07 | No migration path between database engines                                                                    | document |

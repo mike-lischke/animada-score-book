@@ -19,10 +19,13 @@ Das Handbuch wird in diesem Repository bearbeitet und nirgendwo sonst. Dieses Ka
 | `docs/adr/`, `docs/design/`                            | Architecture Decisions und Design Contracts                |
 | `readme.md`                                            | Produktübersicht, Einstiegspunkte und Showcase-Bilder      |
 
-Weitere Sprachverzeichnisse wie `docs/pt/` sind für Übersetzungen reserviert und entstehen erst, wenn eine Übersetzung existiert.
+Weitere Sprachverzeichnisse wie `docs/pt/` sind für Handbuchübersetzungen reserviert und entstehen erst, wenn eine Übersetzung existiert.
 
 Aktualisiere zuerst die maßgebliche englische Ausgabe und übersetze danach die betroffenen Kapitel.
-Das Deployment-Paket enthält nur Englisch; beide Ausgaben behalten die englischen UI-Beschriftungen.
+Beide Ausgaben zitieren die englischen UI-Beschriftungen, obwohl die Anwendung selbst auch Deutsch, Portugiesisch und
+brasilianisches Portugiesisch spricht. Weitere Handbuchausgaben sind nicht geplant: Die Übersetzungen der Oberfläche
+liegen in `src/i18n/catalogs/`, und eine neue Oberflächensprache bringt keine neue Handbuchsprache mit.
+Das Deployment-Paket enthält nur Englisch.
 
 ## Konventionen für Seiten
 
@@ -36,8 +39,8 @@ Das Deployment-Paket enthält nur Englisch; beide Ausgaben behalten die englisch
   eine bateria sie verwendet.
 - UI-Beschriftungen erscheinen in Backticks, genau wie die Anwendung sie schreibt, zum Beispiel `Save Score` oder
   `Group Access`.
-- Englisch als Quellsprache. Die Strings der Oberfläche bleiben auch in der deutschen Ausgabe englisch, und Fachbegriffe
-  werden nicht eingedeutscht. Ausnahmen sind bar und score: Die deutsche Ausgabe schreibt dafür Takt (englisch: bar) und Partitur (englisch: score).
+- Englisch als Quellsprache. Zitiert werden die englischen Strings der Oberfläche, auch in der deutschen Ausgabe, und
+  Fachbegriffe werden nicht eingedeutscht. Ausnahmen sind bar und score: Die deutsche Ausgabe schreibt dafür Takt (englisch: bar) und Partitur (englisch: score).
 
 ## Bilder
 
@@ -69,7 +72,7 @@ Ausgeliefert wird nur die englische Ausgabe: Das deployment package enthält `do
 2. Aktualisiere die betroffenen Seiten und nimm die Screenshots neu auf, die geänderte Oberflächenteile zeigen.
 3. Nimm die versionsabhängigen Bilder für ein Major- oder Minor-Release neu auf: Jedes Capture, dessen Bild den Footer
    zeigt, trägt die Version der Anwendung in den Pixeln, und der Release-Notes-Dialog zeigt den neuesten Eintrag. Die
-   Ausstehende Aufnahmen stehen im [Storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#300-refresh-pending).
+   Ausstehende Aufnahmen stehen im [Storyboard](../../planning/handbook-2.0/screenshot-storyboard.md#version-dependent-captures).
    Ein Patch-Release behält die vorhandenen Captures, bis zum nächsten Major- oder Minor-Release zeigen sie also die
    Version, die jenes Release trug.
 4. Suche in `readme.md`, `docs/` und `release-notes.md` nach der vorherigen Versionsnummer; Text, der sie zitiert, muss

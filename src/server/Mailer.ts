@@ -9,7 +9,7 @@ import { type IMailConfig } from "./config.js";
 
 /** Why a confirmation link was sent, which decides the wording of the mail. */
 export enum ConfirmationReason {
-    /** A visitor created an account on the website. */
+    /** A visitor created an account themselves. */
     Registration = "registration",
 
     /** The operator finishes a fresh installation. */
@@ -50,6 +50,12 @@ export interface IConfirmationMessage {
     html: string;
 }
 
+/** A sender as a display name next to the address the mail server accepts. */
+export interface IMailSender {
+    name: string;
+    address: string;
+}
+
 /** The parts of the mail that differ per reason. */
 interface IMailWording {
     subject: string;
@@ -72,6 +78,13 @@ export class Mailer {
      * @returns A promise that resolves once the mail server accepted the message.
      */
     public static async sendConfirmation(mail: IMailConfig, message: IConfirmationMail): Promise<void> {
+        const from = Mailer.senderOf(mail);
+
+        if (from === undefined) {
+            throw new Error("The mail configuration names no sender address. Set mail.from to an address, for "
+                + "example \"Animada Score Book <no-reply@example.com>\".");
+        }
+
         const transport = createTransport({
             host: mail.host,
             port: mail.port,
@@ -83,7 +96,7 @@ export class Mailer {
 
         try {
             await transport.sendMail({
-                from: mail.from,
+                from,
                 to: message.to,
                 subject,
                 text,
@@ -92,6 +105,28 @@ export class Mailer {
         } finally {
             transport.close();
         }
+    }
+
+    /**
+     * @param mail The configured mail account.
+     *
+     * @returns The sender for the mails of that account, or undefined when the configuration names no address. A
+     * configured address — alone or as `Name <address>` — is used unchanged, a display name alone is paired with
+     * the SMTP account, since providers refuse a sender their account does not own.
+     */
+    public static senderOf(mail: IMailConfig): string | IMailSender | undefined {
+        const from = mail.from.trim();
+        const user = mail.user.trim();
+
+        if (from.includes("@")) {
+            return from;
+        }
+
+        if (!user.includes("@")) {
+            return undefined;
+        }
+
+        return from.length > 0 ? { name: from, address: user } : user;
     }
 
     /**

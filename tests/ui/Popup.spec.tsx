@@ -5,8 +5,9 @@
 
 import { act, cleanup, render, waitFor, type RenderResult } from "@testing-library/preact";
 import { createRef, type FunctionComponent } from "preact";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Device } from "../../src/core/Device.js";
 import { Popup } from "../../src/components/ui/framework/Popup.js";
 import { PortalCloseReason } from "../../src/components/ui/framework/Portal.js";
 import { ComponentPlacement } from "../../src/components/ui/framework/UIComponent.js";
@@ -43,6 +44,7 @@ describe("Popup", { concurrent: false }, () => {
             portal.remove();
         });
         renderResult = null;
+        vi.restoreAllMocks();
     });
 
     it("matches the baseline snapshot with minimal props", async () => {
@@ -181,5 +183,49 @@ describe("Popup", { concurrent: false }, () => {
         });
         expect(closeCancelled).toBe(true);
         expect(closeReason).toBe(PortalCloseReason.Replaced);
+    });
+
+    it("gives the focus to a field when it opens on a desktop", async () => {
+        const popupRef = createRef<Popup>();
+        const Wrapper: FunctionComponent = () => {
+            return (
+                <Popup ref={popupRef} focusOnOpen showArrow={false}>
+                    <textarea aria-label="Description" />
+                    <button type="button">Icon</button>
+                </Popup>
+            );
+        };
+
+        renderResult = render(<Wrapper />);
+        await act(() => {
+            requireCurrent(popupRef).openAtRect(rectOf(10, 10, 40, 20));
+        });
+
+        await waitFor(() => {
+            expect(document.activeElement?.tagName).toBe("TEXTAREA");
+        });
+    });
+
+    it("skips the field when it opens on a phone", async () => {
+        vi.spyOn(Device, "isMobile", "get").mockReturnValue(true);
+
+        const popupRef = createRef<Popup>();
+        const Wrapper: FunctionComponent = () => {
+            return (
+                <Popup ref={popupRef} focusOnOpen showArrow={false}>
+                    <textarea aria-label="Description" />
+                    <button type="button">Icon</button>
+                </Popup>
+            );
+        };
+
+        renderResult = render(<Wrapper />);
+        await act(() => {
+            requireCurrent(popupRef).openAtRect(rectOf(10, 10, 40, 20));
+        });
+
+        await waitFor(() => {
+            expect(document.activeElement?.tagName).toBe("BUTTON");
+        });
     });
 });

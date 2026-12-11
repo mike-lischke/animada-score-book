@@ -6,9 +6,10 @@
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { TagPalette } from "../core/TagPalette.js";
-import type { ITagFilterGroup } from "../core/types/tags.js";
+import type { ITagFilterGroup, ITagOwnerScope } from "../core/types/tags.js";
 import { AccessLevel, EntityType, type ITokenPayload } from "./Auth.js";
 import { DemoScores } from "./DemoScores.js";
 import { InstrumentTags } from "./InstrumentTags.js";
@@ -28,11 +29,20 @@ interface ITagJson {
     groupId?: PortableId;
     groupName?: string;
 
+    /** Whether the tag belongs to a single account, which is the case for the tag that defines a set list. */
+    userOwned: boolean;
+
+    /** The name of the account the tag belongs to; absent for every tag no user owns. */
+    ownerName?: string;
+
     /** The instrument the tag stands for; set for instrument tags only. */
     instrumentId?: PortableId;
 
     /** The set list this tag defines; absent for an ordinary metadata tag. */
     setListId?: PortableId;
+
+    /** The groups the tag is shared with; present for a tag the caller may manage. */
+    sharedGroupIds?: PortableId[];
 
     editable: boolean;
     assignable: boolean;
@@ -77,14 +87,17 @@ export class TagActions {
         }
 
         const groupNames = await this.groupNames();
+        const userNames = await this.userNames(usable);
         const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
         const rights = await TagRights.of(this.ctx.auth, user, usable);
         const usage = await this.usageCounts(user, usable.map((tag) => {
             return tag.id;
         }));
+        const shares = await this.audiences(usable, setListIds);
 
         const entries = usable.map((tag) => {
-            return TagActions.tagJson(tag, rights.get(tag.id), groupNames, setListIds, usage.get(tag.id) ?? 0);
+            return TagActions.tagJson(tag, rights.get(tag.id), groupNames, userNames, setListIds, shares,
+                usage.get(tag.id) ?? 0);
         }).sort((left, right) => {
             return NameText.compare(left.name, right.name);
         });
@@ -103,7 +116,7 @@ export class TagActions {
         const context = await TagAccess.contextFor(this.ctx.auth, user);
 
         // Only an administrator creates tags, and every group may be the owner of one.
-        if (!TagAccess.canCreate(context)) {
+        if (!TagAccess.canCreate(context) || context.userId === undefined) {
             this.ctx.sendJson(res, { scopes: [] });
 
             return;
@@ -113,7 +126,8 @@ export class TagActions {
             "SELECT id, name FROM `groups`", [],
         );
 
-        const scopes: Array<{ groupId?: PortableId; name: string; }> = [{ name: TagAccess.globalScopeName }];
+        // The account itself comes first, because that is where a new tag starts.
+        const scopes: ITagOwnerScope[] = [{ userId: context.userId, name: TagAccess.privateScopeName }];
         for (const row of rows) {
             scopes.push({ groupId: row.id, name: row.name });
         }
@@ -122,8 +136,9 @@ export class TagActions {
     }
 
     /**
-     * Creates a tag. Only an administrator may, and the tag is either the installation's own (no owner) or belongs
-     * to a group. A name the caller can already use returns the existing tag instead.
+     * Creates a tag. Only an administrator may, and the tag belongs to the caller's own account unless the request
+     * moves it to the installation's vocabulary or to a group. The request may name the groups the tag is shared
+     * with, which may use it read-only. A name the caller can already use returns the existing tag instead.
      *
      * @param req The incoming HTTP request.
      * @param res The response to write to.
@@ -133,29 +148,36 @@ export class TagActions {
         const context = await TagAccess.contextFor(this.ctx.auth, user);
 
         if (!TagAccess.canCreate(context)) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         const body = await this.ctx.readJsonBody(req);
         const name = this.storableName(res, body.name);
-        const ownerGroupId = TagActions.optionalId(body.groupId);
+
+        // A new tag starts with the account that creates it, until the request names another owner.
+        const requestedOwner = body.owner === undefined ? { userId: context.userId } : body.owner;
+        const owner = await this.storableOwnerValue(res, context, requestedOwner);
         const colourIndex = TagPalette.optionalIndex(body.colorIndex);
 
-        if (name === undefined) {
+        if (name === undefined || owner === undefined) {
             return;
         }
 
         if (body.colorIndex !== undefined && colourIndex === undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
         }
 
-        if (body.groupId !== undefined && body.groupId !== null && ownerGroupId === undefined) {
-            this.ctx.sendError(res, "Invalid group id");
+        const ownerUserId = owner.userId ?? null;
+        const ownerGroupId = owner.groupId ?? null;
+        const sharedGroupIds = body.sharedGroupIds === undefined
+            ? []
+            : await this.storableShares(res, body.sharedGroupIds, ownerGroupId);
 
+        if (sharedGroupIds === undefined) {
             return;
         }
 
@@ -163,9 +185,11 @@ export class TagActions {
         if (existing !== undefined) {
             const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
             const rights = await TagRights.of(this.ctx.auth, user, [existing]);
+            const shares = await this.audiences([existing], setListIds);
             this.ctx.sendJson(res, {
                 success: true, created: false,
-                tag: TagActions.tagJson(existing, rights.get(existing.id), await this.groupNames(), setListIds, 0),
+                tag: TagActions.tagJson(existing, rights.get(existing.id), await this.groupNames(),
+                    await this.userNames([existing]), setListIds, shares, 0),
             });
 
             return;
@@ -173,21 +197,22 @@ export class TagActions {
 
         // The name is unique per owner, and the generated scope columns are what the unique key runs on.
         const taken = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
-            "SELECT id FROM tags WHERE name = ? AND name_user_scope = '' AND name_group_scope = IFNULL(?, '')",
-            [name, ownerGroupId ?? ""],
+            "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, '') "
+            + "AND name_group_scope = IFNULL(?, '')",
+            [name, ownerUserId, ownerGroupId],
         );
 
         if (taken.length > 0) {
-            this.ctx.sendError(res, "A tag with that name already exists.", 409);
+            this.ctx.sendError(res, ApiErrorCode.TagNameTaken, 409);
 
             return;
         }
 
         const { id: tagId } = await PortableIds.withGeneratedIdRetry(async (id) => {
             await this.ctx.auth.adapter.execute(
-                "INSERT INTO tags (id, name, color_index, owner_group_id, name_group_scope) "
-                + "VALUES (?, ?, ?, ?, ?)",
-                [id, name, colourIndex ?? 0, ownerGroupId ?? null, ownerGroupId ?? ""],
+                "INSERT INTO tags (id, name, color_index, owner_user_id, owner_group_id, name_user_scope, "
+                + "name_group_scope) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [id, name, colourIndex ?? 0, ownerUserId, ownerGroupId, ownerUserId ?? "", ownerGroupId ?? ""],
             );
         });
 
@@ -196,24 +221,28 @@ export class TagActions {
                 [TagActions.colourIndexForId(tagId), tagId]);
         }
 
+        await this.writeShares(tagId, sharedGroupIds);
+
         const created = await this.tagById(tagId);
         if (created === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
 
         const rights = await TagRights.of(this.ctx.auth, user, [created]);
+        const listIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
         this.ctx.sendJson(res, {
             success: true,
             created: true,
             tag: TagActions.tagJson(created, rights.get(created.id), await this.groupNames(),
-                await SetListAccess.listIdsByTag(this.ctx.auth.adapter), 0),
+                await this.userNames([created]), listIds, await this.audiences([created], listIds), 0),
         });
     }
 
     /**
-     * Renames a tag or changes its colour. Reserved for the owner of the tag's scope.
+     * Renames a tag, changes its colour, replaces the groups it is shared with or moves it to another owner.
+     * Reserved for the owner of the tag's scope; moving a tag is reserved for an administrator.
      *
      * @param req The incoming HTTP request.
      * @param res The response to write to.
@@ -224,17 +253,18 @@ export class TagActions {
         const tag = tagId === undefined ? undefined : await this.tagById(tagId);
 
         if (tagId === undefined || tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
 
         const user = this.ctx.getAuthUser(req);
+        const context = await TagAccess.contextFor(this.ctx.auth, user);
         const setListIds = await SetListAccess.listIdsByTag(this.ctx.auth.adapter);
         const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
         if (rights.get(tag.id)?.editable !== true) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -254,30 +284,76 @@ export class TagActions {
             : TagPalette.optionalIndex(body.colorIndex);
 
         if (colourIndex === undefined) {
-            this.ctx.sendError(res, "Invalid colour index");
+            this.ctx.sendError(res, ApiErrorCode.InvalidColour);
 
             return;
+        }
+
+        const listId = setListIds.get(tagId);
+        let ownerUserId = tag.ownerUserId;
+        let ownerGroupId = tag.ownerGroupId;
+
+        if (body.owner !== undefined) {
+            const owner = await this.storableOwner(res, context, tag, listId, body.owner);
+
+            if (owner === undefined) {
+                return;
+            }
+
+            ownerUserId = owner.userId ?? null;
+            ownerGroupId = owner.groupId ?? null;
         }
 
         const duplicate = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
             "SELECT id FROM tags WHERE name = ? AND name_user_scope = IFNULL(?, '') "
             + "AND name_group_scope = IFNULL(?, '') AND id != ?",
-            [name, tag.ownerUserId, tag.ownerGroupId, tagId],
+            [name, ownerUserId, ownerGroupId, tagId],
         );
 
         if (duplicate.length > 0) {
-            this.ctx.sendError(res, "A tag with that name already exists.", 409);
+            this.ctx.sendError(res, ApiErrorCode.TagNameTaken, 409);
 
             return;
         }
 
-        const previousName = tag.name;
+        let sharedGroupIds: PortableId[] | undefined;
+        if (body.sharedGroupIds !== undefined) {
+            // A set-list tag carries the audience of its list, so the requested groups are the list's grants.
+            sharedGroupIds = await this.storableShares(res, body.sharedGroupIds,
+                listId === undefined ? ownerGroupId : null);
 
-        await this.ctx.auth.adapter.execute("UPDATE tags SET name = ?, color_index = ? WHERE id = ?",
-            [name, colourIndex, tagId]);
+            if (sharedGroupIds === undefined) {
+                return;
+            }
+
+            if (listId !== undefined && !await this.storableListAudience(res, listId, name, sharedGroupIds)) {
+                return;
+            }
+        }
+
+        const previousName = tag.name;
+        const ownerChanged = ownerUserId !== tag.ownerUserId || ownerGroupId !== tag.ownerGroupId;
+
+        if (ownerChanged) {
+            await this.ctx.auth.adapter.execute(
+                "UPDATE tags SET name = ?, color_index = ?, owner_user_id = ?, owner_group_id = ?, "
+                + "name_user_scope = ?, name_group_scope = ? WHERE id = ?",
+                [name, colourIndex, ownerUserId, ownerGroupId, ownerUserId ?? "", ownerGroupId ?? "", tagId],
+            );
+        } else {
+            await this.ctx.auth.adapter.execute("UPDATE tags SET name = ?, color_index = ? WHERE id = ?",
+                [name, colourIndex, tagId]);
+        }
+
+        if (sharedGroupIds !== undefined) {
+            if (listId === undefined) {
+                await this.writeShares(tagId, sharedGroupIds);
+            } else {
+                await this.writeListShares(listId, sharedGroupIds);
+            }
+        }
 
         // A set list carries its tag's name, so renaming the tag renames the list and is a change of the list.
-        const listId = setListIds.get(tagId);
         if (listId !== undefined && name !== previousName) {
             await this.ctx.auth.adapter.execute("UPDATE set_lists SET revision = revision + 1 WHERE id = ?", [listId]);
         }
@@ -286,9 +362,11 @@ export class TagActions {
         const updatedRights = updated === undefined
             ? undefined
             : await TagRights.of(this.ctx.auth, user, [updated]);
+        const shares = await this.audiences(updated === undefined ? [] : [updated], setListIds);
         const tagJson = updated === undefined
             ? undefined
-            : TagActions.tagJson(updated, updatedRights?.get(updated.id), await this.groupNames(), setListIds, 0);
+            : TagActions.tagJson(updated, updatedRights?.get(updated.id), await this.groupNames(),
+                await this.userNames([updated]), setListIds, shares, 0);
 
         this.ctx.sendJson(res, { success: true, tag: tagJson });
     }
@@ -305,7 +383,7 @@ export class TagActions {
         const tag = tagId === undefined ? undefined : await this.tagById(tagId);
 
         if (tagId === undefined || tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return;
         }
@@ -314,41 +392,50 @@ export class TagActions {
         const rights = await TagRights.of(this.ctx.auth, user, [tag]);
 
         if (rights.get(tag.id)?.editable !== true) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (tag.instrumentId !== null) {
-            this.ctx.sendError(res, "Instrument tags cannot be deleted.", 409);
+            this.ctx.sendError(res, ApiErrorCode.InstrumentTagNotDeletable, 409);
 
             return;
         }
 
         const list = await SetListAccess.forTag(this.ctx.auth.adapter, tagId);
-        if (list === undefined) {
-            await this.ctx.auth.adapter.execute("DELETE FROM tags WHERE id = ?", [tagId]);
 
-            this.ctx.sendJson(res, { success: true });
-
-            return;
-        }
-
-        // Deleting a set-list tag deletes the list with it. The tag, its assignments and the list rows vanish through
-        // their foreign keys; the sharing rows carry no key, so they are removed here in the same transaction.
-        await this.ctx.auth.adapter.executeTransaction([
-            { sql: "DELETE FROM tags WHERE id = ?", params: [tagId] },
-            {
-                sql: "DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
-                params: [EntityType.SetList, list.id],
-            },
+        // The tag, its assignments and - for a set list - the list rows vanish through their foreign keys. The sharing
+        // rows carry no key, so they are removed here in the same transaction, together with the tag's own grants.
+        const statements = [
             {
                 sql: "DELETE FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
-                params: [EntityType.SetList, list.id],
+                params: [EntityType.Tag, tagId],
             },
-        ]);
+            {
+                sql: "DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
+                params: [EntityType.Tag, tagId],
+            },
+        ];
 
-        this.ctx.sendJson(res, { success: true, setListId: list.id });
+        if (list !== undefined) {
+            statements.push(
+                {
+                    sql: "DELETE FROM permissions WHERE entity_type = ? AND entity_id = ?",
+                    params: [EntityType.SetList, list.id],
+                },
+                {
+                    sql: "DELETE FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+                    params: [EntityType.SetList, list.id],
+                },
+            );
+        }
+
+        statements.push({ sql: "DELETE FROM tags WHERE id = ?", params: [tagId] });
+
+        await this.ctx.auth.adapter.executeTransaction(statements);
+
+        this.ctx.sendJson(res, list === undefined ? { success: true } : { success: true, setListId: list.id });
     }
 
     /**
@@ -369,7 +456,7 @@ export class TagActions {
         // An instrument tag follows the tracks of the score and is maintained by the backend; it is never assigned
         // by hand, even though the Admins group owns it.
         if (tag.instrumentId !== null) {
-            this.ctx.sendError(res, "Instrument tags follow the tracks of a score and cannot be assigned.", 400);
+            this.ctx.sendError(res, ApiErrorCode.InstrumentTagNotAssignable, 400);
 
             return;
         }
@@ -416,7 +503,7 @@ export class TagActions {
 
         if (tag.instrumentId !== null
             && await InstrumentTags.isInUse(this.ctx.auth.adapter, scoreId, tag.id)) {
-            this.ctx.sendError(res, `The score still uses the instrument of "${tag.name}".`, 409);
+            this.ctx.sendError(res, ApiErrorCode.TagInUse, 409, { tag: tag.name });
 
             return;
         }
@@ -458,7 +545,7 @@ export class TagActions {
         const reading = await this.effectiveFilterGroups(req, body.groups);
 
         if (reading === undefined) {
-            this.ctx.sendError(res, "Invalid tag combination");
+            this.ctx.sendError(res, ApiErrorCode.InvalidTagCombination);
 
             return;
         }
@@ -467,7 +554,8 @@ export class TagActions {
         // wider list than asked for, so the request is rejected instead.
         if (reading.ignoredTagIds.length > 0) {
             this.ctx.sendJson(res, {
-                error: "The filter names tags that are not available.",
+                code: ApiErrorCode.TagFilterUnavailable,
+                error: this.ctx.errorText(ApiErrorCode.TagFilterUnavailable),
                 ignoredTagIds: reading.ignoredTagIds,
             }, 409);
 
@@ -487,13 +575,16 @@ export class TagActions {
      * @param tag The tag to describe.
      * @param rights What the caller may do with it, or undefined when the caller has no rights on it.
      * @param groupNames The group names, keyed by id.
+     * @param userNames The names of the accounts that own tags, keyed by user id.
      * @param setListIds The list id of every set-list tag, keyed by tag id.
+     * @param shares The groups each tag is shared with, keyed by tag id.
      * @param usageCount How many readable scores carry the tag.
      *
      * @returns The tag as the client expects it.
      */
     private static tagJson(tag: ITagRow, rights: ITagRights | undefined,
-        groupNames: Map<PortableId, string>, setListIds: Map<PortableId, PortableId>,
+        groupNames: Map<PortableId, string>, userNames: Map<PortableId, string>,
+        setListIds: Map<PortableId, PortableId>, shares: Map<PortableId, PortableId[]>,
         usageCount: number): ITagJson {
         const groupId = tag.ownerGroupId ?? undefined;
         const editable = rights?.editable === true;
@@ -504,8 +595,11 @@ export class TagActions {
             colorIndex: tag.colorIndex,
             groupId,
             groupName: groupId === undefined ? undefined : groupNames.get(groupId),
+            userOwned: tag.ownerUserId !== null,
+            ownerName: tag.ownerUserId === null ? undefined : userNames.get(tag.ownerUserId),
             instrumentId: tag.instrumentId ?? undefined,
             setListId: setListIds.get(tag.id),
+            sharedGroupIds: editable ? shares.get(tag.id) ?? [] : undefined,
             editable,
             assignable: editable,
             usageCount,
@@ -548,24 +642,284 @@ export class TagActions {
         const name = NameText.normalize(String(value ?? ""));
 
         if (name.length === 0) {
-            this.ctx.sendError(res, "Name required");
+            this.ctx.sendError(res, ApiErrorCode.NameRequired);
 
             return undefined;
         }
 
         if (!NameText.isWellFormed(name)) {
-            this.ctx.sendError(res, "A tag name must be valid Unicode.");
+            this.ctx.sendError(res, ApiErrorCode.NameInvalid);
 
             return undefined;
         }
 
         if (NameText.codePointCount(name) > TagAccess.maxNameLength) {
-            this.ctx.sendError(res, `A tag name may hold at most ${TagAccess.maxNameLength} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NameTooLong, 400, { max: TagAccess.maxNameLength });
 
             return undefined;
         }
 
         return name;
+    }
+
+    /**
+     * Reads the groups a request wants a tag shared with and checks every rule a stored share has to meet. Writes the
+     * error response itself when a rule does not hold.
+     *
+     * @param res The response to write a rejection to.
+     * @param value The `sharedGroupIds` field of the request body.
+     * @param ownerGroupId The group that owns the tag. It needs no share row, because its members already inherit the
+     * tag's rights.
+     *
+     * @returns The group ids to store, in the order the request named them, or undefined when the request was
+     * rejected.
+     */
+    private async storableShares(res: ServerResponse, value: unknown,
+        ownerGroupId: PortableId | null): Promise<PortableId[] | undefined> {
+        if (!Array.isArray(value)) {
+            this.ctx.sendError(res, ApiErrorCode.InvalidParameter, 400, { name: "sharedGroupIds" });
+
+            return undefined;
+        }
+
+        const groupIds: PortableId[] = [];
+        for (const entry of value) {
+            const groupId = TagActions.optionalId(entry);
+
+            if (groupId === undefined) {
+                this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "groupId" });
+
+                return undefined;
+            }
+
+            if (groupId !== ownerGroupId && !groupIds.includes(groupId)) {
+                groupIds.push(groupId);
+            }
+        }
+
+        if (groupIds.length === 0) {
+            return groupIds;
+        }
+
+        const placeholders = groupIds.map(() => {
+            return "?";
+        }).join(", ");
+        const existing = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+            `SELECT id FROM \`groups\` WHERE id IN (${placeholders})`, groupIds,
+        );
+
+        if (existing.length !== groupIds.length) {
+            this.ctx.sendError(res, ApiErrorCode.UnknownGroup);
+
+            return undefined;
+        }
+
+        return groupIds;
+    }
+
+    /**
+     * Makes the stored shares of a tag match the given group ids. A share grants reading only, so every row is stored
+     * read-only and the owner of the tag's scope stays the one who decides about it.
+     *
+     * @param tagId The tag whose audience is set.
+     * @param groupIds The groups the tag is to be shared with.
+     */
+    private async writeShares(tagId: PortableId, groupIds: readonly PortableId[]): Promise<void> {
+        const rows = await this.ctx.auth.adapter.query<{ groupId: PortableId; }>(
+            "SELECT group_id AS groupId FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+            [EntityType.Tag, tagId],
+        );
+
+        const stored = new Set(rows.map((row) => {
+            return row.groupId;
+        }));
+        const desired = new Set(groupIds);
+
+        for (const groupId of stored) {
+            if (!desired.has(groupId)) {
+                await this.ctx.auth.removeEntityGroup(EntityType.Tag, tagId, groupId);
+            }
+        }
+
+        for (const groupId of desired) {
+            if (!stored.has(groupId)) {
+                await this.ctx.auth.addEntityGroup(EntityType.Tag, tagId, groupId, false);
+            }
+        }
+    }
+
+    /**
+     * Makes the audience of a set list match the given group ids. The tag of the list follows that audience, so this
+     * is how the rights of a set-list tag change. A share grants reading only, and the list's owner keeps the writing
+     * rights. Every change of the audience is a change of the list, which its readers notice by its revision.
+     *
+     * @param listId The list whose audience is set.
+     * @param groupIds The groups the list is to be shared with.
+     */
+    private async writeListShares(listId: PortableId, groupIds: readonly PortableId[]): Promise<void> {
+        const rows = await this.ctx.auth.adapter.query<{ groupId: PortableId; }>(
+            "SELECT group_id AS groupId FROM entity_groups WHERE entity_type = ? AND entity_id = ?",
+            [EntityType.SetList, listId],
+        );
+
+        const stored = new Set(rows.map((row) => {
+            return row.groupId;
+        }));
+        const desired = new Set(groupIds);
+        let changed = false;
+
+        for (const groupId of stored) {
+            if (!desired.has(groupId)) {
+                await this.ctx.auth.removeEntityGroup(EntityType.SetList, listId, groupId);
+                changed = true;
+            }
+        }
+
+        for (const groupId of desired) {
+            if (!stored.has(groupId)) {
+                await this.ctx.auth.addEntityGroup(EntityType.SetList, listId, groupId, false);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            await this.ctx.auth.adapter.execute("UPDATE set_lists SET revision = revision + 1 WHERE id = ?", [listId]);
+        }
+    }
+
+    /**
+     * Checks the audience a set list is about to gain. There is no World share of a list, and no group may end up
+     * holding two lists of one name. Writes the error response itself when a rule does not hold.
+     *
+     * @param res The response to write a rejection to.
+     * @param listId The list whose audience changes.
+     * @param name The name the list carries after the change.
+     * @param groupIds The groups the list is to be shared with.
+     *
+     * @returns Whether the audience may be stored.
+     */
+    private async storableListAudience(res: ServerResponse, listId: PortableId, name: string,
+        groupIds: readonly PortableId[]): Promise<boolean> {
+        const worldGroupId = await this.ctx.auth.getWorldGroupId();
+
+        if (worldGroupId !== undefined && groupIds.includes(worldGroupId)) {
+            this.ctx.sendError(res, ApiErrorCode.WorldGroupSetList, 400);
+
+            return false;
+        }
+
+        const conflicting = await SetListAccess.sharedNameConflict(this.ctx.auth.adapter, name, groupIds, listId);
+        if (conflicting !== undefined) {
+            this.ctx.sendError(res, ApiErrorCode.GroupSetListNameTaken, 409, { group: conflicting });
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Reads the owner a request wants a tag moved to and checks every rule such a move has to meet. Writes the error
+     * response itself when a rule does not hold.
+     *
+     * @param res The response to write a rejection to.
+     * @param context What the caller may do with tags.
+     * @param tag The tag that is about to change owner.
+     * @param listId The list the tag defines, if it defines one.
+     * @param value The `owner` field of the request body: `null` for the installation's own vocabulary, `{ groupId }`
+     * for a group and `{ userId }` for a single account.
+     *
+     * @returns The new owner, or undefined when the request was rejected. An owner without a group and without a user
+     * is the installation.
+     */
+    private async storableOwner(res: ServerResponse, context: ITagAccessContext, tag: ITagRow,
+        listId: PortableId | undefined, value: unknown): Promise<{ groupId?: PortableId; userId?: PortableId; }
+        | undefined> {
+        // Instrument tags belong to the administrators, and the tag of a set list to the account that created it.
+        if (tag.instrumentId !== null || DemoScores.isDemoTag(tag.id) || listId !== undefined) {
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerImmutable, 409);
+
+            return undefined;
+        }
+
+        if (!context.isAdmin) {
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
+
+            return undefined;
+        }
+
+        return this.storableOwnerValue(res, context, value);
+    }
+
+    /**
+     * Reads the owner a request names and checks the rules that hold for any tag: exactly one owner, a group that
+     * exists and - for a personal tag - the caller's own account.
+     *
+     * @param res The response to write a rejection to.
+     * @param context What the caller may do with tags.
+     * @param value The `owner` field of the request body: `{ groupId }` for a group and `{ userId }` for a single
+     * account. A tag has no unowned state, so neither `null` nor an empty object is an owner.
+     *
+     * @returns The owner, or undefined when the request was rejected.
+     */
+    private async storableOwnerValue(res: ServerResponse, context: ITagAccessContext,
+        value: unknown): Promise<{ groupId?: PortableId; userId?: PortableId; } | undefined> {
+        if (value === undefined || value === null || typeof value !== "object") {
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerRequired);
+
+            return undefined;
+        }
+
+        const record = value as Record<string, unknown>;
+        const groupId = TagActions.optionalId(record.groupId);
+        const userId = TagActions.optionalId(record.userId);
+
+        if (record.groupId !== undefined && groupId === undefined) {
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "groupId" });
+
+            return undefined;
+        }
+
+        if (record.userId !== undefined && userId === undefined) {
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "userId" });
+
+            return undefined;
+        }
+
+        if (groupId !== undefined && userId !== undefined) {
+            this.ctx.sendError(res, ApiErrorCode.TagSingleOwner);
+
+            return undefined;
+        }
+
+        if (groupId === undefined && userId === undefined) {
+            this.ctx.sendError(res, ApiErrorCode.TagOwnerRequired);
+
+            return undefined;
+        }
+
+        if (groupId !== undefined) {
+            const groups = await this.ctx.auth.adapter.query<{ id: PortableId; }>(
+                "SELECT id FROM `groups` WHERE id = ?", [groupId],
+            );
+
+            if (groups.length === 0) {
+                this.ctx.sendError(res, ApiErrorCode.UnknownGroup);
+
+                return undefined;
+            }
+
+            return { groupId };
+        }
+
+        // A personal tag belongs to the account that edits it; handing it to another account is not a tag edit.
+        if (userId !== context.userId) {
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
+
+            return undefined;
+        }
+
+        return { userId };
     }
 
     /**
@@ -584,7 +938,7 @@ export class TagActions {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Authentication required.", 401);
+            this.ctx.sendError(res, ApiErrorCode.AuthenticationRequired, 401);
 
             return undefined;
         }
@@ -594,7 +948,7 @@ export class TagActions {
         const tagId = TagActions.optionalId(body.tagId);
 
         if (scoreId === undefined || tagId === undefined) {
-            this.ctx.sendError(res, "scoreId and tagId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId and tagId" });
 
             return undefined;
         }
@@ -602,7 +956,7 @@ export class TagActions {
         const tag = await this.tagById(tagId);
 
         if (tag === undefined) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return undefined;
         }
@@ -611,7 +965,7 @@ export class TagActions {
         const rights = (await TagRights.of(this.ctx.auth, user, [tag])).get(tag.id);
 
         if (rights?.readable !== true) {
-            this.ctx.sendError(res, "Tag not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.TagNotFound, 404);
 
             return undefined;
         }
@@ -624,14 +978,14 @@ export class TagActions {
         const readable = await this.ctx.auth.checkPermission(user, EntityType.Score, scoreId, AccessLevel.Read);
 
         if (scores.length === 0 || !readable) {
-            this.ctx.sendError(res, "Score not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
 
             return undefined;
         }
 
         // A tag is its own entity: changing it on a score follows the tag, not the score.
         if (!rights.editable) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return undefined;
         }
@@ -658,7 +1012,7 @@ export class TagActions {
             return false;
         }
 
-        this.ctx.sendError(res, "Only the owner of the score or an administrator can change its Demo tag.", 403);
+        this.ctx.sendError(res, ApiErrorCode.DemoTagRestricted, 403);
 
         return true;
     }
@@ -785,7 +1139,7 @@ export class TagActions {
         await this.ctx.auth.adapter.executeTransaction([
             { sql: "INSERT IGNORE INTO score_tags (score_id, tag_id) VALUES (?, ?)", params: [scoreId, tagId] },
             {
-                sql:                 "INSERT IGNORE INTO set_list_entries (id, set_list_id, kind, score_id, position) "
+                sql: "INSERT IGNORE INTO set_list_entries (id, set_list_id, kind, score_id, position) "
                     + "VALUES (?, ?, ?, ?, ?)",
                 params: [PortableIds.createPortableId(), listId, SetListEntryKind.Score, scoreId, position],
             },
@@ -889,5 +1243,78 @@ export class TagActions {
         return new Map(rows.map((row) => {
             return [row.id, row.name] as [PortableId, string];
         }));
+    }
+
+    /**
+     * @param tags The tags whose owners are wanted.
+     *
+     * @returns The name of the account that owns each tag of a user, keyed by user id. Tags without an owner, and
+     * tags a group owns, contribute nothing.
+     */
+    private async userNames(tags: readonly ITagRow[]): Promise<Map<PortableId, string>> {
+        const userIds = Array.from(new Set(tags.map((tag) => {
+            return tag.ownerUserId;
+        }).filter((userId): userId is PortableId => {
+            return userId !== null;
+        })));
+
+        if (userIds.length === 0) {
+            return new Map();
+        }
+
+        const placeholders = userIds.map(() => {
+            return "?";
+        }).join(", ");
+        const rows = await this.ctx.auth.adapter.query<{ id: PortableId; name: string; }>(
+            `SELECT id, COALESCE(NULLIF(display_name, ''), email) AS name FROM users WHERE id IN (${placeholders})`,
+            userIds,
+        );
+
+        return new Map(rows.map((row) => {
+            return [row.id, row.name] as [PortableId, string];
+        }));
+    }
+
+    /**
+     * @param tags The tags whose audience is wanted.
+     * @param setListIds The list id of every set-list tag, keyed by tag id.
+     *
+     * @returns The groups each tag is shared with, keyed by tag id. A set-list tag carries the audience of its list,
+     * because the share rows of the tag itself are never used for it.
+     */
+    private async audiences(tags: readonly ITagRow[],
+        setListIds: Map<PortableId, PortableId>): Promise<Map<PortableId, PortableId[]>> {
+        const audience = await TagRights.sharedGroups(this.ctx.auth, tags.map((tag) => {
+            return tag.id;
+        }));
+
+        const listTagIds = tags.map((tag) => {
+            return tag.id;
+        }).filter((tagId) => {
+            return setListIds.has(tagId);
+        });
+
+        if (listTagIds.length === 0) {
+            return audience;
+        }
+
+        const rows = await this.ctx.auth.adapter.query<{ entityId: PortableId; groupId: PortableId; }>(
+            "SELECT entity_id AS entityId, group_id AS groupId FROM entity_groups WHERE entity_type = ?",
+            [EntityType.SetList],
+        );
+
+        const listAudiences = new Map<PortableId, PortableId[]>();
+        for (const row of rows) {
+            const groups = listAudiences.get(row.entityId) ?? [];
+            groups.push(row.groupId);
+            listAudiences.set(row.entityId, groups);
+        }
+
+        for (const tagId of listTagIds) {
+            const listId = setListIds.get(tagId);
+            audience.set(tagId, listId === undefined ? [] : listAudiences.get(listId) ?? []);
+        }
+
+        return audience;
     }
 }

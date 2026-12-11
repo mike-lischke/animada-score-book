@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { Auth, AccessLevel, EntityType, LoginAuditEvent, type ITokenPayload } from "../../src/server/Auth.js";
+import { Auth, AccessLevel, EntityType, type ITokenPayload } from "../../src/server/Auth.js";
 import { PortableIds, type PortableId } from "../../src/supplement/PortableIds.js";
 import type {
     DbRead, DbRow, IDatabaseAdapter, IDbExecuteResult, IDbTransaction, ITestConnectionResult,
@@ -232,21 +232,6 @@ describe("auth — Constants", () => {
         expect(EntityType.SetList).toBe("setlist");
         expect(EntityType.Tag).toBe("tag");
         expect(Object.values(EntityType)).toHaveLength(4);
-    });
-});
-
-describe("auth — LoginAuditEvent", () => {
-    it("has four event types with correct string values", () => {
-        expect(LoginAuditEvent.Login).toBe("login");
-        expect(LoginAuditEvent.GroupLogin).toBe("group_login");
-        expect(LoginAuditEvent.Refresh).toBe("refresh");
-        expect(LoginAuditEvent.Logout).toBe("logout");
-    });
-
-    it("all enum values are unique", () => {
-        const values = Object.values(LoginAuditEvent);
-
-        expect(new Set(values).size).toBe(values.length);
     });
 });
 

@@ -5,7 +5,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { MeasureProjection, ProjectedItemKind, modelEventAt } from "../../src/core/MeasureProjection.js";
 import { NoteLength } from "../../src/core/rest-notation.js";
 import { ScoreBookDataModel, type ISbDmTrackPiece } from "../../src/core/ScoreBookDataModel.js";
@@ -250,7 +249,7 @@ describe("GridMeasureEditor setSelectionNoteStyle", { concurrent: false }, () =>
 
         // A note placed at step 0 occupies a single cell; the following cells are rest space.
         setCellNote(model, track.id, 1, 0, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const measure = track.measures[0];
         const stepsPerBar = StepGrid.stepsPerBarOfMeter(measure.meter);
@@ -353,7 +352,7 @@ describe("GridMeasureEditor note length entry", { concurrent: false }, () => {
             { start: { numerator: 1, denominator: 32 }, duration: { numerator: 1, denominator: 32 } },
             { start: { numerator: 1, denominator: 16 }, duration: { numerator: 15, denominator: 16 } },
         );
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         // The part of the step keeps its own length, so the thirty-second pair stays intact, while a
         // style written into a whole cell still takes the step's length.

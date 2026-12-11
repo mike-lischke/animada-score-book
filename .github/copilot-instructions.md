@@ -197,7 +197,7 @@ Always use these exact commands:
 - `npm run check` — TypeScript type-check (src + tests)
 - `npm run lint` — ESLint
 - `npm run test` — Vitest unit tests
-- `npm run test:e2e` — Playwright end-to-end tests
+- `npm run test:e2e` — Playwright end-to-end tests (only on explicit request, see `AGENTS.md`)
 - `npm run start-backend` — Start the backend server
 
 ---
@@ -237,6 +237,7 @@ MySQL does not support `IF NOT EXISTS` for `ALTER TABLE ADD COLUMN` — check wi
 
 ## Testing
 
+- The Playwright end-to-end tests run only on an explicit request from the user: they build the app and drive two browser projects, which takes minutes. A finished change, a green type check or a green unit test run is no reason to start them.
 - UI structure changes in `SettingsDialog` require updating snapshot at `tests/ui/__snapshots__/SettingsDialog.spec.tsx.snap`.
 - Legacy arrangement snapshots (version 1) and BananaDrum URL params must be migrated via `ArrangementMigrator.migrateToArrangement()` (returns `{ arrangement, migrated }`). Tests should use the public API, not private `migrate()`.
 

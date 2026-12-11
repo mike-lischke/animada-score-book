@@ -117,9 +117,15 @@ Only owners and administrators may manage grants. World remains read-only and ca
 
 ## Tags and Set Lists
 
-Tags have their own ownership and group grants. Private tags are not exposed just because someone can read a tagged
-score. Instrument tags belong to `Admins`, are implicitly usable across groups and are maintained automatically.
-Only administrators create ordinary tags in this release; the collection offers assignment of existing tags.
+Every tag belongs to exactly one owner: a group or an account. The owner of a tag's scope, the members and
+administrator of its owning group, and for a personal tag the account itself may rename, recolour and delete it.
+Further groups can be given the tag read-only, which lets their members use it without granting a change. A tag is not
+exposed just because someone can read a tagged score, and an assignment never grants access to the score.
+
+Only administrators create tags; the `Tags` entry in the user menu opens the vocabulary with its owner scopes and
+sharing. Instrument tags and `Demo` belong to `Admins`, are maintained automatically or built in, and are shared with
+`World`, so every signed-in account can use them. Instrument tags cannot be deleted. [The Score
+Library](../using/score-library.md#managing-tags-and-their-owners) describes the dialog.
 
 Set lists belong to their creator and can be shared read-only with groups. Only owners and administrators change
 their membership, order and access. They cannot be shared with World or used anonymously.
@@ -136,7 +142,7 @@ That deletes every user, group, grant, and score. Export the scores you need and
 - There is no self-service password change and no session or device management, so a forgotten password always goes through `Reset Password` by an administrator.
 - Public registration is open or closed for the installation and requires email confirmation. A publicly registered
   account starts without group membership or additional capabilities.
-- The `login_audit` table records logins and group logins, but no view in the application reads it.
+- The account list shows the latest sign-in or session refresh; the application does not retain login events or IP addresses.
 
 ## Related Chapters
 

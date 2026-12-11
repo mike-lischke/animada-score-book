@@ -8,6 +8,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { NameText } from "../core/NameText.js";
 import { builtInTagIds } from "../core/BuiltInIds.js";
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
 import { AccessLevel, EntityType, isValidEntityType } from "./Auth.js";
 import { InstrumentTags } from "./InstrumentTags.js";
@@ -31,7 +32,7 @@ export class ScoreRoutes {
         const id = idStr === null ? undefined : PortableIds.parsePortableId(idStr);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "Score id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId" });
 
             return;
         }
@@ -42,7 +43,7 @@ export class ScoreRoutes {
         );
 
         if (rows.length === 0) {
-            this.ctx.sendError(res, "Score not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
 
             return;
         }
@@ -51,7 +52,7 @@ export class ScoreRoutes {
         const summary = await this.ctx.auth.getPermissionSummary(user, EntityType.Score, score.id);
 
         if (!summary.canRead) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -109,7 +110,7 @@ export class ScoreRoutes {
         }
 
         if (!user) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -134,7 +135,7 @@ export class ScoreRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (id === undefined) {
-            this.ctx.sendError(res, "id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id" });
 
             return;
         }
@@ -147,7 +148,7 @@ export class ScoreRoutes {
         const allowed = await this.ctx.auth.checkPermission(user, EntityType.Score, id, AccessLevel.Write);
 
         if (!allowed) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -165,7 +166,7 @@ export class ScoreRoutes {
         const token = body.token as string | undefined;
 
         if (id === undefined || content === undefined || content.length === 0) {
-            this.ctx.sendError(res, "id and content required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "id and content" });
 
             return;
         }
@@ -174,9 +175,9 @@ export class ScoreRoutes {
 
         if (!allowed) {
             if (await this.scoreExists(id)) {
-                this.ctx.sendError(res, "Forbidden", 403);
+                this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
             } else {
-                this.ctx.sendError(res, "Score not found", 404);
+                this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
             }
 
             return;
@@ -190,9 +191,9 @@ export class ScoreRoutes {
 
             if (locks.length === 0 || locks[0].lockToken !== token) {
                 if (await this.scoreExists(id)) {
-                    this.ctx.sendError(res, "Score is locked by another user. Refresh and try again.", 409);
+                    this.ctx.sendError(res, ApiErrorCode.ScoreLocked, 409);
                 } else {
-                    this.ctx.sendError(res, "Score not found", 404);
+                    this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
                 }
 
                 return;
@@ -202,7 +203,7 @@ export class ScoreRoutes {
         const result = await this.ctx.auth.adapter.execute("UPDATE scores SET content = ? WHERE id = ?", [content, id]);
 
         if (result.affectedRows === 0) {
-            this.ctx.sendError(res, "Score not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
 
             return;
         }
@@ -219,13 +220,13 @@ export class ScoreRoutes {
         const id = PortableIds.parsePortableId(body.id);
 
         if (!type || id === undefined) {
-            this.ctx.sendError(res, "type and id required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "type and id" });
 
             return;
         }
 
         if (!isValidEntityType(type) || type !== EntityType.Score) {
-            this.ctx.sendError(res, `Invalid type: ${type}`);
+            this.ctx.sendError(res, ApiErrorCode.InvalidParameter, 400, { name: "type" });
 
             return;
         }
@@ -233,7 +234,7 @@ export class ScoreRoutes {
         const allowed = await this.ctx.auth.checkPermission(user, EntityType.Score, id, AccessLevel.Write);
 
         if (!allowed) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -253,13 +254,13 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (!this.ctx.auth.adapter.isInitialized()) {
-            this.ctx.sendError(res, "Database not initialised.", 500);
+            this.ctx.sendError(res, ApiErrorCode.DatabaseNotInitialised, 500);
 
             return;
         }
@@ -273,7 +274,7 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Authentication required.", 401);
+            this.ctx.sendError(res, ApiErrorCode.AuthenticationRequired, 401);
 
             return;
         }
@@ -283,7 +284,7 @@ export class ScoreRoutes {
         const prevToken = body.prevToken as string | undefined;
 
         if (scoreId === undefined) {
-            this.ctx.sendError(res, "scoreId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId" });
 
             return;
         }
@@ -291,13 +292,13 @@ export class ScoreRoutes {
         const allowed = await this.ctx.auth.checkPermission(user, EntityType.Score, scoreId, AccessLevel.Write);
 
         if (!allowed) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
 
         if (!(await this.scoreExists(scoreId))) {
-            this.ctx.sendError(res, "Score not found", 404);
+            this.ctx.sendError(res, ApiErrorCode.ScoreNotFound, 404);
 
             return;
         }
@@ -369,7 +370,7 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user) {
-            this.ctx.sendError(res, "Authentication required.", 401);
+            this.ctx.sendError(res, ApiErrorCode.AuthenticationRequired, 401);
 
             return;
         }
@@ -379,7 +380,7 @@ export class ScoreRoutes {
         const token = body.token as string | undefined;
 
         if (scoreId === undefined || !token) {
-            this.ctx.sendError(res, "scoreId and token required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId and token" });
 
             return;
         }
@@ -396,7 +397,7 @@ export class ScoreRoutes {
         }
 
         if (locks[0].lockToken !== token) {
-            this.ctx.sendError(res, "Invalid token", 403);
+            this.ctx.sendError(res, ApiErrorCode.InvalidToken, 403);
 
             return;
         }
@@ -410,7 +411,7 @@ export class ScoreRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -419,7 +420,7 @@ export class ScoreRoutes {
         const scoreId = PortableIds.parsePortableId(body.scoreId);
 
         if (scoreId === undefined) {
-            this.ctx.sendError(res, "scoreId required");
+            this.ctx.sendError(res, ApiErrorCode.MissingParameter, 400, { name: "scoreId" });
 
             return;
         }
@@ -468,19 +469,19 @@ export class ScoreRoutes {
         const name = NameText.normalize(String(value ?? ""));
 
         if (name.length === 0) {
-            this.ctx.sendError(res, "Name required");
+            this.ctx.sendError(res, ApiErrorCode.NameRequired);
 
             return undefined;
         }
 
         if (!NameText.isWellFormed(name)) {
-            this.ctx.sendError(res, "A score name must be valid Unicode.");
+            this.ctx.sendError(res, ApiErrorCode.NameInvalid);
 
             return undefined;
         }
 
         if (NameText.codePointCount(name) > maxNameLength) {
-            this.ctx.sendError(res, `A score name may hold at most ${maxNameLength} characters.`);
+            this.ctx.sendError(res, ApiErrorCode.NameTooLong, 400, { max: maxNameLength });
 
             return undefined;
         }

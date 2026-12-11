@@ -6,6 +6,7 @@
 import { Arrangement } from "../../Arrangement.js";
 import type { ISbDmInstrument } from "../../ScoreBookDataModel.js";
 import { TimeParams } from "../../TimeParams.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { IArrangementSnapshot } from "../../types/general.js";
 import { unpackArrangementSnapshot, type IPackedArrangement } from "../snapshot-packing.js";
 import { arrangementSnapshotVersion, isNaturalNumber, isReadableSnapshotVersion } from "../snapshots.js";
@@ -56,11 +57,12 @@ export class ArrangementMigrator {
                 ? new URL(source).search
                 : source;
 
-            return this.migrateShareLink(new URLSearchParams(query), instruments, "Score content could not be decoded");
+            return this.migrateShareLink(new URLSearchParams(query), instruments,
+                Messages.text("error.scoreLinkUnreadable"));
         }
 
         if (source instanceof URLSearchParams) {
-            return this.migrateShareLink(source, instruments, "URL does not contain a recognised score payload");
+            return this.migrateShareLink(source, instruments, Messages.text("error.scoreLinkNoPayload"));
         }
 
         if (BananaDrumMigrator.isShareLinkSnapshot(source)) {

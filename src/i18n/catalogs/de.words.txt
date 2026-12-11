@@ -1,0 +1,20 @@
+# Words the German catalog needs on top of the German dictionary: instrument names, anglicisms, the German
+# spelling of foreign terms. Only src/i18n/catalogs/de.ts is checked against this list.
+#
+# A bare word is accepted in the German catalog, a leading `!` forbids it.
+Duole
+Eigentümerbereich
+Handtrommeln
+kacheln
+mariadb
+Nonole
+nontuplet
+Oktole
+Partituransicht
+Partiturbreite
+Partiturdaten
+Septole
+Sextole
+Unbindable
+ungespeicherte
+Ungespeicherte

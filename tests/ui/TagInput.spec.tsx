@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { cleanup, fireEvent, render, type RenderResult } from "@testing-library/preact";
+import { cleanup, fireEvent, render, waitFor, type RenderResult } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -426,5 +426,71 @@ describe("TagInput", () => {
 
         fireEvent.keyDown(input, { key: "Delete" });
         expect(onRemove).toHaveBeenCalledTimes(2);
+    });
+
+    // The picker renders into the document, so these two cases run one after another instead of side by side.
+    describe("with a picker and a search text", { concurrent: false }, () => {
+        it("names the empty state of a picker whose text matches no tag", async () => {
+            const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(7) }];
+
+            renderResult = render(
+                <TagInput tags={[]} completions={completions} picker inline searchText="zzz"
+                    onSearchTextChange={vi.fn()} />,
+            );
+
+            renderResult.container.querySelector<HTMLButtonElement>(".tag-input-add-button")!.click();
+
+            await waitFor(() => {
+                expect(document.querySelector(".tag-input-picker-empty")?.textContent).toBe("No tag matches");
+            });
+            expect(document.querySelectorAll(".tag-input-picker-pill")).toHaveLength(0);
+        });
+
+        it("shows the tags a search text matches in the picker again", async () => {
+            const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(7) }];
+
+            renderResult = render(
+                <TagInput tags={[]} completions={completions} picker inline searchText="app"
+                    onSearchTextChange={vi.fn()} />,
+            );
+
+            renderResult.container.querySelector<HTMLButtonElement>(".tag-input-add-button")!.click();
+
+            await waitFor(() => {
+                expect(document.querySelectorAll(".tag-input-picker-pill")).toHaveLength(1);
+            });
+            expect(document.querySelector(".tag-input-picker-empty")).toBeNull();
+        });
+    });
+
+    // The picker renders into the document, so this case runs on its own instead of side by side with the others.
+    describe("with a picker and no text field", { concurrent: false }, () => {
+        it("puts the add button behind the tags and adds from the picker", async () => {
+            const completions: ITagCompletion[] = [{ caption: "Apple", tagId: id(7) }];
+            const onAdd = vi.fn();
+
+            renderResult = render(
+                <TagInput tags={[{ id: id(1), caption: "Caixa" }]} completions={completions} pickerOnly
+                    onAdd={onAdd} />,
+            );
+
+            const badge = renderResult.container.querySelector(".tag-input-tag")!;
+            const button = renderResult.container.querySelector<HTMLButtonElement>(".tag-input-add-button")!;
+
+            expect(renderResult.container.querySelector("input")).toBeNull();
+            expect(badge.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+            button.click();
+
+            await waitFor(() => {
+                expect(document.querySelectorAll(".tag-input-picker-pill")).toHaveLength(1);
+            });
+
+            document.querySelector<HTMLElement>(".tag-input-picker-pill")!.dispatchEvent(
+                new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+            );
+
+            expect(onAdd).toHaveBeenCalledWith(completions[0]);
+        });
     });
 });

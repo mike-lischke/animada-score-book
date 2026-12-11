@@ -6,7 +6,9 @@
 import cx from "classnames";
 import { createRef, type ComponentChild, type CSSProperties } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { NameText } from "../../../core/NameText.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { PortableId } from "../../../supplement/PortableIds.js";
 import { TagPalette } from "../../../core/TagPalette.js";
 import { Button } from "./Button.js";
@@ -26,6 +28,11 @@ export interface ITag {
     colorIndex?: number;
 
     /**
+     * Marks the first tag of a following group, which the list separates from the group before it with an extra gap.
+     */
+    startsGroup?: boolean;
+
+    /**
      * A locked tag shows no close button, because the caller knows it cannot be taken off the entity: an instrument
      * tag follows the tracks of the score, and `Demo Score` needs an administrator.
      */
@@ -40,7 +47,7 @@ export interface ITagCompletion {
     /** The tag the completion stands for, so committing it selects that tag instead of creating one. */
     tagId?: PortableId;
 
-    /** Who owns the tag, a group name or the caption of the global scope. Shown when the name is not unique. */
+    /** Who owns the tag: the name of its group or of its account. Shown when the name is not unique. */
     owner?: string;
 
     /** The index of the tag's colour in {@link TagPalette}, so the picker can show the tag as its badge looks. */
@@ -83,6 +90,13 @@ export interface ITagInputProperties extends ICommonUIProperties {
      * Delete on the empty text takes the last tag off. Needs `onSearchTextChange`.
      */
     inline?: boolean;
+
+    /**
+     * Renders the tags as a plain list that the round button at its end extends. It brings its own `picker`, and
+     * there is no text field, so a tag can only come from that picker; the badges keep their close buttons and colour
+     * pickers.
+     */
+    pickerOnly?: boolean;
 
     /** The free text the inline field holds beside its tags. */
     searchText?: string;
@@ -144,7 +158,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     }
 
     public render(): ComponentChild {
-        const { tags, readOnly, id, style, wrap = ChildWrap.Wrap, inline = false } = this.props;
+        const { tags, readOnly, id, style, wrap = ChildWrap.Wrap, inline = false, pickerOnly = false } = this.props;
         const className = this.generateFinalClassName(["tag-input", inline ? "tag-input-inline" : undefined]);
 
         const adder = this.renderPickerTrigger();
@@ -154,11 +168,22 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         });
 
         let entry: ComponentChild = undefined;
-        if (!readOnly) {
+        if (!readOnly && !pickerOnly) {
             entry = this.renderEntry();
         }
 
         const picker = this.renderPicker();
+
+        // A list without a text field grows at its end, so the button follows the last tag instead of leading it.
+        const leading = pickerOnly ? undefined : adder;
+        const trailing = pickerOnly ? adder : entry;
+
+        // The badges of such a list scroll on their own, so the button beside them stays in view however many tags the
+        // line carries.
+        let content: ComponentChild = tagRows;
+        if (pickerOnly) {
+            content = <div className="tag-input-list">{tagRows}</div>;
+        }
 
         return (
             <Container
@@ -172,9 +197,9 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
                 style={style}
                 onClick={this.handleContainerClick}
             >
-                {adder}
-                {tagRows}
-                {entry}
+                {leading}
+                {content}
+                {trailing}
                 {picker}
             </Container>
         );
@@ -185,14 +210,17 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
      * picker. The picker opens on this button alone, so a click into the field leaves it closed.
      */
     private renderPickerTrigger(): ComponentChild {
-        const { picker = false, readOnly } = this.props;
+        const { picker = false, readOnly, pickerOnly = false } = this.props;
 
-        if (!picker || readOnly) {
+        if ((!picker && !pickerOnly) || readOnly) {
             return undefined;
         }
 
         // Without a tag left to offer the button has nothing to show, so it says so instead of opening an empty list.
         const offered = this.availableCompletions().length > 0;
+        const emptyTitle = pickerOnly
+            ? Messages.text("tagInput.allOnScore")
+            : Messages.text("tagInput.allInFilter");
 
         return (
             <Button
@@ -200,7 +228,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
                 imageOnly
                 round
                 isDefault
-                title={offered ? "Add a tag" : "Every tag you can use is already in this filter"}
+                title={offered ? Messages.text("tagInput.add") : emptyTitle}
                 disabled={!offered}
                 onClick={this.handlePickerTrigger}
             >
@@ -222,6 +250,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         const className = cx(
             "du-badge", "du-badge-soft", "tag-input-tag",
             colourIndex === undefined ? undefined : "tag-input-tag-colored",
+            tag.startsGroup ? "tag-input-tag-group-start" : undefined,
         );
 
         let colourPicker: ComponentChild = undefined;
@@ -233,7 +262,7 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
             colourPicker = (
                 <select
                     className="tag-input-colour-picker"
-                    title="Tag colour"
+                    title={Messages.text("tagInput.colour")}
                     value={colourIndex}
                     onChange={(e) => {
                         onBadgeColourChange(tag.id, Number((e.target as HTMLSelectElement).value));
@@ -324,9 +353,9 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
      * @returns The popup with the pill list of every tag the field can still take, or undefined without a picker.
      */
     private renderPicker(): ComponentChild {
-        const { picker = false, inline = false, searchText = "" } = this.props;
+        const { picker = false, pickerOnly = false, inline = false, searchText = "" } = this.props;
 
-        if (!picker) {
+        if (!picker && !pickerOnly) {
             return undefined;
         }
 
@@ -375,20 +404,32 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
             );
         });
 
-        // The pills lie in a popup below the field, so opening them does not push the layout around.
+        // A text that matches no tag still leaves the picker open: an empty state keeps its size instead of letting
+        // the popup shrink to the frames of its padding.
+        let content: ComponentChild;
+        if (pills.length === 0) {
+            content = <span className="tag-input-picker-empty">{Messages.text("tagInput.noMatch")}</span>;
+        } else {
+            content = pills;
+        }
+
+        // The pills lie in a popup below the field, so opening them does not push the layout around. A field without
+        // a text line is opened at its button alone, so the list centres on that button and its arrow points at it.
+        const placement = pickerOnly ? ComponentPlacement.BottomCenter : ComponentPlacement.BottomLeft;
+
         return (
             <Popup
                 ref={this.pickerRef}
                 className="tag-input-picker-popup"
-                placement={ComponentPlacement.BottomLeft}
+                placement={placement}
                 showArrow={true}
                 offset={4}
                 restoreFocusOnClose={false}
                 boundsProvider={this.pickerBounds}
                 onClose={this.handlePickerClose}
             >
-                <div className="tag-input-picker" role="listbox" aria-label="Available tags">
-                    {pills}
+                <div className="tag-input-picker" role="listbox" aria-label={Messages.text("tagInput.available")}>
+                    {content}
                 </div>
             </Popup>
         );
@@ -494,13 +535,13 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
 
         // The inline field keeps the text it holds: it searches titles, which adding a tag does not finish.
         if (inline) {
-            this.inputRef.current?.focus();
+            this.focusInput();
 
             return;
         }
 
         this.setState({ inputValue: "", activeCompletionIndex: -1 }, () => {
-            this.inputRef.current?.focus();
+            this.focusInput();
         });
     }
 
@@ -538,7 +579,15 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
     }
 
     private pickerBounds = (): DOMRect | undefined => {
-        const { inline = false } = this.props;
+        const { inline = false, pickerOnly = false } = this.props;
+
+        // The button is the only thing the field offers to press, so its list unfolds right below that button.
+        if (pickerOnly) {
+            const adder = this.containerRef.current?.querySelector<HTMLElement>(".tag-input-add-button");
+
+            return adder?.getBoundingClientRect();
+        }
+
         const element = inline ? this.containerRef.current : this.inputRef.current;
 
         return element?.getBoundingClientRect();
@@ -562,9 +611,21 @@ export class TagInput extends UIComponent<ITagInputProperties, ITagInputState> {
         const { pickerOpen } = this.state;
 
         this.setState({ pickerOpen: !pickerOpen }, () => {
-            this.inputRef.current?.focus();
+            this.focusInput();
         });
     };
+
+    /**
+     * Puts the cursor back into the text. A phone keeps the focus where it is, since the focus alone would raise its
+     * on-screen keyboard although the user tapped a tag button or a completion rather than the field.
+     */
+    private focusInput(): void {
+        const input = this.inputRef.current;
+
+        if (input !== null && Device.allowsAutomaticFocus(input)) {
+            input.focus();
+        }
+    }
 
     private handleFocus = (): void => {
         const { picker = false, inline = false } = this.props;

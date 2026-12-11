@@ -77,6 +77,13 @@ The footer holds the zoom buttons and the Zen mode toggle:
 - `Enter Zen mode` hides the surrounding controls so that only the score remains, and the same button then reads `Exit
   Zen mode`. The [Reading a Score](../using/presentation.md) chapter describes what else changes.
 
+## Interface Language
+
+`Settings` → `Language` switches the interface between English, Deutsch, Português and Português (Brasil). The default
+`Automatic (…)` follows the browser. The change applies at once and is remembered in this browser; [Reading a
+Score](../using/presentation.md#interface-language) describes the details. The handbook itself stays English and German
+and quotes the English labels.
+
 ## Saving Your Work
 
 A badge next to the score title tells you where the score stands:
@@ -104,7 +111,7 @@ If you try to leave the page with unsaved changes, the application asks whether 
 | Header       | `Score Library`, `New Score`, `Edit Mode`, `Print`, `Export`, `Save Score`, undo and redo, `Settings`, user menu |
 | Playback bar | Play and stop, tempo, loop, metronome, count-in, master volume                                                   |
 | Mode bar     | `Grid` and `Staff`                                                                                               |
-| Footer       | Bar navigator (`Bar 5 of 32`), zoom, Zen mode, version button with the release notes, notification center        |
+| Footer       | Bar navigator (`Bar 5 of 32`), zoom, Zen mode, the documentation button of combined builds, version button with the release notes, notification center |
 
 ## Next Steps
 

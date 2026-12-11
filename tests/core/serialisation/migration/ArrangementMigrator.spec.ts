@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 
 import { Arrangement } from "../../../../src/core/Arrangement.js";
-import { Track } from "../../../../src/core/Track.js";
 import { Damping, type ISbDmInstrument } from "../../../../src/core/ScoreBookDataModel.js";
 import { ArrangementMigrator } from "../../../../src/core/serialisation/migration/ArrangementMigrator.js";
 import type { IBananaDrumSnapshot } from "../../../../src/core/serialisation/migration/BananaDrumMigrator.js";
@@ -48,7 +47,7 @@ describe("ArrangementMigrator", () => {
 
         const arrangement = createArrangement(snapshot, instruments);
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         // After migration the runtime Track only carries measures. The cross-bar polyrhythm has
         // been split into one polyrhythm per bar; each bar therefore contains a sequence of
@@ -82,7 +81,7 @@ describe("ArrangementMigrator", () => {
 
         const arrangement = createArrangement(snapshot, instruments);
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const measure = track.measures[0];
         expect(measure.subdivisions).toHaveLength(1);
@@ -120,7 +119,7 @@ describe("ArrangementMigrator", () => {
         };
 
         const sourceArrangement = createArrangement(shareLink, [instrument]);
-        const sourceTrack = sourceArrangement.tracks[0] as Track;
+        const sourceTrack = sourceArrangement.tracks[0];
         const sourceMeasure = sourceTrack.measures[0];
 
         // Set the second polyrhythm note directly on the measure event (the source of truth).
@@ -130,7 +129,7 @@ describe("ArrangementMigrator", () => {
 
         const arrangement = createArrangement(snapshot, [instrument]);
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const stepsPerBar = 8;
         const polyrhythmEvents = track.measures[0].noteEvents.filter((event) => {

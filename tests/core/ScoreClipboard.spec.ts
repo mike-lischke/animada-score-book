@@ -5,7 +5,6 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { Arrangement } from "../../src/core/Arrangement.js";
 import { RangeArticulations } from "../../src/core/RangeArticulations.js";
 import { ScoreBookDataModel, type ISbDmInstrument, type ISbDmTrack, type ISbDmTrackPiece }
     from "../../src/core/ScoreBookDataModel.js";
@@ -115,7 +114,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 4, normal: 4, isTuplet: false,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -142,7 +141,7 @@ describe("ScoreClipboard", () => {
         // A rest at the first cell followed by a note that absorbs the rest of the pulse.
         setCellNote(model, source.id, 1, 1, "note");
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const sourceMeasure = source.measures[0];
         clipboard.copy([
@@ -174,12 +173,12 @@ describe("ScoreClipboard", () => {
         model.setNoteAt(source.id, 1, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(source.id, 1, { numerator: 1, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(source.id, 1, { numerator: 2, denominator: 16 }, { numerator: 1, denominator: 4 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         // Target: a 16th note, an 8th rest and another 16th note.
         model.setNoteAt(target.id, 1, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(target.id, 1, { numerator: 3, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         clipboard.copy([
             noteEntry(source.measures[0], { numerator: 0, denominator: 16 }),
@@ -230,7 +229,7 @@ describe("ScoreClipboard", () => {
             setCellNote(model, target.id, 1, step, "2");
         }
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         // The staff selects runs, so every entry addresses a measure event instead of a grid cell.
         const sourceMeasure = source.measures[0];
@@ -296,7 +295,7 @@ describe("ScoreClipboard", () => {
             setCellNote(model, target.id, 1, step, "2");
         }
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const sourceMeasure = source.measures[0];
         clipboard.copy(sourceMeasure.events.slice(0, 3).map((event) => {
@@ -716,7 +715,7 @@ describe("ScoreClipboard", () => {
             { start: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 }, noteStyleId: "1" },
             { start: { numerator: 1, denominator: 4 }, duration: { numerator: 3, denominator: 4 } },
         );
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         clipboard.copy([cell(track, 0)]);
 
@@ -760,7 +759,7 @@ describe("ScoreClipboard", () => {
         // Target: a pulse-length note at the second cell, as if the user typed "1" there.
         setCellNote(model, tracks[1].id, 1, 1, "typed");
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         clipboard.copy([cell(tracks[0], 0)]);
 
@@ -905,7 +904,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -950,7 +949,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -997,7 +996,7 @@ describe("ScoreClipboard", () => {
             });
         }
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1040,7 +1039,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1083,7 +1082,7 @@ describe("ScoreClipboard", () => {
             });
         }
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1133,7 +1132,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1182,7 +1181,7 @@ describe("ScoreClipboard", () => {
             });
         }
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (const track of sourceTracks) {
@@ -1281,7 +1280,7 @@ describe("ScoreClipboard", () => {
             startIndex: 1, actual: 4, normal: 4, isTuplet: false,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let step = 0; step < 2; step++) {
@@ -1349,7 +1348,7 @@ describe("ScoreClipboard", () => {
             startIndex: 1, actual: 4, normal: 4, isTuplet: false,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 4; slot++) {
@@ -1395,7 +1394,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         clipboard.copy([measureEntry(track.measures[0])]);
         const result = clipboard.paste([measureEntry(track.measures[1])]);
@@ -1425,7 +1424,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1461,7 +1460,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1504,7 +1503,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let slot = 0; slot < 3; slot++) {
@@ -1549,7 +1548,7 @@ describe("ScoreClipboard", () => {
             startIndex: 0, actual: 12, normal: 16, isTuplet: true,
         });
 
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const entries: ISelectionEntry[] = [];
         for (let step = 0; step < 3; step++) {
@@ -1627,7 +1626,7 @@ describe("ScoreClipboard", () => {
         model.setNoteAt(track.id, 1, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(track.id, 1, { numerator: 4, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(track.id, 1, { numerator: 8, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         const source = track.measures[0];
         model.insertHairpin(RangeArticulationKind.Crescendo, track.id,
@@ -1662,7 +1661,7 @@ describe("ScoreClipboard", () => {
 
         model.setNoteAt(track.id, 1, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
         model.setNoteAt(track.id, 2, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 16 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         model.insertHairpin(RangeArticulationKind.Crescendo, track.id,
             { bar: 1, start: { numerator: 0, denominator: 16 } },
@@ -1681,7 +1680,7 @@ describe("ScoreClipboard", () => {
 
         model.setNoteAt(source.id, 1, { numerator: 0, denominator: 16 }, { numerator: 1, denominator: 4 }, "1");
         model.setNoteAt(source.id, 1, { numerator: 4, denominator: 16 }, { numerator: 1, denominator: 4 }, "1");
-        hydrateMeasureEvents(model.arrangement! as Arrangement);
+        hydrateMeasureEvents(model.arrangement!);
 
         model.insertHairpin(RangeArticulationKind.Crescendo, source.id,
             { bar: 1, start: { numerator: 0, denominator: 16 } },

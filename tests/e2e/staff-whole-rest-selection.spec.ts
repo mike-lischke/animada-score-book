@@ -108,7 +108,7 @@ test("splits the whole-measure rest into two half rests with the length toolbar"
 
     // The second length button is the half note: the addressed rest takes that length and the space
     // behind it becomes the second half rest.
-    await page.locator(".note-length-toolbar .note-length-button").nth(1).click({ force: true });
+    await page.locator(".note-length-toolbar .note-length-button").nth(1).click();
 
     const bar = page.locator(".staff-measure-viewer").nth(1);
     const rests = bar.locator(".staff-note-viewer-run");

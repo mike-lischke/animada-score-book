@@ -1,6 +1,6 @@
 # Animada Score Book Handbook
 
-Animada Score Book is a browser-based score library and playback application for Samba groups. It stores your repertoire, shows each score as a note grid or as staff notation, plays it back with per-track mixing, and prints or exports it. This handbook documents version 3.0.0.
+Animada Score Book is a browser-based score library and playback application for Samba groups. It stores your repertoire, shows each score as a note grid or as staff notation, plays it back with per-track mixing, and prints or exports it. This handbook documents version 3.1.0.
 
 Choose the path that matches your role:
 
@@ -21,8 +21,8 @@ Choose the path that matches your role:
 
 | Chapter                                                      | Contents                                                                                                                              |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [The Score Library](using/score-library.md)                  | Score cards, tag and title filters, set lists and running order, creation, import, sharing and permissions |
-| [Reading a Score](using/presentation.md)                     | Grid view and staff view, music fonts, color themes, zoom, the score navigator, Zen mode, phones and tablets, the notification center |
+| [The Score Library](using/score-library.md)                  | Score cards, tag and title filters, tag owners and sharing, set lists and running order, creation, import, sharing and permissions |
+| [Reading a Score](using/presentation.md)                     | Interface languages, grid view and staff view, music fonts, color themes, zoom, the score navigator, Zen mode, phones and tablets, the notification center |
 | [Editing in the Staff View](using/staff-editing.md)          | Note entry, note values, rests, note styles, articulations, subdivisions and tuplets, selection, clipboard, undo and redo             |
 | [Editing in the Grid View](using/grid-editing.md)            | The raster model, note entry, note styles, selections, and the differences from staff editing                                         |
 | [Playback and Practice](using/playback.md)                   | Transport, tempo, mixer, metronome, count-in, Play Focus, looping, the playhead, and note preview                                     |
@@ -50,7 +50,7 @@ Choose the path that matches your role:
 | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Keyboard Shortcuts](reference/keyboard-shortcuts.md)       | Global shortcuts, score input keys, selection modifiers, and dialog keys   |
 | [Glossary](reference/glossary.md)                           | Application terms, music terms, and the instruments of a bateria           |
-| [Troubleshooting and Known Limitations](troubleshooting.md) | Common problems with their cause, and the limitations documented for 3.0.0 |
+| [Troubleshooting and Known Limitations](troubleshooting.md) | Common problems with their cause, and the limitations documented for 3.1.0 |
 
 ## Development
 
@@ -69,5 +69,7 @@ Choose the path that matches your role:
 
 ## Editions and Languages
 
-The English handbook is authoritative; the [German edition](../de/index.md) translates it and keeps the English UI
-labels. The deployment package includes English only. A separate project publishes the HTML edition.
+The English handbook is authoritative; the [German edition](../de/index.md) translates it. Both quote the English
+interface labels, although the application itself also speaks German, Portuguese and Brazilian Portuguese; see
+[Interface Language](using/presentation.md#interface-language). The deployment package includes English only. A separate
+project publishes the HTML edition.

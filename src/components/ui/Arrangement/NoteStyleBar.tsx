@@ -8,6 +8,7 @@ import type { ComponentChild } from "preact";
 import { Articulation, articulationOf, voiceKey } from "../../../core/articulation.js";
 import type { ISbDmTrack, ScoreBookDataModel } from "../../../core/ScoreBookDataModel.js";
 import { staffSpacePx } from "../../../core/MeasureLayout.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { ScoreSymbol } from "../../../core/ScoreSymbols.js";
 import { compareFractions } from "../../../core/serialisation/numeric-functions.js";
 import type { IAudioData } from "../../../core/types/general.js";
@@ -123,7 +124,7 @@ export class NoteStyleBar extends UIComponent<INoteStyleBarProps, INoteStyleBarS
                 className="selection-toolbar-action noteStyleRestButton"
                 isDefault={markedStyle?.isRest === true}
                 disabled={!canEnter}
-                title="Rest (0)"
+                title={Messages.text("note.rest")}
                 onClick={() => {
                     void requisitions.execute("restEntryRequested", undefined);
                 }}

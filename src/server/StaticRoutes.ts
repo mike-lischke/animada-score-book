@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds } from "../supplement/PortableIds.js";
 import { type RequestContext } from "./RequestContext.js";
 import { uploadsPath } from "./config.js";
@@ -57,7 +58,7 @@ export class StaticRoutes {
         const user = this.ctx.getAuthUser(req);
 
         if (!user || !(await this.ctx.auth.isUserInAdminGroup(user.userId))) {
-            this.ctx.sendError(res, "Forbidden", 403);
+            this.ctx.sendError(res, ApiErrorCode.Forbidden, 403);
 
             return;
         }
@@ -66,7 +67,7 @@ export class StaticRoutes {
         const instrumentId = PortableIds.parsePortableId(url.searchParams.get("instrumentId"));
 
         if (instrumentId === undefined) {
-            this.ctx.sendError(res, "Invalid instrumentId");
+            this.ctx.sendError(res, ApiErrorCode.InvalidId, 400, { name: "instrumentId" });
 
             return;
         }
@@ -74,7 +75,7 @@ export class StaticRoutes {
         const contentType = req.headers["content-type"] ?? "";
 
         if (!contentType.startsWith("multipart/form-data")) {
-            this.ctx.sendError(res, "Expected multipart/form-data");
+            this.ctx.sendError(res, ApiErrorCode.ExpectedMultipart);
 
             return;
         }
@@ -83,7 +84,7 @@ export class StaticRoutes {
         const boundary = boundaryMatch?.[1] ?? boundaryMatch?.[2];
 
         if (!boundary) {
-            this.ctx.sendError(res, "Missing boundary in multipart request");
+            this.ctx.sendError(res, ApiErrorCode.MissingMultipartBoundary);
 
             return;
         }
@@ -95,7 +96,7 @@ export class StaticRoutes {
         });
 
         if (!filePart?.filename) {
-            this.ctx.sendError(res, "No file uploaded");
+            this.ctx.sendError(res, ApiErrorCode.NoFileUploaded);
 
             return;
         }
@@ -104,13 +105,13 @@ export class StaticRoutes {
         const allowed = ["jpg", "jpeg", "png", "webp"];
 
         if (!allowed.includes(extension)) {
-            this.ctx.sendError(res, "Invalid file type. Allowed: jpg, jpeg, png, webp");
+            this.ctx.sendError(res, ApiErrorCode.UnsupportedImageType, 400, { allowed: allowed.join(", ") });
 
             return;
         }
 
         if (!this.validateImageSignature(filePart.data, extension)) {
-            this.ctx.sendError(res, "File content does not match its extension.");
+            this.ctx.sendError(res, ApiErrorCode.ImageContentMismatch);
 
             return;
         }

@@ -9,6 +9,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { DatabaseEngine, isValidDatabaseEngine, type IDatabaseConfig } from "./database.js";
+import { ApiErrorCode } from "../core/types/api.js";
+import type { MessageParams } from "../i18n/types.js";
+import { Mailer } from "./Mailer.js";
 
 const configPath = resolve(process.cwd(), "backend-config.json");
 export const uploadsPath = resolve(process.cwd(), "public", "uploads", "instruments");
@@ -57,7 +60,10 @@ export interface IMailConfig {
     user: string;
     password: string;
 
-    /** The From address of the mails, for example `Animada Score Book <no-reply@example.com>`. */
+    /**
+     * The From of the mails, for example `Animada Score Book <no-reply@example.com>`. A display name without an
+     * address is combined with `user`, because providers reject a sender their SMTP account does not own.
+     */
     from: string;
 
     /**
@@ -73,23 +79,26 @@ export interface IMailConfig {
  * @returns Whether the backend can send mail with it.
  */
 export const isMailConfigured = (mail: IMailConfig): boolean => {
-    return mail.host.length > 0 && mail.from.length > 0;
+    return mail.host.trim().length > 0 && Mailer.senderOf(mail) !== undefined;
 };
 
 /** Whether the loaded configuration holds a usable database connection. */
 export interface IConfigStatus {
     loaded: boolean;
 
-    /** What is missing or unreadable, for the setup dialog. Undefined when the configuration is usable. */
-    error?: string;
+    /** The reason the configuration is unusable, for the setup dialog. Undefined when it is usable. */
+    errorCode?: ApiErrorCode;
+
+    /** The values the message of the code interpolates. */
+    errorParams?: MessageParams;
 }
 
-let currentStatus: IConfigStatus = { loaded: false, error: "The configuration has not been read yet." };
+let currentStatus: IConfigStatus = { loaded: false, errorCode: ApiErrorCode.ConfigNotRead };
 
 /** The parsed configuration file, or the reason why it could not be read. */
 interface IConfigFile {
     raw: Partial<IServerConfig>;
-    error?: string;
+    errorCode?: ApiErrorCode;
 }
 
 /**
@@ -97,13 +106,16 @@ interface IConfigFile {
  */
 const readConfigFile = (): IConfigFile => {
     if (!existsSync(configPath)) {
-        return { raw: {}, error: "No backend-config.json found." };
+        return { raw: {}, errorCode: ApiErrorCode.ConfigMissing };
     }
 
     try {
         return { raw: JSON.parse(readFileSync(configPath, "utf-8")) as Partial<IServerConfig> };
     } catch (e) {
-        return { raw: {}, error: `backend-config.json is not valid JSON (${(e as Error).message}).` };
+        // The parser text helps nobody in the UI, so it goes to the log and the client gets the code.
+        console.warn("backend-config.json is not valid JSON:", e);
+
+        return { raw: {}, errorCode: ApiErrorCode.ConfigInvalidJson };
     }
 };
 
@@ -113,7 +125,7 @@ const readConfigFile = (): IConfigFile => {
  * @returns The effective configuration.
  */
 export const loadConfig = (): IServerConfig => {
-    const { raw, error: fileError } = readConfigFile();
+    const { raw, errorCode: fileError } = readConfigFile();
 
     // Parse ALLOWED_ORIGINS env var (comma-separated).
     const allowedOriginsEnv = process.env.ALLOWED_ORIGINS
@@ -127,9 +139,6 @@ export const loadConfig = (): IServerConfig => {
     const engine = requestedEngine !== undefined && isValidDatabaseEngine(requestedEngine)
         ? requestedEngine
         : DatabaseEngine.MySQL;
-    const engineError = requestedEngine !== undefined && !isValidDatabaseEngine(requestedEngine)
-        ? `The database engine "${requestedEngine}" is not supported. Use "mysql" or "mariadb".`
-        : undefined;
 
     const merged: IServerConfig = {
         host: process.env.HOST ?? raw.host ?? "0.0.0.0",
@@ -165,9 +174,15 @@ export const loadConfig = (): IServerConfig => {
         },
     };
 
-    currentStatus = engineError === undefined
-        ? statusOf(merged, fileError)
-        : { loaded: false, error: engineError };
+    if (requestedEngine !== undefined && !isValidDatabaseEngine(requestedEngine)) {
+        currentStatus = {
+            loaded: false,
+            errorCode: ApiErrorCode.ConfigUnsupportedEngine,
+            errorParams: { engine: requestedEngine },
+        };
+    } else {
+        currentStatus = statusOf(merged, fileError);
+    }
 
     return merged;
 };
@@ -181,11 +196,11 @@ export const getConfigStatus = (): IConfigStatus => {
 
 /**
  * @param config The effective configuration.
- * @param fileError A problem found while reading the file, if any.
+ * @param fileError The reason the file could not be read, if any.
  *
  * @returns Whether the database connection can be used.
  */
-const statusOf = (config: IServerConfig, fileError: string | undefined): IConfigStatus => {
+const statusOf = (config: IServerConfig, fileError: ApiErrorCode | undefined): IConfigStatus => {
     const { host, port, database, user } = config.database;
 
     const missing: string[] = [];
@@ -206,10 +221,17 @@ const statusOf = (config: IServerConfig, fileError: string | undefined): IConfig
     }
 
     if (missing.length > 0) {
-        const hint = `Missing database settings: ${missing.join(", ")}.`;
-
-        return { loaded: false, error: fileError === undefined ? hint : `${fileError} ${hint}` };
+        // The file problem is the one to fix first; the missing settings show once it is gone.
+        return fileError === undefined
+            ? {
+                loaded: false,
+                errorCode: ApiErrorCode.ConfigMissingDatabase,
+                errorParams: { keys: missing.join(", ") },
+            }
+            : { loaded: false, errorCode: fileError };
     }
 
+    // The environment variables alone can carry a deployment, so a configuration they complete is usable without a
+    // file. The file problem is no failure of its own: it explains the missing settings above and nothing else.
     return { loaded: true };
 };

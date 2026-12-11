@@ -302,7 +302,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
     });
 
-    it("queries the model with a tag picked from the completions and names the filtered empty state", async () => {
+    it("filters the cached scores with a completion tag and names the filtered empty state", async () => {
         const model = createMockDataModel([caixaTag]);
 
         renderLibrary(model);
@@ -312,7 +312,9 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
         await commitTag("Caixa");
 
-        expect(model.queryScores).toHaveBeenCalledWith({ groups: [{ tags: [portableId(7)] }] });
+        // The collection is read once when the dialog opens; the filter works on that answer.
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
+        expect(model.queryScores).toHaveBeenCalledWith({ groups: [] });
         await waitFor(() => {
             expect(libraryDialog().textContent).toContain("No score matches the selected tags.");
         });
@@ -377,8 +379,9 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         expect(document.body.querySelector("#scoreFilterGroup .tag-input-tag")).toBeNull();
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [], text: "Tamborim" }] });
+            expect(libraryDialog().textContent).toContain("No score matches the selected tags.");
         });
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("shows the library only while it is open", async () => {
@@ -399,7 +402,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
     });
 
-    it("keeps the tag filter while the library is closed and queries it again on reopening", async () => {
+    it("keeps the tag filter while the library is closed and reads the collection again on reopening", async () => {
         const model = createMockDataModel([caixaTag]);
 
         renderLibrary(model);
@@ -408,7 +411,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(2);
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
 
         renderResult!.rerender(
             <ScoreLibrary dataModel={asDataModel(model)} open={false} />,
@@ -425,11 +428,11 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             expect(libraryDialog().textContent).toContain("Caixa");
         });
 
-        // The reopened dialog asks the backend again, so a score that arrived while it was closed shows up.
+        // The reopened dialog reads the collection once, and the filter runs on that answer again.
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(3);
+            expect(model.queryScores).toHaveBeenCalledTimes(2);
         });
-        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
+        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] });
     });
 
     it("keeps an open lineup open when the list changes", async () => {
@@ -607,7 +610,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         expect(document.body.querySelector(".score-card-tags .tag-input-close-button")).toBeNull();
     });
 
-    it("queries the current filter again after a tag change", async () => {
+    it("keeps the cached list when a tag change arrives", async () => {
         const model = createMockDataModel([caixaTag], [createScore(1, "Surdo")]);
 
         renderLibrary(model);
@@ -616,14 +619,15 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(2);
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
 
         await requisitions.execute("scoreTagsChanged", portableId(1));
-
-        await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(3);
+        await new Promise<void>((resolve) => {
+            setTimeout(resolve, 0);
         });
-        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
+
+        // The model changed the score itself, so rebuilding the view needs no request.
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("queries the list again when another account takes over", async () => {
@@ -693,7 +697,11 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     });
 
     it("keeps a second AND group as an alternative instead of merging the conditions", async () => {
-        const model = createMockDataModel([caixaTag, competitionTag]);
+        const model = createMockDataModel([caixaTag, competitionTag], [
+            createScore(1, "Caixa Solo", [caixaTag.id]),
+            createScore(2, "Wettkampf", [competitionTag.id]),
+            createScore(3, "Other"),
+        ]);
 
         renderLibrary(model);
 
@@ -711,15 +719,18 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         await commitTag("Wettkampf", 1);
 
+        // The rows are alternatives, so a score that matches either one is part of the list.
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({
-                groups: [{ tags: [caixaTag.id] }, { tags: [competitionTag.id] }],
-            });
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
         });
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("drops a condition together with its group", async () => {
-        const model = createMockDataModel([caixaTag, competitionTag]);
+        const model = createMockDataModel([caixaTag, competitionTag], [
+            createScore(1, "Caixa Solo", [caixaTag.id]),
+            createScore(2, "Wettkampf", [competitionTag.id]),
+        ]);
 
         renderLibrary(model);
 
@@ -740,13 +751,17 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         document.body.querySelectorAll<HTMLButtonElement>(".score-filter-group-remove")[1].click();
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
         });
         expect(document.body.querySelector("#scoreFilterGroup-1")).toBeNull();
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("searches the score titles with the free text of a row", async () => {
-        const model = createMockDataModel([caixaTag]);
+        const model = createMockDataModel([caixaTag], [
+            createScore(1, "Samba", [caixaTag.id]),
+            createScore(2, "Other", [caixaTag.id]),
+        ]);
 
         renderLibrary(model);
 
@@ -754,13 +769,16 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
+        await waitFor(() => {
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
+        });
         typeFilterText("samba");
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({
-                groups: [{ tags: [caixaTag.id], text: "samba" }],
-            });
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
         });
+        expect(document.body.querySelector("#scoreCardsHost")?.textContent).toContain("Samba");
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("keeps the last row instead of removing it", async () => {
@@ -799,14 +817,10 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     });
 
     it("counts the scores the caller can see and shows the active filter as a chip", async () => {
-        const model = createMockDataModel([caixaTag], [createScore(1, "Surdo"), createScore(2, "Caixa")]);
-
-        // The backend narrows the list, which the mock shows by leaving only one score behind.
-        model.queryScores.mockImplementation(() => {
-            model.scores = [createScore(1, "Surdo")];
-
-            return Promise.resolve(appliedOutcome);
-        });
+        const model = createMockDataModel([caixaTag], [
+            createScore(1, "Surdo", [caixaTag.id]),
+            createScore(2, "Caixa"),
+        ]);
 
         renderLibrary(model);
 
@@ -834,29 +848,21 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
     });
 
-    it("shows that the scores are loading only while the query takes noticeably long", async () => {
+    it("shows that the scores are loading only while the initial read takes noticeably long", async () => {
         const model = createMockDataModel([caixaTag], [createScore(1, "Surdo")]);
         const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
 
-        renderLibrary(model);
-
-        await waitFor(() => {
-            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
-        });
-
-        // The query that opening started is answered; the ones the filter sends stay pending.
+        // The read that opening starts stays pending, so the list has to name the wait once it becomes noticeable.
         model.queryScores.mockImplementation(() => {
             return new Promise((resolve) => {
                 pending.push(resolve);
             });
         });
 
-        await commitTag("Caixa");
+        renderLibrary(model);
 
-        // A quick answer must not flash the spinner, so the list keeps what it has and its count.
+        // A quick answer must not flash the spinner, so the list keeps what it has.
         expect(document.body.querySelector("#scoreListLoading")).toBeNull();
-        expect(document.body.querySelector(".score-filter-count")?.textContent).toBe("1 score");
-        expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
 
         await waitFor(() => {
             expect(document.body.querySelector("#scoreListLoading")).toBeTruthy();
@@ -868,6 +874,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             expect(document.body.querySelector("#scoreListLoading")).toBeNull();
         });
+        expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
     });
 
     it("reports a failed request and offers to try again", async () => {
@@ -902,7 +909,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             filterGroup();
         });
         await commitTag("Caixa");
-        expect(model.queryScores).toHaveBeenCalledTimes(2);
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
 
         // The tag is deleted: it leaves the catalogue while the filter still names it.
         model.tags = [];
@@ -913,7 +920,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         });
         expect(document.body.querySelector("#scoreListInvalidFilter")?.textContent)
             .toContain(`#${portableId(7)}`);
-        expect(model.queryScores).toHaveBeenCalledTimes(2);
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
         expect(document.body.querySelectorAll(".score-card")).toHaveLength(0);
     });
 
@@ -941,7 +948,7 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             });
         });
         model.tags = [caixaTag];
-        model.scores = [createScore(1, "Surdo")];
+        model.scores = [createScore(1, "Surdo", [caixaTag.id])];
         await requisitions.execute("tagsChanged", undefined);
 
         // The stale report is gone right away; the list keeps what it had while the answer is on its way.
@@ -955,95 +962,38 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         expect(document.body.querySelector("#scoreListInvalidFilter")).toBeNull();
     });
 
-    it("reports the tags the backend refuses instead of showing its wider answer", async () => {
-        const model = createMockDataModel([caixaTag]);
-        model.queryScores.mockResolvedValue({
-            result: ScoreQueryResult.InvalidFilter,
-            ignoredTagIds: [caixaTag.id],
-        });
-
-        renderLibrary(model);
-
-        await waitFor(() => {
-            filterGroup();
-        });
-        await commitTag("Caixa");
-
-        await waitFor(() => {
-            expect(document.body.querySelector("#scoreListInvalidFilter")).toBeTruthy();
-        });
-        expect(document.body.querySelector("#scoreListInvalidFilter")?.textContent).toContain("Caixa");
-    });
-
-    it("keeps the result of the newer filter when an older answer arrives after it", async () => {
-        const model = createMockDataModel([caixaTag, competitionTag]);
+    it("applies the newest filter when the collection read is still on its way", async () => {
+        const model = createMockDataModel([caixaTag, competitionTag], [
+            createScore(1, "Caixa Solo", [caixaTag.id]),
+            createScore(2, "Wettkampf", [competitionTag.id]),
+        ]);
         const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
 
-        renderLibrary(model);
-
-        await waitFor(() => {
-            filterGroup();
-        });
-
-        // The query that opening started is answered; the ones the filter sends stay pending.
         model.queryScores.mockImplementation(() => {
             return new Promise((resolve) => {
                 pending.push(resolve);
             });
         });
 
-        await commitTag("Caixa");
-        await commitTag("Wettkampf");
-        expect(pending).toHaveLength(2);
-
-        // The newer filter fails, and the older answer that arrives afterwards must not hide that.
-        pending[1]({ result: ScoreQueryResult.Failed, ignoredTagIds: [] });
-        await waitFor(() => {
-            expect(document.body.querySelector("#scoreListFailed")).toBeTruthy();
-        });
-
-        pending[0](appliedOutcome);
-        await new Promise<void>((resolve) => {
-            setTimeout(resolve, 0);
-        });
-
-        expect(document.body.querySelector("#scoreListFailed")).toBeTruthy();
-    });
-
-    it("keeps a filter that names an unavailable tag when an older answer arrives", async () => {
-        const model = createMockDataModel([caixaTag]);
-        const pending: Array<(outcome: IScoreQueryOutcome) => void> = [];
-
         renderLibrary(model);
 
         await waitFor(() => {
             filterGroup();
         });
 
-        // The query that opening started is answered; the one the filter sends stays pending.
-        model.queryScores.mockImplementation(() => {
-            return new Promise((resolve) => {
-                pending.push(resolve);
-            });
-        });
-
+        // Both filters are built while the collection is still on its way; the newer one is the one that counts.
         await commitTag("Caixa");
-
-        // The tag is deleted while the answer to the filter that names it is still on its way.
-        model.tags = [];
-        await requisitions.execute("tagsChanged", undefined);
-
+        document.body.querySelector<HTMLButtonElement>(".score-filter-group-add")!.click();
         await waitFor(() => {
-            expect(document.body.querySelector("#scoreListInvalidFilter")).toBeTruthy();
+            filterGroup(1);
         });
+        await commitTag("Wettkampf", 1);
 
         pending[0](appliedOutcome);
-        await new Promise<void>((resolve) => {
-            setTimeout(resolve, 0);
-        });
 
-        expect(document.body.querySelector("#scoreListInvalidFilter")).toBeTruthy();
-        expect(document.body.querySelectorAll(".score-card")).toHaveLength(0);
+        await waitFor(() => {
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
+        });
     });
 
     it("shows All Scores first and one pill per set list with its readable count", async () => {
@@ -1072,33 +1022,38 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         expect(tabs[1]?.getAttribute("aria-selected")).toBe("false");
     });
 
-    it("queries the selected set list together with the manual filter", async () => {
-        const model = createMockDataModel([caixaTag], [createScore(1, "Samba", [caixaTag.id])]);
+    it("shows the selected set list narrowed by the manual filter", async () => {
+        const model = createMockDataModel([caixaTag], [
+            createScore(1, "Samba", [caixaTag.id, portableId(44)]),
+            createScore(2, "Other", [caixaTag.id]),
+        ]);
         model.setLists = [
             createSetList(4, "Auftritt", 1),
         ];
+        model.loadSetListScores.mockResolvedValue(createListOrder([createMember(1, "Samba")]));
 
         renderLibrary(model);
         await commitTag("Caixa");
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenCalledTimes(2);
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
         });
 
         const pill = document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(4)}`);
         expect(pill).toBeTruthy();
         fireEvent.click(pill!);
 
+        // The list contributes its tag to the filter, so only its member of the Caixa scores remains.
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith(
-                { groups: [{ tags: [caixaTag.id] }] }, portableId(4),
-            );
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
         });
+        expect(document.body.querySelector("#scoreCardsHost")?.textContent).toContain("Samba");
 
         fireEvent.click(document.body.querySelector<HTMLElement>("#set-list-tab-all")!);
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [{ tags: [caixaTag.id] }] });
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
         });
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("switches pills with the arrow keys like a tab view", async () => {
@@ -1119,16 +1074,18 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         fireEvent.keyDown(row, { key: "End" });
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(5));
+            expect(document.body.querySelector(`#set-list-tab-${portableId(5)}`)?.getAttribute("aria-selected"))
+                .toBe("true");
         });
-        expect(document.body.querySelector(`#set-list-tab-${portableId(5)}`)?.getAttribute("aria-selected"))
-            .toBe("true");
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
 
         fireEvent.keyDown(row, { key: "ArrowLeft" });
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(4));
+            expect(document.body.querySelector(`#set-list-tab-${portableId(4)}`)?.getAttribute("aria-selected"))
+                .toBe("true");
         });
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("falls back to All Scores and says so when the selected list disappears", async () => {
@@ -1136,11 +1093,6 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         model.setLists = [
             createSetList(4, "Auftritt", 0),
         ];
-        model.queryScores.mockImplementation((combination, setListId) => {
-            return Promise.resolve(setListId === undefined
-                ? appliedOutcome
-                : { result: ScoreQueryResult.SetListUnavailable, ignoredTagIds: [] });
-        });
 
         renderLibrary(model);
         fireEvent.click(await waitFor(() => {
@@ -1150,12 +1102,16 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             return pill!;
         }));
 
+        // The list is deleted while it is selected, which the catalogue reports.
+        model.setLists = [];
+        await requisitions.execute("setListsChanged", undefined);
+
         await waitFor(() => {
             expect(document.body.querySelector("#setListNotice")?.textContent)
                 .toContain("no longer available");
         });
-        expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] });
         expect(document.body.querySelector("#set-list-tab-all")?.getAttribute("aria-selected")).toBe("true");
+        expect(model.queryScores).toHaveBeenCalledTimes(1);
     });
 
     it("offers the running-order editor only for a set list the caller may change", async () => {
@@ -1181,13 +1137,17 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         fireEvent.click(document.body.querySelector<HTMLElement>(`#set-list-tab-${portableId(5)}`)!);
 
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(5));
+            expect(document.body.querySelector(`#set-list-tab-${portableId(5)}`)?.getAttribute("aria-selected"))
+                .toBe("true");
         });
         expect(document.body.querySelector("#setListsEdit")).toBeNull();
     });
 
     it("shows every readable score while the editor is open, with a tick for each member", async () => {
-        const model = createMockDataModel([], [createScore(1, "Samba"), createScore(2, "Bateria")]);
+        const model = createMockDataModel([], [
+            createScore(1, "Samba", [portableId(44)]),
+            createScore(2, "Bateria"),
+        ]);
         model.setLists = [
             createSetList(4, "Auftritt", 1),
         ];
@@ -1202,13 +1162,14 @@ describe("ScoreLibrary", { concurrent: false }, () => {
             return pill!;
         }));
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] }, portableId(4));
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(1);
         });
 
         fireEvent.click(document.body.querySelector<HTMLElement>("#setListsEdit")!);
 
+        // The editor needs the whole repertoire, so both scores are shown again while it is open.
         await waitFor(() => {
-            expect(model.queryScores).toHaveBeenLastCalledWith({ groups: [] });
+            expect(document.body.querySelectorAll(".score-card")).toHaveLength(2);
         });
         await waitFor(() => {
             expect(document.body.querySelector<HTMLInputElement>(`#score-card-member-${portableId(1)}`)?.checked)
@@ -1281,26 +1242,23 @@ describe("ScoreLibrary", { concurrent: false }, () => {
     });
 
     it("shows the elements of the active set list between its cards", async () => {
-        const model = createMockDataModel([], [createScore(1, "Samba"), createScore(2, "Bateria")]);
+        const model = createMockDataModel([], [
+            createScore(1, "Samba", [portableId(44)]),
+            createScore(2, "Bateria", [portableId(44)]),
+        ]);
         model.setLists = [
             createSetList(4, "Auftritt", 2),
         ];
 
-        // The list's answer carries the elements and the sequence the cards have to follow.
-        const listOnly: IScoreQueryOutcome = {
-            ...appliedOutcome,
-            setListRunningOrder: {
-                elements: [{ id: portableId(21), note: "Ansage", durationSeconds: 90 }],
-                order: [
-                    { kind: SetListEntryKind.Score, id: portableId(1) },
-                    { kind: SetListEntryKind.Element, id: portableId(21) },
-                    { kind: SetListEntryKind.Score, id: portableId(2) },
-                ],
-            },
-        };
-        model.queryScores.mockImplementation((combination: ITagCombination,
-            setListId?: ReturnType<typeof portableId>) => {
-            return Promise.resolve(setListId === portableId(4) ? listOnly : appliedOutcome);
+        // The prefetched running order carries the elements and the sequence the cards have to follow.
+        model.loadSetListScores.mockResolvedValue({
+            scores: [],
+            elements: [{ id: portableId(21), note: "Ansage", durationSeconds: 90 }],
+            order: [
+                { kind: SetListEntryKind.Score, id: portableId(1) },
+                { kind: SetListEntryKind.Element, id: portableId(21) },
+                { kind: SetListEntryKind.Score, id: portableId(2) },
+            ],
         });
 
         renderLibrary(model);
@@ -1334,7 +1292,9 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
     it("slides the cards across the full distance and fades the elements in", async () => {
         const model = createMockDataModel([], [
-            createScore(1, "Beija Flor"), createScore(2, "Calls"), createScore(3, "Ijexá"),
+            createScore(1, "Beija Flor", [portableId(44)]),
+            createScore(2, "Calls"),
+            createScore(3, "Ijexá", [portableId(44)]),
         ]);
         model.setLists = [
             createSetList(4, "Auftritt", 2),
@@ -1342,38 +1302,33 @@ describe("ScoreLibrary", { concurrent: false }, () => {
 
         // The overview sorts by name, so it shows Beija Flor, Calls and Ijexá. The list plays Ijexá first, holds a
         // pause before and after Beija Flor, and has no place for Calls.
-        const listOnly: IScoreQueryOutcome = {
-            ...appliedOutcome,
-            setListRunningOrder: {
-                elements: [
-                    { id: portableId(21), note: "Pause", durationSeconds: 90 },
-                    { id: portableId(22), note: "Pause", durationSeconds: 60 },
-                ],
-                order: [
-                    { kind: SetListEntryKind.Score, id: portableId(3) },
-                    { kind: SetListEntryKind.Element, id: portableId(21) },
-                    { kind: SetListEntryKind.Score, id: portableId(1) },
-                    { kind: SetListEntryKind.Element, id: portableId(22) },
-                ],
-            },
-        };
-        model.queryScores.mockImplementation(async (combination: ITagCombination,
-            setListId?: ReturnType<typeof portableId>) => {
-            if (setListId !== portableId(4)) {
-                return appliedOutcome;
-            }
-
-            // The real query replaces the scores of the model with the members of the list, and reports that before
-            // its answer arrives.
-            model.scores = [createScore(3, "Ijexá"), createScore(1, "Beija Flor")];
-            await requisitions.execute("scoreBookLoaded", ScoreBookChangeReason.LibraryRefreshed);
-
-            return listOnly;
+        model.loadSetListScores.mockResolvedValue({
+            scores: [],
+            elements: [
+                { id: portableId(21), note: "Pause", durationSeconds: 90 },
+                { id: portableId(22), note: "Pause", durationSeconds: 60 },
+            ],
+            order: [
+                { kind: SetListEntryKind.Score, id: portableId(3) },
+                { kind: SetListEntryKind.Element, id: portableId(21) },
+                { kind: SetListEntryKind.Score, id: portableId(1) },
+                { kind: SetListEntryKind.Element, id: portableId(22) },
+            ],
         });
 
-        // Every card stands a row lower than the one before it, so a card that changes its place has moved.
+        // Every card stands a row lower than the one before it, so a card that changes its place has moved. The card
+        // area itself is tall enough to show them all, so the fade of a dropped card is worth keeping.
         const places = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
             this: HTMLElement) {
+            if (this.id === "scoreCardsHost") {
+                return {
+                    top: 0, left: 0, width: 320, height: 1000, bottom: 1000, right: 320, x: 0, y: 0,
+                    toJSON: () => {
+                        return {};
+                    },
+                };
+            }
+
             const parent = this.parentElement;
             const index = parent === null ? 0 : Array.prototype.indexOf.call(parent.children, this);
             const top = index * 100;

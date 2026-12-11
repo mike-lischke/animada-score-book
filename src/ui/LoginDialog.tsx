@@ -16,7 +16,8 @@ import { Input } from "../components/ui/framework/Input.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
-import { type ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import { type ILoginResult, type ScoreBookDataModel } from "../core/ScoreBookDataModel.js";
+import { Messages, type MessageKey } from "../i18n/Messages.js";
 
 enum LoginMode {
     User,
@@ -103,6 +104,15 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
         const { loginMode, email, password, groupName, groupPassword, groupNames, loadingGroups,
             errorMessage, requireLogin } = this.state;
 
+        let groupCaption = Messages.text("login.groupSelect");
+        if (groupName) {
+            groupCaption = groupName;
+        } else if (loadingGroups) {
+            groupCaption = Messages.text("login.groupLoading");
+        } else if (groupNames.length === 0) {
+            groupCaption = Messages.text("login.groupNone");
+        }
+
         const groupDropdownItems: IDropdownItem[] = groupNames.map((name) => {
             return {
                 label: name,
@@ -120,7 +130,7 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
             actions.push(
                 <Button
                     id="login-button-demo"
-                    caption="Demo"
+                    caption={Messages.text("login.demo")}
                     onClick={this.handleDemoClick}
                 />,
             );
@@ -130,7 +140,7 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
             <Button
                 id="login-button-login"
                 type="button"
-                caption="Log In"
+                caption={Messages.text("login.submit")}
                 onClick={this.handleLoginClick}
             />,
         );
@@ -139,32 +149,25 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
             <Dialog
                 ref={this.dialogRef}
                 id="loginDialog"
+                caption={Messages.text("login.title")}
+                icon={<Icon src={UIIcon.Account} />}
                 onClose={this.handleClose}
                 actions={actions}
             >
-                <Container
-                    className="font-bold text-lg"
-                    orientation={Orientation.LeftToRight}
-                    crossAlignment={ChildAlignment.Center}
-                >
-                    <Icon src={UIIcon.Account} style={{ fontSize: "24px", marginRight: "8px" }} />
-                    Sign In
-                </Container>
-
                 {/* Tab switcher */}
                 <Container
                     orientation={Orientation.LeftToRight}
                     style={{ marginTop: "12px", gap: "4px" }}
                 >
                     <Button
-                        caption="User"
+                        caption={Messages.text("login.userTab")}
                         className={loginMode === LoginMode.User ? "du-btn-active" : "du-btn-ghost"}
                         onClick={() => {
                             this.setState({ loginMode: LoginMode.User, errorMessage: "" });
                         }}
                     />
                     <Button
-                        caption="Group"
+                        caption={Messages.text("login.groupTab")}
                         className={loginMode === LoginMode.Group ? "du-btn-active" : "du-btn-ghost"}
                         onClick={() => {
                             this.setState({ loginMode: LoginMode.Group, errorMessage: "" });
@@ -183,13 +186,13 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
                             >
                                 <Label
                                     className="form-row-label"
-                                    caption="Email"
+                                    caption={Messages.text("login.email")}
                                     style={{ minWidth: "80px" }}
                                 />
                                 <Input
                                     id="login-email"
                                     value={email}
-                                    placeholder="Enter your email address"
+                                    placeholder={Messages.text("login.emailPlaceholder")}
                                     autoFocus
                                     autoComplete
                                     style={{ padding: "3px" }}
@@ -206,14 +209,14 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
                             >
                                 <Label
                                     className="form-row-label"
-                                    caption="Password"
+                                    caption={Messages.text("login.password")}
                                     style={{ minWidth: "80px" }}
                                 />
                                 <Input
                                     id="login-password"
                                     innerRef={this.passwordRef}
                                     value={password}
-                                    placeholder="Enter your password"
+                                    placeholder={Messages.text("login.passwordPlaceholder")}
                                     password
                                     showPasswordToggle
                                     autoComplete
@@ -233,17 +236,11 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
                             >
                                 <Label
                                     className="form-row-label"
-                                    caption="Group"
+                                    caption={Messages.text("login.group")}
                                     style={{ minWidth: "80px" }}
                                 />
                                 <Dropdown
-                                    caption={
-                                        groupName
-                                            ? groupName
-                                            : (loadingGroups
-                                                ? "Loading…"
-                                                : (groupNames.length === 0 ? "No groups available" : "Select a group"))
-                                    }
+                                    caption={groupCaption}
                                     items={groupDropdownItems}
                                     selectedItem={groupName}
                                     closeOnSelect
@@ -259,14 +256,14 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
                             >
                                 <Label
                                     className="form-row-label"
-                                    caption="Password"
+                                    caption={Messages.text("login.password")}
                                     style={{ minWidth: "80px" }}
                                 />
                                 <Input
                                     id="login-group-password"
                                     innerRef={this.groupPasswordRef}
                                     value={groupPassword}
-                                    placeholder="Enter group password"
+                                    placeholder={Messages.text("login.groupPasswordPlaceholder")}
                                     password
                                     showPasswordToggle
                                     autoFocus
@@ -356,14 +353,14 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
 
         if (loginMode === LoginMode.Group) {
             if (!groupName.trim() || !groupPassword) {
-                this.setState({ errorMessage: "Group and password are required." });
+                this.setState({ errorMessage: Messages.text("login.missingGroupCredentials") });
 
                 return;
             }
 
-            const success = await dataModel.groupLogin(groupName.trim(), groupPassword);
+            const result = await dataModel.groupLogin(groupName.trim(), groupPassword);
 
-            if (success) {
+            if (result.ok) {
                 this.loginSucceeded = true;
                 this.dialogRef.current?.close(false);
                 this.signal?.notify(true);
@@ -371,20 +368,20 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
                 return;
             }
 
-            this.setState({ errorMessage: "Invalid group or password." });
+            this.setState({ errorMessage: this.failureMessage(result, "login.invalidGroupCredentials") });
 
             return;
         }
 
         if (!email.trim() || !password) {
-            this.setState({ errorMessage: "Email address and password are required." });
+            this.setState({ errorMessage: Messages.text("login.missingCredentials") });
 
             return;
         }
 
-        const success = await dataModel.login(email.trim(), password);
+        const result = await dataModel.login(email.trim(), password);
 
-        if (success) {
+        if (result.ok) {
             this.loginSucceeded = true;
             this.dialogRef.current?.close(false);
             this.signal?.notify(true);
@@ -392,6 +389,24 @@ export class LoginDialog extends UIComponent<ILoginDialogProperties, ILoginDialo
             return;
         }
 
-        this.setState({ errorMessage: "Invalid email address or password." });
+        this.setState({ errorMessage: this.failureMessage(result) });
+    }
+
+    /**
+     * @param result The refused sign-in attempt.
+     * @param fallback The message to show when the backend refused without stating a reason.
+     *
+     * @returns The message the dialog shows for the refusal.
+     */
+    private failureMessage(result: ILoginResult, fallback: MessageKey = "error.generic"): string {
+        if (!result.answered) {
+            return Messages.text("login.backendUnreachable");
+        }
+
+        if (result.code !== undefined) {
+            return Messages.apiError(result.code);
+        }
+
+        return Messages.text(fallback);
     }
 }

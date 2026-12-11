@@ -5,8 +5,9 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
+import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
-import { Auth, type ITokenPayload, LoginAuditEvent, EntityType } from "./Auth.js";
+import { Auth, type ITokenPayload, EntityType } from "./Auth.js";
 import { EmailConfirmation, type IPendingConfirmation } from "./EmailConfirmation.js";
 import { ConfirmationReason, Mailer } from "./Mailer.js";
 import { type RequestContext } from "./RequestContext.js";
@@ -60,7 +61,7 @@ export class AuthRoutes {
         const password = String(body.password ?? "");
 
         if (!email || !password) {
-            this.ctx.sendError(res, "Email address and password required");
+            this.ctx.sendError(res, ApiErrorCode.MissingCredentials);
 
             return;
         }
@@ -68,7 +69,7 @@ export class AuthRoutes {
         const rlKey = this.ctx.rateLimitKey(req, email);
 
         if (this.ctx.checkRateLimit(rlKey)) {
-            this.ctx.sendError(res, "Too many attempts. Try again later.", 429);
+            this.ctx.sendError(res, ApiErrorCode.TooManyAttempts, 429);
 
             return;
         }
@@ -84,7 +85,7 @@ export class AuthRoutes {
 
         if (rows.length === 0) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid email address or password", 401);
+            this.ctx.sendError(res, ApiErrorCode.InvalidCredentials, 401);
 
             return;
         }
@@ -94,12 +95,7 @@ export class AuthRoutes {
         // An account an administrator created gets its password from the link in the invitation mail, so there is
         // nothing to compare before that, and the message says where the password comes from.
         if (!user.passwordHash) {
-            this.ctx.sendError(
-                res,
-                "This account has no password yet. Open the link in the invitation mail to choose one.",
-                403,
-                "noPassword",
-            );
+            this.ctx.sendError(res, ApiErrorCode.NoPassword, 403);
 
             return;
         }
@@ -108,18 +104,13 @@ export class AuthRoutes {
 
         if (!valid) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid email address or password", 401);
+            this.ctx.sendError(res, ApiErrorCode.InvalidCredentials, 401);
 
             return;
         }
 
         if (!user.emailVerified) {
-            this.ctx.sendError(
-                res,
-                "This email address is not confirmed yet. Open the link in the mail we sent you.",
-                403,
-                "unverified",
-            );
+            this.ctx.sendError(res, ApiErrorCode.Unverified, 403);
 
             return;
         }
@@ -134,7 +125,7 @@ export class AuthRoutes {
             isAdmin: admin,
         };
 
-        const accessToken = await this.startSession(req, res, payload, LoginAuditEvent.Login);
+        const accessToken = await this.startSession(res, payload);
 
         const [capabilities, groupIds] = await Promise.all([
             this.ctx.auth.buildCapabilities(payload),
@@ -164,18 +155,13 @@ export class AuthRoutes {
      */
     public async handleRegister(req: IncomingMessage, res: ServerResponse) {
         if (!this.ctx.config.registration.enabled) {
-            this.ctx.sendError(res, "Registration is disabled on this installation.", 403, "registrationDisabled");
+            this.ctx.sendError(res, ApiErrorCode.RegistrationDisabled, 403);
 
             return;
         }
 
         if (!EmailConfirmation.isAvailable(this.ctx)) {
-            this.ctx.sendError(
-                res,
-                "Registration is not available: this installation has no mail account to confirm addresses.",
-                403,
-                "mailMissing",
-            );
+            this.ctx.sendError(res, ApiErrorCode.MailMissing, 403);
 
             return;
         }
@@ -183,7 +169,7 @@ export class AuthRoutes {
         const rlKey = this.ctx.rateLimitKey(req, "#register");
 
         if (this.ctx.checkRateLimit(rlKey)) {
-            this.ctx.sendError(res, "Too many attempts. Try again later.", 429);
+            this.ctx.sendError(res, ApiErrorCode.TooManyAttempts, 429);
 
             return;
         }
@@ -191,7 +177,7 @@ export class AuthRoutes {
         // Every attempt counts, so one client cannot send confirmation mails in a loop. The attempt that reaches
         // the threshold is answered as blocked.
         if (this.ctx.recordFailedAttempt(rlKey)) {
-            this.ctx.sendError(res, "Too many attempts. Try again later.", 429);
+            this.ctx.sendError(res, ApiErrorCode.TooManyAttempts, 429);
 
             return;
         }
@@ -202,13 +188,13 @@ export class AuthRoutes {
         const displayName = String(body.displayName ?? "").trim() || email;
 
         if (!Auth.isValidEmail(email)) {
-            this.ctx.sendError(res, "Please enter a valid email address.");
+            this.ctx.sendError(res, ApiErrorCode.InvalidEmail);
 
             return;
         }
 
         if (password.length < 6) {
-            this.ctx.sendError(res, "The password needs at least 6 characters.");
+            this.ctx.sendError(res, ApiErrorCode.PasswordTooShort, 400, { min: 6 });
 
             return;
         }
@@ -219,7 +205,7 @@ export class AuthRoutes {
         );
 
         if (users.length > 0) {
-            this.ctx.sendError(res, "That email address is already registered.", 409);
+            this.ctx.sendError(res, ApiErrorCode.EmailAlreadyRegistered, 409);
 
             return;
         }
@@ -232,7 +218,7 @@ export class AuthRoutes {
         });
 
         if (!sent) {
-            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+            this.ctx.sendError(res, ApiErrorCode.ConfirmationMailFailed, 502);
 
             return;
         }
@@ -291,7 +277,7 @@ export class AuthRoutes {
         }
 
         await this.ctx.auth.adapter.execute("DELETE FROM email_verifications WHERE email = ?", [pending.email]);
-        await this.startSession(req, res, outcome.payload, LoginAuditEvent.Login);
+        await this.startSession(res, outcome.payload);
 
         // The page hands the refresh cookie to the application, which exchanges it for an access token on start.
         const siteOrigin = row.siteOrigin ?? url.origin;
@@ -305,7 +291,7 @@ export class AuthRoutes {
         const password = String(body.password ?? "");
 
         if (!groupName || !password) {
-            this.ctx.sendError(res, "Group name and password required");
+            this.ctx.sendError(res, ApiErrorCode.MissingGroupCredentials);
 
             return;
         }
@@ -313,7 +299,7 @@ export class AuthRoutes {
         const rlKey = this.ctx.rateLimitKey(req, groupName);
 
         if (this.ctx.checkRateLimit(rlKey)) {
-            this.ctx.sendError(res, "Too many attempts. Try again later.", 429);
+            this.ctx.sendError(res, ApiErrorCode.TooManyAttempts, 429);
 
             return;
         }
@@ -328,7 +314,7 @@ export class AuthRoutes {
         const hash = rows[0]?.passwordHash;
         if (rows.length === 0 || !hash) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid group name or password", 401);
+            this.ctx.sendError(res, ApiErrorCode.InvalidGroupCredentials, 401);
 
             return;
         }
@@ -338,7 +324,7 @@ export class AuthRoutes {
 
         if (!valid) {
             this.ctx.recordFailedAttempt(rlKey);
-            this.ctx.sendError(res, "Invalid group name or password", 401);
+            this.ctx.sendError(res, ApiErrorCode.InvalidGroupCredentials, 401);
 
             return;
         }
@@ -353,7 +339,7 @@ export class AuthRoutes {
         );
 
         if (anonRows.length === 0) {
-            this.ctx.sendError(res, "Anonymous user not found", 500);
+            this.ctx.sendError(res, ApiErrorCode.Internal, 500);
 
             return;
         }
@@ -368,7 +354,7 @@ export class AuthRoutes {
             groupId: group.id,
         };
 
-        const accessToken = await this.startSession(req, res, payload, LoginAuditEvent.GroupLogin);
+        const accessToken = await this.startSession(res, payload);
 
         await this.ctx.auth.adapter.execute(
             "UPDATE `groups` SET last_login = NOW() WHERE id = ?",
@@ -398,7 +384,7 @@ export class AuthRoutes {
         const rawToken = this.ctx.getCookie(req, "refreshToken");
 
         if (!rawToken) {
-            this.ctx.sendError(res, "No refresh token", 401);
+            this.ctx.sendError(res, ApiErrorCode.SessionEnded, 401);
 
             return;
         }
@@ -407,7 +393,7 @@ export class AuthRoutes {
 
         if (!result) {
             this.ctx.clearRefreshTokenCookie(res);
-            this.ctx.sendError(res, "Invalid or expired refresh token", 401);
+            this.ctx.sendError(res, ApiErrorCode.SessionEnded, 401);
 
             return;
         }
@@ -419,7 +405,7 @@ export class AuthRoutes {
 
         if (rows.length === 0) {
             this.ctx.clearRefreshTokenCookie(res);
-            this.ctx.sendError(res, "User no longer exists", 401);
+            this.ctx.sendError(res, ApiErrorCode.SessionEnded, 401);
 
             return;
         }
@@ -440,10 +426,6 @@ export class AuthRoutes {
 
         this.ctx.setRefreshTokenCookie(res, result.newRawToken, Auth.refreshTokenExpirySeconds);
 
-        await this.ctx.auth.recordLoginAudit(
-            user.id, LoginAuditEvent.Refresh, groupId, this.ctx.getClientIp(req),
-        );
-
         this.ctx.sendJson(res, { token: accessToken });
     };
 
@@ -455,10 +437,6 @@ export class AuthRoutes {
             await this.ctx.auth.adapter.execute(
                 "UPDATE users SET refresh_token_hash = NULL WHERE id = ?",
                 [user.userId],
-            );
-
-            await this.ctx.auth.recordLoginAudit(
-                user.userId, LoginAuditEvent.Logout, undefined, this.ctx.getClientIp(req),
             );
         }
 
@@ -544,19 +522,13 @@ export class AuthRoutes {
         const usersExist = await this.ctx.auth.hasUsers();
 
         if (usersExist) {
-            this.ctx.sendError(res, "Admin user already exists.", 403);
+            this.ctx.sendError(res, ApiErrorCode.AdminAlreadyExists, 403);
 
             return;
         }
 
         if (!EmailConfirmation.isAvailable(this.ctx)) {
-            this.ctx.sendError(
-                res,
-                "Finishing the installation needs a mail account. Add the mail settings to backend-config.json "
-                + "and restart the backend.",
-                503,
-                "mailMissing",
-            );
+            this.ctx.sendError(res, ApiErrorCode.MailMissing, 503);
 
             return;
         }
@@ -564,7 +536,7 @@ export class AuthRoutes {
         const rlKey = this.ctx.rateLimitKey(req, "#setup");
 
         if (this.ctx.checkRateLimit(rlKey) || this.ctx.recordFailedAttempt(rlKey)) {
-            this.ctx.sendError(res, "Too many attempts. Try again later.", 429);
+            this.ctx.sendError(res, ApiErrorCode.TooManyAttempts, 429);
 
             return;
         }
@@ -576,13 +548,13 @@ export class AuthRoutes {
         const groupName = String(body.groupName ?? "My first group").trim() || "My first group";
 
         if (!Auth.isValidEmail(email)) {
-            this.ctx.sendError(res, "Please enter a valid email address.");
+            this.ctx.sendError(res, ApiErrorCode.InvalidEmail);
 
             return;
         }
 
         if (password.length < 6) {
-            this.ctx.sendError(res, "Password must be at least 6 characters");
+            this.ctx.sendError(res, ApiErrorCode.PasswordTooShort, 400, { min: 6 });
 
             return;
         }
@@ -596,7 +568,7 @@ export class AuthRoutes {
         });
 
         if (!sent) {
-            this.ctx.sendError(res, "The confirmation mail could not be sent. Please try again later.", 502);
+            this.ctx.sendError(res, ApiErrorCode.ConfirmationMailFailed, 502);
 
             return;
         }
@@ -923,26 +895,19 @@ export class AuthRoutes {
     }
 
     /**
-     * Stores the refresh token of a session, records the login and sets the cookie.
+     * Stores the refresh token of a session and sets the cookie.
      *
-     * @param req The incoming HTTP request.
      * @param res The response to set the cookie on.
      * @param payload The account the session belongs to.
-     * @param event The audit event the session start is recorded as.
      *
      * @returns The access token of the new session.
      */
-    private async startSession(req: IncomingMessage, res: ServerResponse, payload: ITokenPayload,
-        event: LoginAuditEvent): Promise<string> {
+    private async startSession(res: ServerResponse, payload: ITokenPayload): Promise<string> {
         const refreshToken = Auth.createRefreshToken();
 
         await this.ctx.auth.adapter.execute(
-            "UPDATE users SET refresh_token_hash = ?, auth_type = ?, group_id = ? WHERE id = ?",
+            "UPDATE users SET refresh_token_hash = ?, auth_type = ?, group_id = ?, last_login = NOW() WHERE id = ?",
             [refreshToken.hash, payload.authType ?? null, payload.groupId ?? null, payload.userId],
-        );
-
-        await this.ctx.auth.recordLoginAudit(
-            payload.userId, event, payload.groupId, this.ctx.getClientIp(req),
         );
 
         this.ctx.setRefreshTokenCookie(res, refreshToken.raw, refreshToken.maxAge);

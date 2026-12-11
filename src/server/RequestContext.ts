@@ -5,6 +5,10 @@
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
 
+import { type ApiErrorCode } from "../core/types/api.js";
+import { apiErrorKeys } from "../i18n/apiErrorKeys.js";
+import { englishMessages } from "../i18n/catalogs/en.js";
+import { fillPlaceholders, type MessageParams, type MessageValue } from "../i18n/types.js";
 import { Auth, type ITokenPayload } from "./Auth.js";
 import { type IServerConfig } from "./config.js";
 
@@ -59,15 +63,38 @@ export class RequestContext {
     };
 
     /**
-     * Sends a JSON error response.
+     * @param code The reason the request was refused.
+     * @param params The values the message of the code interpolates.
+     *
+     * @returns The English text of the code, as the transitional `error` field states it.
+     */
+    public errorText(code: ApiErrorCode, params?: MessageParams): string {
+        const message: MessageValue = englishMessages[apiErrorKeys[code]];
+        const english = typeof message === "string" ? message : message.other;
+
+        return fillPlaceholders(english, params);
+    }
+
+    /**
+     * Sends a JSON error response. The answer carries the code and its parameters; the transitional `error` text is
+     * rendered from the English catalog so older clients keep working (ADR-0025).
      *
      * @param res The HTTP response.
-     * @param message The error message.
+     * @param code The reason the request was refused.
      * @param status The HTTP status code (default 400).
-     * @param code A machine-readable reason the client can branch on, if the message alone is not enough.
+     * @param params The values the message of the code interpolates.
      */
-    public sendError(res: ServerResponse, message: string, status = 400, code?: string | number): void {
-        this.sendJson(res, code === undefined ? { error: message } : { error: message, code }, status);
+    public sendError(res: ServerResponse, code: ApiErrorCode, status = 400, params?: MessageParams): void {
+        const body: { error: string; code: ApiErrorCode; params?: MessageParams; } = {
+            error: this.errorText(code, params),
+            code,
+        };
+
+        if (params !== undefined) {
+            body.params = params;
+        }
+
+        this.sendJson(res, body, status);
     };
 
     /**

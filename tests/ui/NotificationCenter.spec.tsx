@@ -9,7 +9,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     NotificationCenter, renderNotificationCenter,
 } from "../../src/components/ui/NotificationCenter/NotificationCenter.js";
+import type { INotice } from "../../src/i18n/Messages.js";
+import { Language } from "../../src/i18n/Language.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
+
+/**
+ * Builds a notice whose rendered text names the toast, so a test can tell the toasts apart.
+ *
+ * @param name The name to show in the notice.
+ *
+ * @returns The notice.
+ */
+const namedNotice = (name: string): INotice => {
+    return { key: "notice.signedInAs", params: { name } };
+};
 
 describe("NotificationCenter", { concurrent: false }, () => {
     beforeEach(() => {
@@ -40,12 +54,12 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showInfo("Info message");
+            void NotificationCenter.showInfo({ key: "notice.archiveDownloaded" });
         });
 
         const toasts = container.querySelectorAll(".toast");
         expect(toasts).toHaveLength(1);
-        expect(toasts[0].textContent).toContain("Info message");
+        expect(toasts[0].textContent).toContain("Archive downloaded.");
         expect(toasts[0].querySelector("svg.icon[data-icon='Info']")).not.toBeNull();
     });
 
@@ -53,12 +67,12 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showWarning("Warning");
+            void NotificationCenter.showWarning({ key: "notice.signInToSave" });
         });
 
         const toasts = container.querySelectorAll(".toast");
         expect(toasts).toHaveLength(1);
-        expect(toasts[0].textContent).toContain("Warning");
+        expect(toasts[0].textContent).toContain("Sign in to save this score.");
         expect(toasts[0].querySelector("svg.icon[data-icon='Warning']")).not.toBeNull();
     });
 
@@ -66,12 +80,12 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showError("Error");
+            void NotificationCenter.showError({ key: "notice.noEditPermission" });
         });
 
         const toasts = container.querySelectorAll(".toast");
         expect(toasts).toHaveLength(1);
-        expect(toasts[0].textContent).toContain("Error");
+        expect(toasts[0].textContent).toContain("You do not have permission to edit this score.");
         expect(toasts[0].querySelector("svg.icon[data-icon='Error']")).not.toBeNull();
     });
 
@@ -79,7 +93,7 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showInfo("Close me");
+            void NotificationCenter.showInfo({ key: "notice.scoreUrlCopied" });
         });
 
         let toasts = container.querySelectorAll(".toast");
@@ -105,13 +119,13 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showInfo("1st");
+            void NotificationCenter.showInfo(namedNotice("1st"));
         });
         await act(() => {
-            void NotificationCenter.showInfo("2nd");
+            void NotificationCenter.showInfo(namedNotice("2nd"));
         });
         await act(() => {
-            void NotificationCenter.showInfo("3rd");
+            void NotificationCenter.showInfo(namedNotice("3rd"));
         });
 
         // Trigger transitionend on each toast to move them from adding → normal.
@@ -122,7 +136,7 @@ describe("NotificationCenter", { concurrent: false }, () => {
         }
 
         await act(() => {
-            void NotificationCenter.showInfo("4th");
+            void NotificationCenter.showInfo(namedNotice("4th"));
         });
 
         const toasts = container.querySelectorAll(".toast");
@@ -135,14 +149,14 @@ describe("NotificationCenter", { concurrent: false }, () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showInfo("Auto-hide");
+            void NotificationCenter.showInfo({ key: "notice.scoreSaved" });
         });
 
         // Move past the adding state.
         const toast = container.querySelector(".toast")!;
         toast.classList.remove("adding");
 
-        expect(container.textContent).toContain("Auto-hide");
+        expect(container.textContent).toContain("Score saved.");
 
         await act(() => {
             vi.advanceTimersByTime(6000);
@@ -156,14 +170,26 @@ describe("NotificationCenter", { concurrent: false }, () => {
         });
 
         expect(container.querySelectorAll(".toast")).toHaveLength(0);
-        expect(container.textContent).not.toContain("Auto-hide");
+        expect(container.textContent).not.toContain("Score saved.");
+    });
+
+    it("shows a notice in the language the app switched to", async () => {
+        Messages.setLanguage(Language.German);
+
+        const { container } = render(renderNotificationCenter());
+
+        await act(() => {
+            void NotificationCenter.showInfo({ key: "notice.scoreSaved" });
+        });
+
+        expect(container.querySelector(".toast")?.textContent).toContain("Partitur gespeichert.");
     });
 
     it("keeps error toasts visible beyond the info timeout", async () => {
         const { container } = render(renderNotificationCenter());
 
         await act(() => {
-            void NotificationCenter.showError("Persistent");
+            void NotificationCenter.showError({ key: "notice.saveUnreachable" });
         });
 
         // Move past the adding state.
@@ -175,6 +201,6 @@ describe("NotificationCenter", { concurrent: false }, () => {
         });
 
         expect(container.querySelectorAll(".toast")).toHaveLength(1);
-        expect(container.textContent).toContain("Persistent");
+        expect(container.textContent).toContain("Save failed");
     });
 });

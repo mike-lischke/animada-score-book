@@ -69,7 +69,7 @@ Das Betreten des edit mode sperrt die Partitur (englisch: score) für 30 Minuten
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | Security-Header    | Nur `X-Content-Type-Options: nosniff` auf statischen Dateien; kein CSP, HSTS, `X-Frame-Options` oder `Referrer-Policy`      |
 | CSRF-Schutz        | Keine Token; die API authentifiziert sich mit dem `Authorization`-Header, und das Refresh-Cookie ist `SameSite=Lax`         |
-| Audit              | `login_audit` zeichnet Anmeldungen, Gruppen-Logins, Erneuerungen und Abmeldungen auf, aber nichts in der Anwendung liest es |
+| Audit              | Keine Anmeldeereignisse oder IP-Adressen werden gespeichert; pro Benutzer bleibt nur der Zeitpunkt der letzten Anmeldung oder Sitzungserneuerung |
 | Sitzungsverwaltung | Keine Ansicht aktiver Sitzungen, keine Möglichkeit, eine einzelne Sitzung zu beenden                                        |
 | Passwortwechsel    | Nur über `Reset Password` durch einen Administrator                                                                         |
 | Health-Endpunkt    | `api?action=health` antwortet ohne Sitzung und nennt Engine, Host, Port und Datenbank                                       |

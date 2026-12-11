@@ -12,7 +12,7 @@ import { SetListAccess } from "../../src/server/SetListAccess.js";
 import { TagFilter, TagFilterProblem } from "../../src/server/TagFilter.js";
 import { testPortableId } from "../portable-id.js";
 import {
-    FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, globalTagId, memberGroupId, memberTagId,
+    FakeSetListDatabase, adminUserId, foreignGroupId, foreignUserId, vocabularyTagId, memberGroupId, memberTagId,
     memberUserId, ownerUserId, unknownTagId,
 } from "./set-list-fake-database.js";
 
@@ -120,10 +120,11 @@ describe("tag filter — matching scores", () => {
 });
 
 describe("tag filter — usable tags", () => {
-    it("accepts a global tag for a signed-in user", async () => {
+    it("accepts a tag of the shared vocabulary for a signed-in user", async () => {
         const { auth } = setup();
 
-        expect(await TagFilter.problem(auth, callerOf(memberUserId), [{ tags: [globalTagId] }])).toBeUndefined();
+        expect(await TagFilter.problem(auth, callerOf(memberUserId), [{ tags: [vocabularyTagId] }]))
+            .toBeUndefined();
     });
 
     it("accepts a group tag for a member of that group", async () => {
@@ -158,7 +159,7 @@ describe("tag filter — usable tags", () => {
     it("rejects every tag for a visitor", async () => {
         const { auth } = setup();
 
-        const problem = await TagFilter.problem(auth, undefined, [{ tags: [globalTagId] }]);
+        const problem = await TagFilter.problem(auth, undefined, [{ tags: [vocabularyTagId] }]);
 
         expect(problem).toBe(TagFilterProblem.NotUsable);
     });

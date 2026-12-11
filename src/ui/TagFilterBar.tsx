@@ -13,6 +13,7 @@ import { TagInput, type ITag, type ITagCompletion } from "../components/ui/frame
 import { UIIcon } from "../components/ui/framework/UIIcon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
+import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 
 /** One AND group of the filter, with the badges and the title text the selector shows for it. */
@@ -80,10 +81,10 @@ export class TagFilterBar extends UIComponent<ITagFilterBarProperties> {
         // filters are explained by the list below.
         let count: ComponentChild = undefined;
         if (scoreCount !== undefined) {
-            const caption = scoreCount === 1 ? "1 score" : `${scoreCount} scores`;
+            const caption = Messages.format("filter.scoreCount", { count: scoreCount });
             count = <Label className="score-filter-count" caption={caption} />;
         } else if (countLoading) {
-            count = <Label className="score-filter-count" caption="Loading…" />;
+            count = <Label className="score-filter-count" caption={Messages.text("common.loading")} />;
         }
 
         const active = groups.some((group) => {
@@ -93,10 +94,11 @@ export class TagFilterBar extends UIComponent<ITagFilterBarProperties> {
         let reset: ComponentChild = undefined;
         if (hasFilter || active) {
             reset = (
-                <Button id="scoreFilterReset" className="score-filter-reset" plain={true} title="Reset the filter"
+                <Button id="scoreFilterReset" className="score-filter-reset" plain={true}
+                    title={Messages.text("filter.reset")}
                     onClick={onReset}>
                     <Icon src={UIIcon.ClearAll} />
-                    <span>Reset</span>
+                    <span>{Messages.text("action.reset")}</span>
                 </Button>
             );
         }
@@ -145,7 +147,7 @@ export class TagFilterBar extends UIComponent<ITagFilterBarProperties> {
                 picker
                 inline
                 searchText={group.text}
-                placeholder="Type a filter string"
+                placeholder={Messages.text("filter.placeholder")}
                 onAdd={(completion) => {
                     if (completion.tagId !== undefined) {
                         onAddTag(index, completion.tagId);
@@ -171,14 +173,14 @@ export class TagFilterBar extends UIComponent<ITagFilterBarProperties> {
                     {selector}
                     <Container className="score-filter-row-actions du-join" orientation={Orientation.LeftToRight}>
                         <Button className="score-filter-group-add du-join-item" imageOnly disabled={!carriesCondition}
-                            title="Add a further tag group"
+                            title={Messages.text("filter.addGroup")}
                             onClick={() => {
                                 onAddGroup(index);
                             }}>
                             <Icon src={UIIcon.Add} />
                         </Button>
                         <Button className="score-filter-group-remove du-join-item" imageOnly disabled={!canRemove}
-                            title="Remove this filter" onClick={() => {
+                            title={Messages.text("filter.remove")} onClick={() => {
                                 onRemoveGroup(index);
                             }}>
                             <Icon src={UIIcon.HorizontalRule} />

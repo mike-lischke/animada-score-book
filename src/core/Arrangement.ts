@@ -4,6 +4,7 @@
  */
 
 import { MeasureLayout } from "./MeasureLayout.js";
+import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import { RangeArticulations } from "./RangeArticulations.js";
 import { requisitions } from "../supplement/Requisitions.js";
@@ -38,7 +39,7 @@ export class Arrangement implements ISbDmArrangement {
     public scoreId: PortableId | undefined;
 
     /** All tracks in display order for the arrangement. */
-    public readonly tracks: ISbDmTrack[] = [];
+    public readonly tracks: Track[] = [];
 
     public timeParams!: ISbDmTimeParams;
 
@@ -178,7 +179,7 @@ export class Arrangement implements ISbDmArrangement {
      * @param id Optional explicit track id; if omitted a new id is generated.
      * @returns The newly created track.
      */
-    public addTrack(instrument: ISbDmInstrument, id?: number): ISbDmTrack {
+    public addTrack(instrument: ISbDmInstrument, id?: number): Track {
         const index = this.tracks.findIndex((track) => {
             return track.instrument.displayOrder > instrument.displayOrder;
         });
@@ -200,7 +201,9 @@ export class Arrangement implements ISbDmArrangement {
      * @returns True if the track was found and removed; throws otherwise.
      */
     public removeTrack(trackToRemove: ISbDmTrack): boolean {
-        const index = this.tracks.indexOf(trackToRemove);
+        const index = this.tracks.findIndex((track) => {
+            return track === trackToRemove;
+        });
         if (index !== -1) {
             this.tracks.splice(index, 1);
             this.rangeArticulations.removeTrack(trackToRemove.id);
@@ -218,8 +221,10 @@ export class Arrangement implements ISbDmArrangement {
      * @param trackToDuplicate The track to duplicate.
      * @returns The newly created duplicate track.
      */
-    public duplicateTrack(trackToDuplicate: ISbDmTrack): ISbDmTrack {
-        const index = this.tracks.indexOf(trackToDuplicate);
+    public duplicateTrack(trackToDuplicate: ISbDmTrack): Track {
+        const index = this.tracks.findIndex((track) => {
+            return track === trackToDuplicate;
+        });
         if (index === -1) {
             throw new Error(`Track not found for duplication. id: ${trackToDuplicate.id}`);
         }
@@ -271,9 +276,8 @@ export class Arrangement implements ISbDmArrangement {
 
         for (const track of this.tracks) {
             const source = copyContent ? track.measures[sourceIndex] : undefined;
-            const concreteTrack = track as Track;
             for (let i = 0; i < count; i++) {
-                concreteTrack.insertMeasure(atIndex + i, source);
+                track.insertMeasure(atIndex + i, source);
             }
         }
 
@@ -321,7 +325,7 @@ export class Arrangement implements ISbDmArrangement {
         }
 
         for (const track of this.tracks) {
-            (track as Track).deleteMeasure(barNumber - 1);
+            track.deleteMeasure(barNumber - 1);
         }
 
         // The removed bar takes the markings anchored inside it; the following bars move their anchors left.
@@ -345,7 +349,7 @@ export class Arrangement implements ISbDmArrangement {
         this.rangeArticulations.dropInBar(barNumber);
 
         for (const track of this.tracks) {
-            (track as Track).clearMeasure(barNumber - 1);
+            track.clearMeasure(barNumber - 1);
             void requisitions.execute("trackChanged", track.id);
         }
     }
@@ -357,7 +361,7 @@ export class Arrangement implements ISbDmArrangement {
      */
     public duplicateBar(barNumber: number): void {
         for (const track of this.tracks) {
-            (track as Track).duplicateMeasure(barNumber - 1);
+            track.duplicateMeasure(barNumber - 1);
         }
 
         // The copy takes the markings fully inside the bar it repeats, and the following bars move right.
@@ -384,10 +388,10 @@ export class Arrangement implements ISbDmArrangement {
     /**
      * Current arrangement title.
      *
-     * @returns The title string, defaulting to "Untitled Arrangement" if not set.
+     * @returns The title string, defaulting to the untitled name of the catalog if not set.
      */
     public get title() {
-        return this.titleString ?? "Untitled Arrangement";
+        return this.titleString ?? Messages.text("common.untitledScore");
     }
 
     /**
@@ -404,13 +408,13 @@ export class Arrangement implements ISbDmArrangement {
         // same TPs. However, applying the full snapshot is required for Undo/Redo.
         this.applyTimeParams(arrangementSnapshot);
 
-        this.title = arrangementSnapshot.title ?? "Untitled Arrangement";
+        this.title = arrangementSnapshot.title ?? Messages.text("common.untitledScore");
         this.scoreId = arrangementSnapshot.scoreId;
 
         // Rebuild the track list in snapshot order. Reusing addTrack here would re-sort by instrument
         // displayOrder, which is unstable when several tracks share the same instrument — a restored
         // (undone) track would then land at the end instead of its previous position.
-        const restoredTracks: ISbDmTrack[] = [];
+        const restoredTracks: Track[] = [];
         const restoredIds = new Set<number>();
 
         for (const trackSnapshot of arrangementSnapshot.tracks) {
@@ -430,7 +434,7 @@ export class Arrangement implements ISbDmArrangement {
             const track = existingTrack ?? new Track(this, instrument, storedId);
 
             restoredIds.add(track.id);
-            this.applyTrackSnapshot(track as Track, trackSnapshot);
+            this.applyTrackSnapshot(track, trackSnapshot);
             restoredTracks.push(track);
         }
 

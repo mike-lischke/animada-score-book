@@ -15,6 +15,7 @@ Alles in der Anwendung ist um eine bateria herum gebaut. Eine Partitur (englisch
 | Eine Partitur drucken oder als PDF speichern                            | [Drucken, PDF und MP3-Export](../using/printing-and-export.md)                        |
 | Die Wiedergabe als MP3-Datei exportieren                                | [Drucken, PDF und MP3-Export](../using/printing-and-export.md)                        |
 | Benutzer, Gruppen und Zugriffe administrieren                           | [Benutzer, Gruppen und Berechtigungen](../administration/users-groups-permissions.md) |
+| Die Sprache der Oberfläche wechseln                                     | [Eine Partitur lesen](../using/presentation.md#sprache-der-oberfläche)                |
 
 ## Die Bausteine
 
@@ -57,8 +58,8 @@ Animada Score Book hat zwei Speicherorte, und der Unterschied ist wichtig, wenn 
 - **Das Backend und seine Datenbank** halten die Partiturbibliothek, die Benutzerkonten, die Gruppen und die
   Berechtigungen. Derselbe Prozess liefert auch die Anwendung selbst aus, einschließlich der Musikfonts und der
   Klangsamples.
-- **Dein Browser** hält die aktuelle Partitur und deine persönlichen Einstellungen, etwa die gewählte Ansicht, den
-  Musikfont, das Farbschema und den Zoom. Eine geöffnete Partitur übersteht ein Neuladen wegen dieser Kopie, aber sie ist
+- **Dein Browser** hält die aktuelle Partitur und deine persönlichen Einstellungen, etwa die gewählte Ansicht, die
+  Sprache der Oberfläche, den Musikfont, das Farbschema und den Zoom. Eine geöffnete Partitur übersteht ein Neuladen wegen dieser Kopie, aber sie ist
   nicht die Kopie auf dem Server und auf keinem anderen Gerät verfügbar.
 
 Ein Speichern über `Save Score` schreibt die Partitur ins Backend, was Schreibzugriff auf diese Partitur erfordert. Ohne Schreibzugriff kannst du die Partitur trotzdem lesen und abspielen, und deine lokale Kopie behält deine eigenen Änderungen, ohne sie zu veröffentlichen.

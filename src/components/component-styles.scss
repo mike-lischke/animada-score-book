@@ -14,24 +14,6 @@
     border-left: var(--color-base-content) dotted 1px;
 }
 
-#undoRedoControls .button {
-    padding: 4px;
-}
-
-#popover-slider-popover::after {
-    content: "";
-    position: absolute;
-    top: -5px;
-    left: 50%;
-    transform: translateX(-50%) rotate(45deg);
-
-    width: 10px;
-    height: 10px;
-    border-top: 1px solid var(--color-base-300);
-    border-left: 1px solid var(--color-base-300);
-    background-color: var(--color-base-100);
-}
-
 /* The play control is the bar's primary action: an inverted pill that names itself, like the mockup. */
 #arrangementPlayControls .play-stop-button {
     gap: 6px;
@@ -61,30 +43,12 @@
     }
 }
 
-#pauseButton {
-    height: 36px;
-    width: 36px;
-    padding: 0;
-    border-radius: 50%;
-    background-color: var(--color-base-100);
-
-    &:not(:disabled):hover {
-        border-color: var(--color-primary);
-        background: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
-    }
-}
-
 .noteStyleButton {
     border: 1px solid color-mix(in srgb, var(--color-base-content) 30%, transparent);
 }
 
 .play-stop-label {
     white-space: nowrap;
-}
-
-#pauseButton svg {
-    height: 36px;
-    width: 36px;
 }
 
 .undoRedoGroup {
@@ -306,13 +270,6 @@
     }
 }
 
-/* A symbol that fills the icon box in both sides reads larger than the marks next to it, so it states the side
- * the ink is scaled to itself: what is left over is the margin the hand-drawn icons have. The dynamic `f` is
- * taller than it is wide, so its side is what lands on whole pixels. */
-.forteButton .score-symbol-icon {
-    --icon-ink-spaces: 1.6;
-}
-
 /* The value icons are drawn in the button's own ink: the outline states the value and the segment filled from
    its apex the share of a whole it stands for. */
 .note-length-button,
@@ -356,17 +313,6 @@
 #volumeSlider {
     margin: 0;
     flex: 0 0 auto;
-}
-
-.softButton {
-    border: 1px solid var(--color-base-100);
-    background-image: linear-gradient(145deg, var(--color-base-200), var(--color-base-100));
-}
-
-.note-width {
-    flex-basis: var(--note-height);
-    flex-grow: 1;
-    flex-shrink: 0;
 }
 
 /* The focus switch of a measure: it hangs in the column's head room and states whether playback runs the bar. */
@@ -1213,19 +1159,6 @@
     }
 }
 
-.polyrhythm-viewer .polyrhythm-decoration {
-    position: absolute;
-    width: calc(100% - 2 * 1.5pt);
-    height: var(--note-height);
-    pointer-events: none;
-    box-shadow: inset 0 0 10pt 1pt var(--color-warning);
-}
-
-.polyrhythm-viewer .polyrhythm-notes-wrapper {
-    display: flex;
-    width: 100%;
-}
-
 /* Keeps the scrollable width of the staff view stable while only a window of measures is rendered. */
 .staff-measure-spacer {
     flex: 0 0 auto;
@@ -1354,16 +1287,6 @@
     justify-content: flex-start;
 }
 
-.staff-prefix-middle-line {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    border-top: var(--staff-line-thickness, 1px) solid var(--staff-line-colour);
-    transform: translateY(-50%);
-    z-index: -1;
-}
-
 .staff-prefix-clef {
     display: flex;
     align-items: center;
@@ -1399,18 +1322,7 @@
     margin: 0;
 }
 
-/* One track's note row within a bar column. */
-.bar-track-row {
-    position: relative;
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-    margin: 0;
-}
-
 .staff-note-viewer {
-    --staff-note-prefix-width: 58px;
-
     /* Distance from the row's middle to the line notes are drawn on, stated by the row geometry; the space
        above it holds stems, beams and tuplet brackets. */
     --staff-centre: 0px;
@@ -1496,39 +1408,6 @@
     width: var(--stem-thickness, 2px);
     height: calc(var(--stem-tip, 35px) - var(--stem-anchor-y));
     background: var(--color-base-content);
-}
-
-.staff-note-viewer-prefix {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: var(--staff-note-prefix-width);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: var(--color-base-300);
-    pointer-events: none;
-}
-
-.staff-note-viewer-time-signature {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    font-family: "Petaluma Script", serif;
-    font-size: 16px;
-    font-weight: 400;
-    padding-top: 2px;
-}
-
-.staff-note-viewer-time-signature .top,
-.staff-note-viewer-time-signature .bottom {
-    display: block;
-    background: var(--color-base-100);
-    padding: 0 1px;
 }
 
 /* The barline at the edge of a track piece, drawn from the symbol catalogue. It joins the outer staff lines, so
@@ -2061,32 +1940,6 @@
     }
 }
 
-/* Polyrhythm fragment: an absolutely-positioned slice of a polyrhythm within a bar */
-.polyrhythm-fragment {
-    position: absolute;
-    padding-left: calc(1.5pt + 4px);
-}
-
-.polyrhythm-fragment .polyrhythm-decoration {
-    position: absolute;
-    width: calc(100% - 2 * 1.5pt);
-    height: var(--note-height);
-    pointer-events: none;
-}
-
-.polyrhythm-fragment.frag-full .polyrhythm-decoration {
-    box-shadow: inset 0 0 10pt 1pt var(--color-warning);
-}
-
-.polyrhythm-fragment .polyrhythm-notes-wrapper {
-    display: flex;
-    width: 100%;
-}
-
-.polyrhythm-fragment .note-viewer {
-    flex-shrink: 1;
-}
-
 .note-viewer {
     height: var(--note-height);
     text-align: center;
@@ -2322,17 +2175,9 @@ body.range-articulation-mode #toolsBarHost * {
  * border or grid `gap`, since `gap` is included in the spanned width.
  */
 
-.note-viewer:active .hold-detector {
-    opacity: 30%;
-}
-
 .note-viewer * {
     -webkit-user-select: none;
     user-select: none;
-}
-
-.polyrhythm-viewer .note-viewer {
-    flex-shrink: 1;
 }
 
 .note-details-viewer {
@@ -2341,15 +2186,6 @@ body.range-articulation-mode #toolsBarHost * {
     display: flex;
     justify-content: center;
     align-items: center;
-}
-
-/* Polyrhythm notes: anchor symbols to the left edge of their flex cell so the i-th note's
-   on-screen position matches its actual time position (i/N of the pulse), rather than the
-   cell's center. With centered symbols the first note appeared delayed relative to playback
-   — most visible at low BPMs — because each note sat in the middle of its 1/N subdivision. */
-.polyrhythm-fragment .note-details-viewer,
-.polyrhythm-viewer .note-details-viewer {
-    justify-content: flex-start;
 }
 
 .note-details-viewer .note-style-symbol {
@@ -2363,33 +2199,6 @@ body.range-articulation-mode #toolsBarHost * {
 
 .note-details-viewer .small {
     mask-size: contain;
-}
-
-.button.trackEditButton {
-    margin: 8px;
-    padding: 8px;
-    flex-direction: column;
-    align-items: center;
-    width: 80px;
-    height: 80px;
-    border-radius: 16px;
-    border: 1px solid var(--color-base-200);
-}
-
-.trackEditButton.inner {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    border: 1px dashed var(--color-base-200);
-    color: var(--color-base-200);
-    position: relative;
-}
-
-.trackEditButton.inner > .icon {
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    position: absolute;
 }
 
 /*
@@ -2416,41 +2225,11 @@ body.range-articulation-mode #toolsBarHost * {
     }
 }
 
-.form-row-stacked {
-    gap: 6px;
-}
-
-.form-row-stacked > .form-row-label {
-    margin-right: 0;
-}
-
-.form-row-values {
-    margin-left: 4px;
-}
-
 .form-row-label {
     font-size: 13px;
     color: var(--color-base-content);
     margin-right: 16px;
     min-width: 100px;
-}
-
-.form-row-actions {
-    gap: 8px;
-}
-
-.form-row-heading {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--color-base-content);
-    margin-right: 16px;
-}
-
-.form-row-add-button {
-    min-height: 24px;
-    height: 24px;
-    width: 24px;
-    padding: 0;
 }
 
 /* Dropdown popup — macOS-style with transparency and blur. */
@@ -2488,20 +2267,12 @@ body.range-articulation-mode #toolsBarHost * {
     }
 }
 
-/* Focused inputs inside form rows get the main background so they don't look disabled. */
-.form-row input:focus,
+/* Focused inputs inside form rows get the main background so they don't look disabled. The selection controls draw
+   their own face and keep their checked fill, so they are left out. */
+.form-row input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus,
 .form-row textarea:focus,
 .form-row select:focus {
     background-color: var(--color-base-100);
-}
-
-.settings-section-title {
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
-    margin: 12px 4px 4px 4px;
 }
 
 /* Full-page fallback of the ErrorBoundary. It replaces the app shell, so it centers its panel itself. */

@@ -5,13 +5,14 @@
 
 import { cleanup, fireEvent, render, waitFor, type RenderResult } from "@testing-library/preact";
 import { createRef, type FunctionComponent } from "preact";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     NewScoreDialog, type INewScoreResult, type INewScoreShowOptions
 } from "../../src/components/ui/composites/NewScoreDialog.js";
 import type { ISelectionDialogItem } from "../../src/components/ui/composites/SelectionDialog.js";
 import { DialogResponseClosure } from "../../src/components/ui/framework/Dialog.js";
+import { Device } from "../../src/core/Device.js";
 import { requireCurrent } from "../unit-test-helpers.js";
 import { instrumentIdOf } from "../instrument-ids.js";
 
@@ -32,6 +33,7 @@ describe("NewScoreDialog", { concurrent: false }, () => {
         renderResult?.unmount();
         cleanup();
         renderResult = null;
+        vi.restoreAllMocks();
     });
 
     const renderDialog = (): NewScoreDialog => {
@@ -68,6 +70,38 @@ describe("NewScoreDialog", { concurrent: false }, () => {
 
         fireEvent.click(document.body.querySelector("#cancel")!);
         await expect(promise).resolves.toMatchObject({ closure: DialogResponseClosure.Cancel });
+    });
+
+    it("puts the cursor into the title field when it opens on a desktop", async () => {
+        const dialog = renderDialog();
+        const promise = show(dialog);
+
+        await waitFor(() => {
+            expect(document.activeElement?.id).toBe("newScoreTitle");
+        });
+
+        fireEvent.click(document.body.querySelector("#cancel")!);
+        await promise;
+    });
+
+    it("keeps the focus off the title field when it opens on a phone", async () => {
+        vi.spyOn(Device, "isMobile", "get").mockReturnValue(true);
+
+        const dialog = renderDialog();
+        const promise = show(dialog);
+
+        const dialogElement = await waitFor(() => {
+            const element = document.body.querySelector<HTMLElement>(".dialog");
+            expect(element).toBeTruthy();
+
+            return element!;
+        });
+
+        expect(document.activeElement).toBe(dialogElement);
+        expect(document.body.querySelector("#newScoreTitle")).not.toBe(document.activeElement);
+
+        fireEvent.click(document.body.querySelector("#cancel")!);
+        await promise;
     });
 
     it("returns the entered values and remaining instruments on accept", async () => {

@@ -22,9 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    # Each browser project gets a runner of its own. Both projects used to share two workers on one runner, so every
+    # test waited for the other project; separate runners halve the wall-clock time and keep the two browsers from
+    # competing for the same CPU cores. WebKit boots a page more than three times slower than Chromium, so it uses the
+    # four cores of its runner as workers while Chromium needs only two.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium
+            workers: 2
+          - project: webkit
+            workers: 4
+
     container:
       # Must match the @playwright/test version in package.json.
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
 
     services:
       mysql:
@@ -61,13 +74,13 @@ jobs:
           DB_USER: root
           DB_PASSWORD: localRoot#123
           DB_PORT: "3306"
-        run: npm run test:e2e
+        run: npm run test:e2e -- --project=${{ matrix.project }} --workers=${{ matrix.workers }}
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
@@ -76,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.project }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

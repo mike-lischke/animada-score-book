@@ -55,7 +55,10 @@ describe("ErrorBoundary", { concurrent: false }, () => {
             const attempts = Child.mock.calls.length;
 
             expect(result.getByRole("alert")).toBeDefined();
-            expect(execute).toHaveBeenCalledExactlyOnceWith("showError", message);
+            expect(execute).toHaveBeenCalledExactlyOnceWith("showError", {
+                key: "notice.unexpectedError",
+                params: { detail: message },
+            });
 
             result.rerender(<ErrorBoundary><Child /></ErrorBoundary>);
 

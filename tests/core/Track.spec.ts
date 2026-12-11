@@ -61,7 +61,7 @@ describe("Track", () => {
 
         const arrangement = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]).arrangement;
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         expect(track.measures).toHaveLength(2);
         const [firstMeasure, secondMeasure] = track.measures;
@@ -139,7 +139,7 @@ describe("Track", () => {
         // Mark the polyrhythm's three sub-notes as sounding by modifying the result post-migration:
         // the migrator emits one event per polyrhythm note; we then set their noteStyle directly.
         const arrangement = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]).arrangement;
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const stepsPerBar = 16;
         const polyrhythmEventIndices = track.measures[0].events
@@ -201,7 +201,7 @@ describe("Track", () => {
 
         const arrangement = ArrangementMigrator.migrateToArrangement(snapshot, [instrument]).arrangement;
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[0].subdivisions.push({ startIndex: 0, actual: 3, normal: 2, isTuplet: true });
 

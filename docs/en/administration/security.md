@@ -62,7 +62,7 @@ Entering edit mode locks the score for 30 minutes, without a heartbeat. The lock
 | ------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Security headers   | Only `X-Content-Type-Options: nosniff` on static files; no CSP, HSTS, `X-Frame-Options`, or `Referrer-Policy` |
 | CSRF protection    | No tokens; the API authenticates with the `Authorization` header, and the refresh cookie is `SameSite=Lax`    |
-| Audit              | `login_audit` records logins, group logins, refreshes, and logouts, but nothing in the application reads it   |
+| Audit              | No login events or IP addresses are retained; user accounts store only the time of the latest sign-in or session refresh |
 | Session management | No view of active sessions, no way to end a single session                                                    |
 | Password change    | Only through `Reset Password` by an administrator                                                             |
 | Health endpoint    | `api?action=health` answers without a session and names the engine, host, port, and database                  |

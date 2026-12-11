@@ -7,6 +7,7 @@ import { createRef, type ComponentChild, type RefObject } from "preact";
 
 import { escapeStack } from "../../../supplement/EscapeStack.js";
 import { requisitions } from "../../../supplement/Requisitions.js";
+import { Messages, type INotice } from "../../../i18n/Messages.js";
 import { Button } from "../framework/Button.js";
 import { UIIcon } from "../framework/UIIcon.js";
 import { Container } from "../framework/Container.js";
@@ -26,8 +27,8 @@ export interface INotification {
     /** The type of message to show. */
     type: NotificationType;
 
-    /** The text of the message. */
-    text: string;
+    /** The message to show, kept as a key so it follows a language switch. */
+    notice: INotice;
 
     /**
      * A value in milliseconds after which the message toast is removed. Only valid for message types other than
@@ -117,24 +118,24 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
         };
     }
 
-    public static showInfo(text: string): Promise<string | undefined> {
+    public static showInfo(notice: INotice): Promise<string | undefined> {
         return singleton.current!.showNotification({
             type: NotificationType.Information,
-            text,
+            notice,
         });
     }
 
-    public static showWarning(text: string): Promise<string | undefined> {
+    public static showWarning(notice: INotice): Promise<string | undefined> {
         return singleton.current!.showNotification({
             type: NotificationType.Warning,
-            text,
+            notice,
         });
     }
 
-    public static showError(text: string): Promise<string | undefined> {
+    public static showError(notice: INotice): Promise<string | undefined> {
         return singleton.current!.showNotification({
             type: NotificationType.Error,
-            text,
+            notice,
         });
     }
 
@@ -279,6 +280,8 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                 );
             }) ?? [];
 
+            const text = Messages.format(details.notice.key, details.notice.params ?? {});
+
             return (
                 <Container
                     key={toast.id}
@@ -292,7 +295,7 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                         crossAlignment={ChildAlignment.Center}
                     >
                         <Icon src={NotificationCenter.typeToIconMap.get(details.type)} />
-                        <Label caption={details.text} wrap />
+                        <Label caption={text} wrap />
                         <Button
                             className="close-button"
                             imageOnly
@@ -322,11 +325,11 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
         }).length;
         let caption: string;
         if (history.length === 0) {
-            caption = "NO NOTIFICATIONS";
+            caption = Messages.text("notifications.none");
         } else if (newlyAdded === 0) {
-            caption = "NO NEW NOTIFICATIONS";
+            caption = Messages.text("notifications.noneNew");
         } else {
-            caption = `${newlyAdded} NEW NOTIFICATION${newlyAdded > 1 ? "S" : ""}`;
+            caption = Messages.format("notifications.newCount", { count: newlyAdded });
         }
 
         const header = (
@@ -338,14 +341,14 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                 <Label caption={caption} />
                 <Button
                     imageOnly
-                    title="Clear All Notifications"
+                    title={Messages.text("notifications.clearAll")}
                     onClick={this.clearHistory}
                 >
                     <Icon className="actionIcon" src={UIIcon.ClearAll} />
                 </Button>
                 <Button
                     imageOnly
-                    title="Toggle Do Not Disturb Mode"
+                    title={Messages.text("notifications.toggleDnd")}
                     onClick={this.toggleSilentMode}
                 >
                     <Icon className="actionIcon" src={UIIcon.BellSlash} />
@@ -353,7 +356,7 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                 <Button
                     imageOnly
                     onClick={this.toggleHistory}
-                    title="Hide Notifications (Escape)"
+                    title={Messages.text("notifications.hide")}
                 >
                     <Icon className="actionIcon" src={UIIcon.ChevronDown} />
                 </Button>
@@ -382,6 +385,8 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                 );
             }) ?? [];
 
+            const text = Messages.format(details.notice.key, details.notice.params ?? {});
+
             return (
                 <Container
                     key={toast.id}
@@ -393,7 +398,7 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
                         orientation={Orientation.LeftToRight}
                     >
                         <Icon src={NotificationCenter.typeToIconMap.get(details.type)} />
-                        <Label caption={details.text} wrap />
+                        <Label caption={text} wrap />
                         <Button
                             className="close-button"
                             imageOnly
@@ -636,28 +641,28 @@ export class NotificationCenter extends UIComponent<ICommonUIProperties, INotifi
         });
     }
 
-    private handleShowInfo = (text: string): Promise<boolean> => {
+    private handleShowInfo = (notice: INotice): Promise<boolean> => {
         void this.showNotification({
             type: NotificationType.Information,
-            text,
+            notice,
         });
 
         return Promise.resolve(true);
     };
 
-    private handleShowWarning = (text: string): Promise<boolean> => {
+    private handleShowWarning = (notice: INotice): Promise<boolean> => {
         void this.showNotification({
             type: NotificationType.Warning,
-            text,
+            notice,
         });
 
         return Promise.resolve(true);
     };
 
-    private handleShowError = (text: string): Promise<boolean> => {
+    private handleShowError = (notice: INotice): Promise<boolean> => {
         void this.showNotification({
             type: NotificationType.Error,
-            text,
+            notice,
         });
 
         return Promise.resolve(true);

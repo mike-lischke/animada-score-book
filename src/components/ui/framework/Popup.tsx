@@ -5,6 +5,7 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Device } from "../../../core/Device.js";
 import { Container } from "./Container.js";
 import {
     Portal, PortalCloseReason, type IPortalOptions, type IPortalProperties,
@@ -559,10 +560,16 @@ export class Popup extends UIComponent<IPopupProperties, IPopupState> {
             return;
         }
 
-        const focusTarget = popup.querySelector<HTMLElement>(
+        const candidates = popup.querySelectorAll<HTMLElement>(
             "[autofocus], button:not(:disabled), input:not(:disabled), select:not(:disabled), "
             + "textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])",
         );
+
+        // A phone would raise its on-screen keyboard for a field, so the first element that may take the focus
+        // without a tap is used; on a desktop that is always the first focusable element.
+        const focusTarget = Array.from(candidates).find((element) => {
+            return Device.allowsAutomaticFocus(element);
+        });
 
         // A popup without a focusable element keeps the focus where it was. Focusing the popup box itself would only
         // paint a focus ring around the whole surface, which says nothing about what the user can operate.

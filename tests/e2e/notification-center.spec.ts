@@ -3,47 +3,24 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
+import type { INotice } from "../../src/i18n/Messages.js";
 import { beijaFlorImportPath, expectImportedPolyrhythmSong, routeApi } from "./e2e-test-helpers.js";
 
 /**
- * Calls requisitions.execute("showInfo", text) inside the browser page.
+ * Fires a notification topic inside the browser page.
  *
  * @param page The Playwright page.
- * @param text The notification text.
- * @returns A promise that resolves when the evaluate completes.
- */
-const showInfo = (page: import("@playwright/test").Page, text: string): Promise<void> => {
-    return page.evaluate((t) => {
-        void window.__e2e!.requisitions.execute("showInfo", t);
-    }, text);
-};
-
-/**
- * Calls requisitions.execute("showWarning", text) inside the browser page.
+ * @param topic The notification topic to fire.
+ * @param notice The message the toast shows.
  *
- * @param page The Playwright page.
- * @param text The notification text.
  * @returns A promise that resolves when the evaluate completes.
  */
-const showWarning = (page: import("@playwright/test").Page, text: string): Promise<void> => {
-    return page.evaluate((t) => {
-        void window.__e2e!.requisitions.execute("showWarning", t);
-    }, text);
-};
-
-/**
- * Calls requisitions.execute("showError", text) inside the browser page.
- *
- * @param page The Playwright page.
- * @param text The notification text.
- * @returns A promise that resolves when the evaluate completes.
- */
-const showError = (page: import("@playwright/test").Page, text: string): Promise<void> => {
-    return page.evaluate((t) => {
-        void window.__e2e!.requisitions.execute("showError", t);
-    }, text);
+const showNotice = (page: Page, topic: "showInfo" | "showWarning" | "showError", notice: INotice): Promise<void> => {
+    return page.evaluate(({ t, n }) => {
+        void window.__e2e!.requisitions.execute(t, n);
+    }, { t: topic, n: notice });
 };
 
 test.beforeEach(async ({ page }) => {
@@ -62,11 +39,11 @@ test.describe("NotificationCenter", () => {
         await page.goto(beijaFlorImportPath);
         await expectImportedPolyrhythmSong(page);
 
-        await showInfo(page, "E2E test notification");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
 
         const toast = page.locator(".toast.info");
         await expect(toast).toBeVisible();
-        await expect(toast).toContainText("E2E test notification");
+        await expect(toast).toContainText("Score saved.");
         await expect(toast.locator("svg.icon[data-icon='Info']")).toBeVisible();
     });
 
@@ -74,7 +51,7 @@ test.describe("NotificationCenter", () => {
         await page.goto(beijaFlorImportPath);
         await expectImportedPolyrhythmSong(page);
 
-        await showInfo(page, "Close me via click");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
 
         const toast = page.locator(".toast.info");
         await expect(toast).toBeVisible();
@@ -89,7 +66,7 @@ test.describe("NotificationCenter", () => {
         await page.goto(beijaFlorImportPath);
         await expectImportedPolyrhythmSong(page);
 
-        await showInfo(page, "Close me via Escape");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
 
         const toast = page.locator(".toast.info");
         await expect(toast).toBeVisible();
@@ -105,17 +82,17 @@ test.describe("NotificationCenter", () => {
         await page.goto(beijaFlorImportPath);
         await expectImportedPolyrhythmSong(page);
 
-        await showWarning(page, "E2E warning");
-        await showError(page, "E2E error");
+        await showNotice(page, "showWarning", { key: "notice.entryNotSaved" });
+        await showNotice(page, "showError", { key: "notice.mp3ExportFailed" });
 
         const warningToast = page.locator(".toast.warning");
         await expect(warningToast).toBeVisible();
-        await expect(warningToast).toContainText("E2E warning");
+        await expect(warningToast).toContainText("The entry could not be saved.");
         await expect(warningToast.locator("svg.icon[data-icon='Warning']")).toBeVisible();
 
         const errorToast = page.locator(".toast.error");
         await expect(errorToast).toBeVisible();
-        await expect(errorToast).toContainText("E2E error");
+        await expect(errorToast).toContainText("The MP3 could not be exported.");
         await expect(errorToast.locator("svg.icon[data-icon='Error']")).toBeVisible();
     });
 
@@ -124,7 +101,7 @@ test.describe("NotificationCenter", () => {
         await expectImportedPolyrhythmSong(page);
 
         // Show a notification first so there is content in the history.
-        await showInfo(page, "History test");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
         await expect(page.locator(".toast.info")).toBeVisible();
 
         // Click the notification button while the toast is still visible. Closing a toast
@@ -136,7 +113,7 @@ test.describe("NotificationCenter", () => {
         const nc = page.locator(".notification-center.history");
         await expect(nc).toBeVisible();
         await expect(nc.locator("#historyHeader")).toBeVisible();
-        await expect(nc.locator("#historyContainer .toast")).toContainText("History test");
+        await expect(nc.locator("#historyContainer .toast")).toContainText("Score saved.");
 
         // Close history via Escape.
         await page.keyboard.press("Escape");
@@ -148,7 +125,7 @@ test.describe("NotificationCenter", () => {
         await expectImportedPolyrhythmSong(page);
 
         // Show a notification first (so the history is not empty).
-        await showInfo(page, "Clear test");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
         await expect(page.locator(".toast.info")).toBeVisible();
 
         // Open history while the toast is still visible.
@@ -184,12 +161,12 @@ test.describe("NotificationCenter", () => {
         await expect(bellItem.locator("svg.icon[data-icon^='BellSlash']")).toBeVisible();
 
         // Info notifications should be suppressed in silent mode.
-        await showInfo(page, "Should not appear");
+        await showNotice(page, "showInfo", { key: "notice.scoreSaved" });
         await expect(page.locator(".toast")).toHaveCount(0);
 
         // But they should still land in history.
         await page.locator("#showNotificationHistory").click();
-        await expect(nc.locator("#historyContainer .toast")).toContainText("Should not appear");
+        await expect(nc.locator("#historyContainer .toast")).toContainText("Score saved.");
     });
 
     test("shows error notifications even in silent mode", async ({ page }) => {
@@ -203,10 +180,10 @@ test.describe("NotificationCenter", () => {
         await page.locator("#showNotificationHistory").click();
 
         // Error must bypass silent mode.
-        await showError(page, "Critical error");
+        await showNotice(page, "showError", { key: "notice.mp3ExportFailed" });
 
         const errorToast = page.locator(".toast.error");
         await expect(errorToast).toBeVisible();
-        await expect(errorToast).toContainText("Critical error");
+        await expect(errorToast).toContainText("The MP3 could not be exported.");
     });
 });

@@ -76,7 +76,7 @@ class FakeDatabase implements IDatabaseAdapter {
     ];
 
     /** The tags of the Admins group are shared with World, as the baseline and the seed do it. */
-    public readonly tagShares = [
+    public tagShares: Array<{ entityId: PortableId; groupId: PortableId; }> = [
         { entityId: id(1), groupId: worldGroupId },
         { entityId: id(2), groupId: worldGroupId },
     ];
@@ -84,7 +84,19 @@ class FakeDatabase implements IDatabaseAdapter {
     /** The group grants of scores, as `scoreId:groupId`. */
     public readonly scoreShares = new Set<string>();
 
+    /** The group grants of set lists, which are the audiences their tags carry. */
+    public readonly setListShares: Array<{ entityId: PortableId; groupId: PortableId; }> = [];
+
+    /** The accounts the tag routes resolve owner names from. */
+    public readonly users = [
+        { id: memberUserId, displayName: "Mia", email: "mia@example.com" },
+        { id: adminUserId, displayName: "Ada", email: "ada@example.com" },
+    ];
+
     public readonly scores = [{ id: scoreId, name: "Samba", content: `{"k":[[1,"${caixaId}",[]]]}` }];
+
+    /** The set lists of the installation; tag 4 defines one. */
+    public readonly setLists: Array<{ id: PortableId; tagId: PortableId; revision: number; }> = [];
 
     public readonly assignments = new Set<string>();
 
@@ -166,8 +178,8 @@ class FakeDatabase implements IDatabaseAdapter {
                 id: portableId(params[0]),
                 name: String(params[1]),
                 colorIndex: Number(params[2]),
-                ownerUserId: null,
-                ownerGroupId: params[3] === null ? null : portableId(params[3]),
+                ownerUserId: params[3] === null ? null : portableId(params[3]),
+                ownerGroupId: params[4] === null ? null : portableId(params[4]),
                 instrumentId: null,
             });
         }
@@ -184,6 +196,60 @@ class FakeDatabase implements IDatabaseAdapter {
             this.scoreShares.delete(`${String(params[1])}:${String(params[2])}`);
         }
 
+        if (sql.startsWith("INSERT INTO entity_groups") && params[0] === EntityType.Tag) {
+            const entityId = portableId(params[1]);
+            const groupId = portableId(params[2]);
+            const known = this.tagShares.some((share) => {
+                return share.entityId === entityId && share.groupId === groupId;
+            });
+
+            if (!known) {
+                this.tagShares.push({ entityId, groupId });
+            }
+        }
+
+        if (sql.startsWith("DELETE FROM entity_groups") && params[0] === EntityType.Tag) {
+            const entityId = portableId(params[1]);
+            const groupId = params[2] === undefined ? undefined : portableId(params[2]);
+
+            this.tagShares = this.tagShares.filter((share) => {
+                return share.entityId !== entityId || (groupId !== undefined && share.groupId !== groupId);
+            });
+        }
+
+        if (sql.startsWith("INSERT INTO entity_groups") && params[0] === EntityType.SetList) {
+            const entityId = portableId(params[1]);
+            const groupId = portableId(params[2]);
+            const known = this.setListShares.some((share) => {
+                return share.entityId === entityId && share.groupId === groupId;
+            });
+
+            if (!known) {
+                this.setListShares.push({ entityId, groupId });
+            }
+        }
+
+        if (sql.startsWith("DELETE FROM entity_groups") && params[0] === EntityType.SetList) {
+            const entityId = portableId(params[1]);
+            const groupId = params[2] === undefined ? undefined : portableId(params[2]);
+            const remaining = this.setListShares.filter((share) => {
+                return share.entityId !== entityId || (groupId !== undefined && share.groupId !== groupId);
+            });
+
+            this.setListShares.length = 0;
+            this.setListShares.push(...remaining);
+        }
+
+        if (sql.startsWith("UPDATE set_lists SET revision = revision + 1")) {
+            const list = this.setLists.find((entry) => {
+                return entry.id === portableId(params[0]);
+            });
+
+            if (list !== undefined) {
+                list.revision += 1;
+            }
+        }
+
         if (sql.startsWith("UPDATE tags SET color_index")) {
             const tag = this.tags.find((entry) => {
                 return entry.id === portableId(params[1]);
@@ -195,13 +261,20 @@ class FakeDatabase implements IDatabaseAdapter {
         }
 
         if (sql.startsWith("UPDATE tags SET name")) {
+            // Two forms: a plain rename, and a rename that also moves the tag to another owner.
+            const moving = sql.includes("owner_user_id");
             const tag = this.tags.find((entry) => {
-                return entry.id === portableId(params[2]);
+                return entry.id === portableId(moving ? params[6] : params[2]);
             });
 
             if (tag !== undefined) {
                 tag.name = String(params[0]);
                 tag.colorIndex = Number(params[1]);
+
+                if (moving) {
+                    tag.ownerUserId = params[2] === null ? null : portableId(params[2]);
+                    tag.ownerGroupId = params[3] === null ? null : portableId(params[3]);
+                }
             }
         }
 
@@ -303,6 +376,34 @@ class FakeDatabase implements IDatabaseAdapter {
             });
         }
 
+        if (sql.includes("FROM `groups` WHERE id IN")) {
+            const ids = params.map(portableId);
+
+            return this.groups.filter((entry) => {
+                return ids.includes(entry.id);
+            }).map((entry) => {
+                return { id: entry.id };
+            });
+        }
+
+        if (sql.includes("FROM `groups` WHERE id = ?")) {
+            return this.groups.filter((entry) => {
+                return entry.id === portableId(params[0]);
+            }).map((entry) => {
+                return { id: entry.id };
+            });
+        }
+
+        if (sql.includes("FROM users WHERE id IN")) {
+            const userIds = params.map(portableId);
+
+            return this.users.filter((user) => {
+                return userIds.includes(user.id);
+            }).map((user) => {
+                return { id: user.id, name: user.displayName };
+            });
+        }
+
         if (sql.includes("FROM `groups`")) {
             return this.groups.map((entry) => {
                 return { id: entry.id, name: entry.name };
@@ -331,7 +432,20 @@ class FakeDatabase implements IDatabaseAdapter {
             });
         }
 
+        if (sql.includes("JOIN set_lists l")) {
+            // The mock keeps no two lists of a name in one group, so no audience conflicts with an existing list.
+            return [];
+        }
+
         if (sql.includes("FROM entity_groups")) {
+            if (params[0] === EntityType.SetList) {
+                const entityIds = params.slice(1).map(portableId);
+
+                return this.setListShares.filter((share) => {
+                    return entityIds.length === 0 || entityIds.includes(share.entityId);
+                });
+            }
+
             if (params[0] !== EntityType.Tag) {
                 return [];
             }
@@ -372,6 +486,18 @@ class FakeDatabase implements IDatabaseAdapter {
         if (sql.includes("FROM scores s")) {
             return this.scores.map((score) => {
                 return { id: score.id, name: score.name };
+            });
+        }
+
+        if (sql.includes("FROM set_lists WHERE tag_id = ?")) {
+            return this.setLists.filter((list) => {
+                return list.tagId === portableId(params[0]);
+            });
+        }
+
+        if (sql.includes("FROM set_lists")) {
+            return this.setLists.map((list) => {
+                return { id: list.id, tagId: list.tagId };
             });
         }
 
@@ -687,7 +813,8 @@ describe("tag actions — colour", () => {
         const { database, routes } = setup();
         const { res, captured } = createResponse();
 
-        await routes.handleCreateTag(createRequest({ name: "Ensaio", groupId: memberGroupId }, adminUserId), res);
+        await routes.handleCreateTag(createRequest({ name: "Ensaio", owner: { groupId: memberGroupId } },
+            adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags[4].colorIndex).toBeGreaterThanOrEqual(0);
@@ -699,7 +826,7 @@ describe("tag actions — colour", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: 7 }, adminUserId),
+            createRequest({ name: "Ensaio", owner: { groupId: memberGroupId }, colorIndex: 7 }, adminUserId),
             res,
         );
 
@@ -715,7 +842,8 @@ describe("tag actions — colour", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "Ensaio", groupId: memberGroupId, colorIndex: TagPalette.count }, adminUserId),
+            createRequest({ name: "Ensaio", owner: { groupId: memberGroupId }, colorIndex: TagPalette.count },
+                adminUserId),
             res,
         );
 
@@ -744,13 +872,289 @@ describe("tag actions — colour", () => {
     });
 });
 
+describe("tag actions — sharing", () => {
+    it("shares an owned tag with a group", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(4), sharedGroupIds: [worldGroupId] }, memberUserId), res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.tagShares).toContainEqual({ entityId: id(4), groupId: worldGroupId });
+        expect((captured.body as { tag: { sharedGroupIds?: PortableId[]; }; }).tag.sharedGroupIds).toEqual([
+            worldGroupId,
+        ]);
+    });
+
+    it("replaces the stored audience of a tag", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(1), sharedGroupIds: [memberGroupId] }, adminUserId), res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.tagShares.filter((share) => {
+            return share.entityId === id(1);
+        })).toEqual([{ entityId: id(1), groupId: memberGroupId }]);
+    });
+
+    it("keeps the owner group out of the stored shares, which faces no share row", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(4), sharedGroupIds: [memberGroupId] }, memberUserId), res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.tagShares.filter((share) => {
+            return share.entityId === id(4);
+        })).toEqual([]);
+    });
+
+    it("refuses a share with a group that does not exist", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(4), sharedGroupIds: [id(999)] }, memberUserId), res,
+        );
+
+        expect(captured.status).toBe(400);
+        expect(database.tagShares.filter((share) => {
+            return share.entityId === id(4);
+        })).toEqual([]);
+    });
+
+    it("refuses to share a tag of a scope the caller does not own", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(3), sharedGroupIds: [] }, memberUserId), res);
+
+        expect(captured.status).toBe(403);
+    });
+
+    it("creates a tag with its audience", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleCreateTag(
+            createRequest({ name: "Ensaio", owner: { groupId: memberGroupId }, sharedGroupIds: [worldGroupId] },
+                adminUserId),
+            res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.tagShares).toContainEqual({ entityId: database.tags[4].id, groupId: worldGroupId });
+    });
+
+    it("removes the shares of a deleted tag", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleDeleteTag(createRequest({ id: id(1) }, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(database.tagShares.filter((share) => {
+            return share.entityId === id(1);
+        })).toEqual([]);
+    });
+
+    it("writes the audience of a set-list tag into the grants of its list", async () => {
+        const { database, routes } = setup();
+        database.setLists.push({ id: id(30), tagId: id(4), revision: 1 });
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(4), sharedGroupIds: [memberGroupId] }, adminUserId), res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.setListShares).toEqual([{ entityId: id(30), groupId: memberGroupId }]);
+        expect(database.setLists[0].revision).toBe(2);
+    });
+
+    it("refuses the World group as an audience of a set-list tag", async () => {
+        const { database, routes } = setup();
+        database.setLists.push({ id: id(30), tagId: id(4), revision: 1 });
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(4), sharedGroupIds: [worldGroupId] }, adminUserId), res);
+
+        expect(captured.status).toBe(400);
+        expect(database.setListShares).toEqual([]);
+    });
+
+    it("moves a tag into a group", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(
+            createRequest({ id: id(1), owner: { groupId: memberGroupId } }, adminUserId), res,
+        );
+
+        expect(captured.status).toBe(200);
+        expect(database.tags[0].ownerGroupId).toBe(memberGroupId);
+        expect(database.tags[0].ownerUserId).toBeNull();
+    });
+
+    it("refuses to move a tag into no owner at all", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(4), owner: null }, adminUserId), res);
+
+        expect(captured.status).toBe(400);
+        expect(database.tags[3].ownerGroupId).toBe(memberGroupId);
+    });
+
+    it("moves a tag to the account that edits it", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(1), owner: { userId: adminUserId } }, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(database.tags[0].ownerUserId).toBe(adminUserId);
+        expect(database.tags[0].ownerGroupId).toBeNull();
+    });
+
+    it("refuses an owner change by a caller who is no administrator", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(4), owner: null }, memberUserId), res);
+
+        expect(captured.status).toBe(403);
+        expect(database.tags[3].ownerGroupId).toBe(memberGroupId);
+    });
+
+    it("refuses an owner change for a set-list tag, which belongs to its list", async () => {
+        const { database, routes } = setup();
+        database.tags[3].ownerUserId = adminUserId;
+        database.setLists.push({ id: id(30), tagId: id(4), revision: 1 });
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(4), owner: null }, adminUserId), res);
+
+        expect(captured.status).toBe(409);
+        expect(database.tags[3].ownerUserId).toBe(adminUserId);
+    });
+
+    it("refuses an instrument tag as an owner change", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleUpdateTag(createRequest({ id: id(2), owner: null }, adminUserId), res);
+
+        expect(captured.status).toBe(409);
+        expect(database.tags[1].ownerGroupId).toBe(adminsGroupId);
+    });
+});
+
+describe("tag actions — creating", () => {
+    it("creates a new tag in the account of the caller", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleCreateTag(createRequest({ name: "Ensaio" }, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+        expect(database.tags[4].ownerUserId).toBe(adminUserId);
+        expect(database.tags[4].ownerGroupId).toBeNull();
+    });
+
+    it("refuses a create request that names no owner", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleCreateTag(createRequest({ name: "Ensaio", owner: null }, adminUserId), res);
+
+        expect(captured.status).toBe(400);
+        expect(database.tags).toHaveLength(4);
+    });
+
+    it("refuses another account as the owner of a new tag", async () => {
+        const { database, routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleCreateTag(
+            createRequest({ name: "Ensaio", owner: { userId: memberUserId } }, adminUserId), res,
+        );
+
+        expect(captured.status).toBe(403);
+        expect(database.tags).toHaveLength(4);
+    });
+
+    it("offers the account itself as the first owner scope", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleListTagOwnerScopes(createRequest({}, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+
+        const body = captured.body as { scopes: Array<{ userId?: PortableId; name: string; }>; };
+        expect(body.scopes[0]).toEqual({ userId: adminUserId, name: TagAccess.privateScopeName });
+    });
+});
+
+describe("tag actions — listing", () => {
+    it("reports the audience of a tag the caller may manage only", async () => {
+        const { routes } = setup();
+        const { res, captured } = createResponse();
+
+        await routes.handleListTags(createRequest({}, memberUserId), res);
+
+        expect(captured.status).toBe(200);
+
+        const body = captured.body as { tags: Array<{ id: PortableId; sharedGroupIds?: PortableId[]; }>; };
+        const owned = body.tags.find((tag) => {
+            return tag.id === id(4);
+        });
+        const sharedOnly = body.tags.find((tag) => {
+            return tag.id === id(1);
+        });
+
+        expect(owned?.sharedGroupIds).toEqual([]);
+        expect(sharedOnly?.sharedGroupIds).toBeUndefined();
+    });
+
+    it("reports the account that owns a tag", async () => {
+        const { database, routes } = setup();
+        database.tags[3].ownerGroupId = null;
+        database.tags[3].ownerUserId = adminUserId;
+        const { res, captured } = createResponse();
+
+        await routes.handleListTags(createRequest({}, adminUserId), res);
+
+        expect(captured.status).toBe(200);
+
+        const body = captured.body as {
+            tags: Array<{ id: PortableId; userOwned?: boolean; ownerName?: string; }>;
+        };
+        const owned = body.tags.find((tag) => {
+            return tag.id === id(4);
+        });
+
+        expect(owned?.userOwned).toBe(true);
+        expect(owned?.ownerName).toBe("Ada");
+    });
+});
+
 describe("tag actions — name length", () => {
     it("refuses a new tag whose name is longer than the column holds", async () => {
         const { database, routes } = setup();
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "x".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, adminUserId),
+            createRequest({ name: "x".repeat(TagAccess.maxNameLength + 1), owner: { groupId: memberGroupId } },
+                adminUserId),
             res,
         );
 
@@ -763,7 +1167,7 @@ describe("tag actions — name length", () => {
         const { res, captured } = createResponse();
         const name = "x".repeat(TagAccess.maxNameLength);
 
-        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, adminUserId), res);
+        await routes.handleCreateTag(createRequest({ name, owner: { groupId: memberGroupId } }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags.some((tag) => {
@@ -794,7 +1198,7 @@ describe("tag actions — name length", () => {
 
         expect(name.length).toBeGreaterThan(TagAccess.maxNameLength);
 
-        await routes.handleCreateTag(createRequest({ name, groupId: memberGroupId }, adminUserId), res);
+        await routes.handleCreateTag(createRequest({ name, owner: { groupId: memberGroupId } }, adminUserId), res);
 
         expect(captured.status).toBe(200);
         expect(database.tags.some((tag) => {
@@ -807,7 +1211,8 @@ describe("tag actions — name length", () => {
         const { res, captured } = createResponse();
 
         await routes.handleCreateTag(
-            createRequest({ name: "𝄞".repeat(TagAccess.maxNameLength + 1), groupId: memberGroupId }, adminUserId),
+            createRequest({ name: "𝄞".repeat(TagAccess.maxNameLength + 1), owner: { groupId: memberGroupId } },
+                adminUserId),
             res,
         );
 

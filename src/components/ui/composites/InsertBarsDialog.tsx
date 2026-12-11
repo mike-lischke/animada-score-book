@@ -5,14 +5,15 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Messages } from "../../../i18n/Messages.js";
 import { Semaphore } from "../../../supplement/Semaphore.js";
 import { Button } from "../framework/Button.js";
-import { Checkbox } from "../framework/Checkbox.js";
 import { Container } from "../framework/Container.js";
 import { Dialog, DialogResponseClosure } from "../framework/Dialog.js";
 import { Icon } from "../framework/Icon.js";
 import { Input, type IInputProperties } from "../framework/Input.js";
 import { Label } from "../framework/Label.js";
+import { CheckState, Toggle } from "../framework/Toggle.js";
 import { ChildAlignment, Orientation } from "../framework/ui-types.js";
 import { UIComponent } from "../framework/UIComponent.js";
 import { UIIcon } from "../framework/UIIcon.js";
@@ -62,24 +63,20 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
         return (
             <Dialog
                 ref={this.dialogRef}
-                caption={
-                    <>
-                        <Icon src={UIIcon.Add} />
-                        <Label>Insert Bars</Label>
-                    </>
-                }
+                caption={Messages.text("insertBars.title")}
+                icon={<Icon src={UIIcon.Add} />}
                 actions={[
                     <Button
                         id="accept"
                         key="accept"
-                        caption="Insert"
+                        caption={Messages.text("insertBars.insert")}
                         isDefault
                         onClick={this.handleButtonClick}
                     />,
                     <Button
                         id="cancel"
                         key="cancel"
-                        caption="Cancel"
+                        caption={Messages.text("action.cancel")}
                         onClick={this.handleButtonClick}
                     />,
                 ]}
@@ -95,7 +92,7 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Label caption="Number of bars" style={{ width: "140px" }} />
+                        <Label caption={Messages.text("insertBars.count")} style={{ minWidth: "140px" }} />
                         <Input
                             id="insertBarsCount"
                             value={count}
@@ -110,12 +107,13 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
                         crossAlignment={ChildAlignment.Center}
                         style={{ gap: "8px" }}
                     >
-                        <Checkbox
+                        <Toggle
                             id="insertBarsCopy"
-                            checked={copyContent}
+                            checkState={copyContent ? CheckState.Checked : CheckState.Unchecked}
+                            ariaLabel={Messages.text("insertBars.copyContent")}
                             onChange={this.handleCopyChange}
                         />
-                        <Label caption="Copy content of the preceding bar" />
+                        <Label caption={Messages.text("insertBars.copyContent")} />
                     </Container>
                 </Container>
             </Dialog>
@@ -137,8 +135,8 @@ export class InsertBarsDialog extends UIComponent<{}, IInsertBarsDialogState> {
         this.setState({ count: props.value ?? "" });
     };
 
-    private handleCopyChange = (checked: boolean): void => {
-        this.setState({ copyContent: checked });
+    private handleCopyChange = (e: InputEvent, checkState: CheckState): void => {
+        this.setState({ copyContent: checkState === CheckState.Checked });
     };
 
     private handleClose = (returnValue: string): void => {

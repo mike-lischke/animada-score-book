@@ -43,8 +43,8 @@ export interface ITagAccessContext {
 }
 
 export class TagAccess {
-    /** Name of the owner scope of the global tags, which the tag row itself does not carry. */
-    public static readonly globalScopeName = "Global";
+    /** Name of the owner scope of the account itself, which owns the tags it creates until it moves them. */
+    public static readonly privateScopeName = "Private (you)";
 
     /** The longest name a tag may carry. The `name` column holds 100 characters, so there is headroom left. */
     public static readonly maxNameLength = 64;
@@ -89,18 +89,14 @@ export class TagAccess {
      * @param tag The tag in question.
      *
      * @returns Whether the caller may see and use the tag. Everything else about a tag is invisible to a caller
-     * who cannot use it: it stays out of the catalogue, the completions, a score's tag row and a filter. A tag without
-     * an owner is the installation's vocabulary and belongs to everybody who is signed in; an owned tag belongs to its
-     * owner's group or - for a personal one - to its user. Sharing with further groups, World among them, is not part
-     * of this check: it needs the stored grants, which `TagRights` reads.
+     * who cannot use it: it stays out of the catalogue, the completions, a score's tag row and a filter. A tag
+     * belongs to its owner's group or - for a personal one - to its user, and the administrators reach every tag.
+     * Sharing with further groups, World among them, is not part of this check: it needs the stored grants, which
+     * `TagRights` reads.
      */
     public static canUse(context: ITagAccessContext, tag: ITagRow): boolean {
         if (!context.isSignedIn) {
             return false;
-        }
-
-        if (tag.ownerUserId === null && tag.ownerGroupId === null) {
-            return true;
         }
 
         if (context.isAdmin) {

@@ -1117,16 +1117,366 @@
     }
 }
 
+/* The tag manager: the tag vocabulary of the account as a card, with a form of its own for one tag. Both follow the
+   users-and-groups pattern: a framed header with mark and subtitle, one card on the container surface, and a quiet
+   footer. */
+.dialog.tag-manager-dialog {
+    width: min(720px, calc(100% - 48px));
+    max-height: min(880px, calc(100% - 48px));
+
+    /* The header brings its own title and subtitle, so the caption only provides the frame around it. */
+    .dialog-caption {
+        width: 100%;
+        font-size: 1em;
+        font-weight: normal;
+    }
+
+    .dialog-content {
+        min-height: 0;
+        padding: 0;
+        overflow-y: auto;
+    }
+
+    .tag-manager-body {
+        gap: 16px;
+        padding: 24px;
+    }
+
+    .tag-manager-sections {
+        gap: 16px;
+    }
+
+    .tag-manager-loading {
+        padding: 8px 0;
+        font-size: 13px;
+        color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+    }
+
+    /* The rows of the card run edge to edge, so the card itself adds no padding. */
+    .tag-manager-card {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .tag-manager-card-header {
+        gap: 12px;
+        padding: 12px 24px;
+        border-bottom: 1px solid var(--color-base-300);
+    }
+
+    .tag-manager-card-heading {
+        gap: 8px;
+        min-width: 0;
+        margin-right: auto;
+    }
+
+    .tag-manager-card-icon {
+        font-size: 20px;
+        color: var(--color-primary);
+    }
+
+    .tag-manager-card-title {
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 24px;
+    }
+
+    .tag-manager-count {
+        padding: 2px 8px;
+        border: 1px solid var(--color-base-300);
+        border-radius: 999px;
+        background-color: var(--color-base-200);
+        color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+        font-family: monospace;
+        font-size: 12px;
+        line-height: 16px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .tag-manager-add {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        height: 28px;
+        min-height: 0;
+        padding: 0 12px;
+        border: 1px solid var(--color-primary);
+        border-radius: 6px;
+        background-color: var(--color-primary);
+        color: var(--color-primary-content);
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+
+        .icon {
+            font-size: 16px;
+            color: inherit;
+        }
+
+        &:hover {
+            border-color: color-mix(in srgb, var(--color-primary) 85%, black);
+            background-color: color-mix(in srgb, var(--color-primary) 85%, black);
+        }
+    }
+
+    .tag-manager-row {
+        gap: 16px;
+        padding: 10px 24px;
+        border-bottom: 1px solid var(--color-base-300);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--color-base-content) 4%, var(--color-base-100));
+        }
+    }
+
+    .tag-manager-lead {
+        flex: 1 1 auto;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    /* The swatch wears the tag's own colour as a tinted tile, so a row reads like the badges of that tag. */
+    .tag-manager-swatch {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: 32px;
+        height: 32px;
+        border: 1px solid color-mix(in srgb, var(--tag-color, var(--color-base-300)) 55%, transparent);
+        border-radius: 8px;
+        background-color: color-mix(in srgb, var(--tag-color, var(--color-base-200)) 18%, var(--color-base-100));
+        color: var(--tag-color, var(--color-base-content));
+
+        .icon {
+            font-size: 18px;
+            color: inherit;
+        }
+    }
+
+    .tag-manager-text {
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .tag-manager-name {
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .tag-manager-detail {
+        font-size: 12px;
+        line-height: 17px;
+        color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .tag-manager-row-actions {
+        flex: 0 0 auto;
+        gap: 4px;
+    }
+
+    .tag-manager-empty {
+        padding: 14px 24px;
+        font-size: 13px;
+        color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+    }
+}
+
+/* The form of one tag: name, colour, owner scope and audience, on one card under a framed header. */
+.dialog.tag-manager-form-dialog {
+    width: min(560px, calc(100% - 48px));
+    max-height: min(880px, calc(100% - 48px));
+
+    /* The header brings its own title and subtitle, so the caption only provides the frame around it. */
+    .dialog-caption {
+        width: 100%;
+        font-size: 1em;
+        font-weight: normal;
+    }
+
+    .dialog-content {
+        min-height: 0;
+        padding: 0;
+        overflow-y: auto;
+    }
+
+    /* Cancel and the submitting action stand at the two ends, as the design shows them. */
+    .dialog-actions {
+        justify-content: space-between;
+    }
+
+    .tag-manager-form-body {
+        gap: 16px;
+        padding: 24px;
+    }
+
+    .tag-manager-form-card {
+        gap: 16px;
+        padding: 24px;
+    }
+
+    /* The palette: one round button per colour, the picked one ringed. The gap leaves room for the focus frame the
+       keyboard draws around one. */
+    .tag-manager-colours {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .tag-manager-colour {
+        box-sizing: border-box;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background-color: var(--tag-color, var(--color-base-300));
+        cursor: pointer;
+
+        &:hover {
+            border-color: color-mix(in srgb, var(--tag-color, var(--color-base-content)) 60%, transparent);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
+        }
+    }
+
+    .tag-manager-colour-selected {
+        border-color: var(--color-base-content);
+        box-shadow: 0 0 0 2px var(--color-base-100) inset;
+    }
+
+    /* The owner picker is a dropdown, because the browser pins the arrow of a native select to the right edge and no
+       CSS moves it from there. The trigger therefore wears the frame of a field, and the chevron inside that frame
+       takes the place the arrow should have had. */
+    .tag-manager-owner-field {
+        position: relative;
+        gap: 0;
+
+        .dropdown-host {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .dropdown-host > .du-btn-ghost {
+            box-sizing: border-box;
+            width: 100%;
+            height: 34px;
+            min-height: 34px;
+            padding: 0 36px 0 10px;
+            justify-content: flex-start;
+            align-items: center;
+            overflow: hidden;
+            border: 1px solid var(--color-base-300);
+            border-radius: 6px;
+            background-color: var(--color-base-100);
+            color: var(--color-base-content);
+            font-size: 14px;
+            font-weight: normal;
+            text-align: start;
+        }
+    }
+
+    /* The chevron is decoration: the click belongs to the field below it. */
+    .tag-manager-owner-chevron {
+        position: absolute;
+        top: 50%;
+        right: 14px;
+        width: 16px;
+        min-width: 16px;
+        height: 16px;
+        min-height: 16px;
+        transform: translateY(-50%);
+        color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+        pointer-events: none;
+    }
+
+    .tag-manager-share-field.tag-input-inline {
+        width: 100%;
+        min-height: 32px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dialog.tag-manager-dialog {
+        width: calc(100% - 8px);
+        max-height: calc(100% - 8px);
+
+        .tag-manager-body {
+            padding: 16px;
+        }
+
+        .tag-manager-card-header,
+        .tag-manager-row {
+            padding-right: 16px;
+            padding-left: 16px;
+        }
+    }
+}
+
 /* The score library dialog: generous on a desktop and nearly the whole viewport on a narrow screen. */
 .dialog.score-library-dialog {
     width: min(1100px, calc(100% - 48px));
     height: min(820px, calc(100% - 48px));
 
-    /* The library brings its own header, padding and scrolling, so the dialog frame adds none. */
+    /* The header brings its own title and actions, so the caption only provides the frame around it. */
+    .dialog-caption {
+        width: 100%;
+        font-size: 1em;
+        font-weight: normal;
+    }
+
+    /* The card list is the only element the library scrolls: the content area keeps its height, so the fixed title
+       stays in view however many cards the list holds. */
     .dialog-content {
         display: flex;
         min-height: 0;
         padding: 0;
+        overflow: hidden;
+    }
+
+    /* The two header actions are square buttons that share one border, so the bundle reads as one control. */
+    .score-library-header-actions {
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0;
+        margin-left: auto;
+
+        .btn.imageOnly {
+            box-sizing: border-box;
+            width: 32px;
+            min-width: 32px;
+            height: 32px;
+            min-height: 32px;
+            padding: 0;
+            margin: 0;
+        }
+
+        .icon {
+            color: inherit;
+            font-size: 18px;
+            min-width: 18px;
+            min-height: 18px;
+        }
+
+        /* Without the overlap the two 1 px borders of the neighbours read as a double line. */
+        .btn + .btn {
+            margin-inline-start: -1px;
+        }
     }
 }
 
@@ -1142,11 +1492,11 @@
 
 /* The set-list editor: the running order of the edited list, beside the score cards it belongs to. */
 .set-list-editor {
-    flex: 1 1 320px;
     min-width: 0;
     min-height: 0;
     gap: 6px;
     padding: 10px 12px;
+    overflow: auto;
     border: 1px solid var(--color-primary);
     border-radius: 12px;
     background-color: var(--color-base-100);
@@ -1727,53 +2077,12 @@
 }
 
 #libraryPaneContent {
+    flex: 1 1 auto;
     gap: 8px;
-    height: 100%;
     width: 100%;
     min-width: 0;
+    min-height: 0;
     padding: 16px;
-
-    .score-library-header {
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 8px;
-
-        .score-library-icon {
-            flex: 0 0 auto;
-            font-size: 32px;
-            color: var(--color-primary);
-        }
-
-        .score-library-header-actions {
-            flex: 0 0 auto;
-            align-items: center;
-            gap: 0;
-            margin-left: auto;
-        }
-    }
-
-    /* The header's two actions are square buttons that share one border, so the bundle reads as one control. */
-    .score-library-header-actions .btn.imageOnly {
-        box-sizing: border-box;
-        width: 32px;
-        min-width: 32px;
-        height: 32px;
-        min-height: 32px;
-        padding: 0;
-        margin: 0;
-    }
-
-    .score-library-header-actions .icon {
-        color: inherit;
-        font-size: 18px;
-        min-width: 18px;
-        min-height: 18px;
-    }
-
-    /* Without the overlap the two 1 px borders of the neighbours read as a double line. */
-    .score-library-header-actions .btn + .btn {
-        margin-inline-start: -1px;
-    }
 
     .score-filter-row-actions .btn.imageOnly {
         box-sizing: border-box;
@@ -1985,9 +2294,10 @@
         min-width: 0;
     }
 
-    /* The filter keeps 4px between its children, so two rows add the rest of their 8px gap. */
+    /* The filter keeps 4px between its children, so two rows add the rest of their 8px gap. The room of the focus
+       frame of the field comes on top, so the frame of one row never paints over the next. */
     .score-filter-row + .score-filter-row {
-        margin-top: 4px;
+        margin-top: calc(4px + var(--focus-ring-space));
     }
 
     .score-filter-line {
@@ -2028,21 +2338,28 @@
     }
 }
 
-/* The cards and the set-list editor share the width of the pane while the editor is open. The row wraps instead of
-   squeezing both: a narrow pane puts them below each other, each keeping half of the height. */
+/* The cards and the set-list editor share the width of the pane while the editor is open. The grid puts them beside
+   each other while both fit, and a narrow pane stacks them, each keeping half of the height. Every column scrolls
+   its own content, so the two lists scroll independently of each other. */
 #scoreListSplit {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    grid-auto-rows: minmax(0, 1fr);
     flex: 1 1 auto;
-    flex-wrap: wrap;
     min-height: 0;
     min-width: 0;
     gap: 12px;
 }
 
+/* The card column scrolls on its own, like the set-list editor beside it: the split keeps both columns in place, so
+   the filter and the dialog title stay where they are. */
+.score-card-list {
+    overflow: auto;
+}
+
 #scoreCardsHost {
-    flex: 1 1 320px;
     min-height: 0;
     min-width: 0;
-    overflow: auto;
     gap: 8px;
     padding-right: 4px;
 
@@ -2262,7 +2579,9 @@
         width: 100%;
         height: 24px;
         min-height: 24px;
-        margin: 3px 0;
+
+        /* The field's focus frame reaches outside its border, so the card keeps that room above and below it. */
+        margin: var(--focus-ring-space) 0;
     }
 
     /* The card's actions: one joined group of small square buttons, the edit switch first. */
@@ -2436,7 +2755,6 @@
         }
     }
 
-    .permLockIcon,
     .permWorldIcon,
     .permReadOnlyIcon {
         width: 14px;
@@ -2564,74 +2882,6 @@
     }
 }
 
-/* ---- Old classes kept for compatibility ---- */
-
-.perm-group-row {
-    padding: 4px 0;
-    border-bottom: 1px solid var(--color-base-300, #ddd);
-}
-
-.perm-group-color {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    margin-right: 6px;
-    flex-shrink: 0;
-}
-
-.perm-group-badge {
-    font-size: 0.75rem;
-    background: var(--color-base-200, #eee);
-    color: var(--color-base-content, #666);
-    padding: 1px 6px;
-    border-radius: 4px;
-    margin-left: 6px;
-}
-
-.perm-write-label {
-    margin-left: 4px;
-    margin-right: 8px;
-    font-size: 0.85rem;
-}
-
-.perm-section {
-    margin-top: 12px;
-}
-
-.perm-section-title {
-    font-weight: bold;
-    margin-bottom: 4px;
-}
-
-#transcriptionPaneContent {
-    flex: 1;
-    margin-left: 16px;
-}
-
-#scoreDetailsPaneContent {
-    height: 100%;
-
-    > .grid {
-        height: 100%;
-    }
-}
-
-#scoreDetailsGrid {
-    grid-template-rows: auto min-content min-content 1fr auto;
-}
-
-#scoreDetailsDescription {
-    border: 1px solid var(--color-base-200);
-    border-radius: 8px;
-    padding: 12px;
-}
-
-.scoreDetailsPropertyName {
-    font-weight: bold;
-    margin-right: 4px;
-}
-
 #transcriptionEditor {
     min-width: 800px;
     min-height: 600px;
@@ -2662,10 +2912,6 @@
             max-height: 90dvh;
         }
     }
-}
-
-#scoreNotes {
-    max-height: 150px;
 }
 
 #settingsDialog {
@@ -2760,10 +3006,6 @@
 }
 
 #backendSetupDialog {
-    #backend-setup-header {
-        margin-bottom: 12px;
-    }
-
     .backend-setup-row-label {
         font-size: 13px;
         opacity: 0.7;
@@ -2773,10 +3015,6 @@
         font-family: monospace;
         font-size: 13px;
     }
-}
-
-.ug-form {
-    padding: 8px 12px;
 }
 
 /*

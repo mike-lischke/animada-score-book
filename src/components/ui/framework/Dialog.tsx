@@ -5,8 +5,12 @@
 
 import { ComponentChild, createRef } from "preact";
 
+import { Device } from "../../../core/Device.js";
+import { Container } from "./Container.js";
+import { Label } from "./Label.js";
 import { Portal, type IPortalOptions } from "./Portal.js";
 import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
+import { ChildAlignment, Orientation } from "./ui-types.js";
 
 /** What decision made the user to close a dialog. */
 export enum DialogResponseClosure {
@@ -47,7 +51,17 @@ export interface IDialogResponse {
 }
 
 interface IDialogProperties extends ICommonUIProperties {
-    caption?: ComponentChild;
+    /** The title text of the standard header; together with {@link icon} it forms the fixed header. */
+    caption?: string;
+
+    /** The icon the standard header shows in its mark beside the caption. */
+    icon?: ComponentChild;
+
+    /**
+     * A fully custom title line, for headers that carry more than an icon and a caption, e.g. a subtitle, a close
+     * button or actions. Takes precedence over {@link caption}.
+     */
+    header?: ComponentChild;
 
     actions?: ComponentChild[];
 
@@ -80,9 +94,10 @@ export class Dialog extends UIComponent<IDialogProperties> {
     private customReturnValue?: string;
 
     public render(): ComponentChild {
-        const { id, children, caption, actions, ariaLabel } = this.props;
+        const { id, children, actions, ariaLabel, caption } = this.props;
 
         const className = this.generateFinalClassName(["dialog"]);
+        const header = this.renderHeader();
 
         return (
             <Portal
@@ -97,13 +112,13 @@ export class Dialog extends UIComponent<IDialogProperties> {
                     class={className}
                     role="dialog"
                     aria-modal="true"
-                    aria-label={ariaLabel}
+                    aria-label={ariaLabel ?? caption}
                     tabIndex={-1}
                     onClick={(e: Event) => {
                         e.stopPropagation();
                     }}
                 >
-                    {caption && <div class="dialog-caption">{caption}</div>}
+                    {header}
                     <div class="dialog-content">
                         {children}
                     </div>
@@ -136,10 +151,49 @@ export class Dialog extends UIComponent<IDialogProperties> {
     }
 
     /**
+     * @returns The fixed title band of the dialog: a custom header when the caller brings one, or the standard header
+     * with the mark, the caption and the trailing header actions.
+     */
+    private renderHeader(): ComponentChild {
+        const { header, caption, icon } = this.props;
+
+        if (header !== undefined) {
+            return <div class="dialog-caption">{header}</div>;
+        }
+
+        if (caption === undefined) {
+            return undefined;
+        }
+
+        let mark: ComponentChild = undefined;
+        if (icon !== undefined) {
+            mark = (
+                <Container className="dialog-mark" orientation={Orientation.LeftToRight}
+                    mainAlignment={ChildAlignment.Center} crossAlignment={ChildAlignment.Center}>
+                    {icon}
+                </Container>
+            );
+        }
+
+        return (
+            <div class="dialog-caption">
+                <Container className="dialog-header" orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}>
+                    {mark}
+                    <Container className="dialog-header-text" orientation={Orientation.TopDown}>
+                        <Label className="dialog-title" caption={caption} />
+                    </Container>
+                </Container>
+            </div>
+        );
+    }
+
+    /**
      * Takes the focus for the dialog itself instead of for its first button. A dialog is not a menu: its first control
      * is often a close button, and the ring that a scripted focus puts around a button reads as if the keyboard were
      * in charge to a reader who just clicked. A field the dialog is about still takes the focus, so typing can start
-     * right away; the buttons keep their rings once Tab reaches them.
+     * right away; the buttons keep their rings once Tab reaches them. On a phone the field waits for a tap instead,
+     * because the device would raise its on-screen keyboard over the content the dialog just showed.
      */
     private handlePortalOpen = (): void => {
         const dialog = this.dialogRef.current;
@@ -151,7 +205,8 @@ export class Dialog extends UIComponent<IDialogProperties> {
             "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
         );
 
-        (field ?? dialog).focus();
+        const target = field !== null && Device.allowsAutomaticFocus(field) ? field : dialog;
+        target.focus();
     };
 
     private handlePortalClose = (cancelled: boolean): void => {

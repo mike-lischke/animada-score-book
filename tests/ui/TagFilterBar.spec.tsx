@@ -194,6 +194,15 @@ describe("TagFilterBar", { concurrent: false }, () => {
         expect(document.querySelectorAll(".tag-input-picker-pill")).toHaveLength(2);
     });
 
+    it("keeps the picker one pill high while the text matches no tag", async () => {
+        renderBar([group([], { text: "zzz" })]);
+
+        await openPicker();
+
+        expect(document.querySelectorAll(".tag-input-picker-pill")).toHaveLength(0);
+        expect(document.querySelector(".tag-input-picker-empty")?.textContent).toBe("No tag matches");
+    });
+
     it("keeps the picker closed when the field takes the focus", async () => {
         renderBar([group([])]);
 

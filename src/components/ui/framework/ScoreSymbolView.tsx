@@ -15,7 +15,7 @@ import { SmuflGlyphView } from "./SmuflGlyphView.js";
 import { UIComponent, type ICommonUIProperties } from "./UIComponent.js";
 
 /** The box a symbol is drawn in when it is the icon of a toolbar button. */
-export const scoreIconSize = 24;
+const scoreIconSize = 24;
 
 export interface IScoreSymbolViewProperties extends ICommonUIProperties {
     /** The symbol to draw. */

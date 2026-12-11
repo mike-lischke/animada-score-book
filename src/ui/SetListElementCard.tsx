@@ -11,6 +11,7 @@ import { Icon } from "../components/ui/framework/Icon.js";
 import { UIComponent, type ICommonUIProperties } from "../components/ui/framework/UIComponent.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { ISetListElement } from "../core/DatabaseTypes.js";
+import { Messages } from "../i18n/Messages.js";
 import { setListGlyphOf } from "./SetListIconGlyphs.js";
 
 export interface ISetListElementCardProperties extends ICommonUIProperties {
@@ -28,8 +29,8 @@ export interface ISetListElementCardProperties extends ICommonUIProperties {
  */
 export const elementLengthCaption = (durationSeconds: number | undefined): string => {
     return durationSeconds === undefined
-        ? "No length entered"
-        : `≈ ${Math.max(1, Math.round(durationSeconds / 60))} min`;
+        ? Messages.text("elements.noLength")
+        : Messages.format("elements.minutes", { minutes: Math.max(1, Math.round(durationSeconds / 60)) });
 };
 
 /**
@@ -39,7 +40,7 @@ export const elementLengthCaption = (durationSeconds: number | undefined): strin
 export class SetListElementCard extends UIComponent<ISetListElementCardProperties> {
     public render(): ComponentChild {
         const { element, position } = this.props;
-        const note = element.note ?? "Pause";
+        const note = element.note ?? Messages.text("elements.pause");
         const length = elementLengthCaption(element.durationSeconds);
         const className = this.generateFinalClassName(["set-list-element-card"]);
 

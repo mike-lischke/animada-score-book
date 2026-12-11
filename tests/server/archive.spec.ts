@@ -13,11 +13,12 @@ import { describe, expect, it } from "vitest";
 import {
     Archive, ArchiveSection, type IArchiveDocument, type IArchiveInput, type IArchiveSections,
 } from "../../src/server/archive/Archive.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
+import { ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
 import { ArchiveExport } from "../../src/server/archive/ArchiveExport.js";
 import { ArchiveRoutes } from "../../src/server/archive/ArchiveRoutes.js";
 import { Auth } from "../../src/server/Auth.js";
 import { builtInGroupIds, builtInInstrumentIds } from "../../src/core/BuiltInIds.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
 import { RequestContext } from "../../src/server/RequestContext.js";
 import { type IServerConfig } from "../../src/server/config.js";
 import {
@@ -71,7 +72,7 @@ const sampleSections = (): IArchiveSections => {
     return sections;
 };
 
-const codeOf = (action: () => unknown): ArchiveErrorCode | undefined => {
+const codeOf = (action: () => unknown): ApiErrorCode | undefined => {
     try {
         action();
     } catch (e) {
@@ -342,16 +343,16 @@ describe("Archive format", () => {
 
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(wrongFormat));
-        })).toBe(ArchiveErrorCode.UnsupportedFormat);
+        })).toBe(ApiErrorCode.ArchiveUnsupportedFormat);
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(wrongVersion));
-        })).toBe(ArchiveErrorCode.UnsupportedVersion);
+        })).toBe(ApiErrorCode.ArchiveUnsupportedVersion);
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(brokenSection));
-        })).toBe(ArchiveErrorCode.ChecksumMismatch);
+        })).toBe(ApiErrorCode.ArchiveChecksumMismatch);
         expect(codeOf(() => {
             Archive.parse("{");
-        })).toBe(ArchiveErrorCode.InvalidJson);
+        })).toBe(ApiErrorCode.ArchiveInvalidJson);
     });
 
     it("rejects an archive that tries to express accounts, memberships or media", () => {
@@ -367,13 +368,13 @@ describe("Archive format", () => {
 
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(withUsers));
-        })).toBe(ArchiveErrorCode.InvalidManifest);
+        })).toBe(ApiErrorCode.ArchiveInvalidManifest);
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(withMedia));
-        })).toBe(ArchiveErrorCode.InvalidManifest);
+        })).toBe(ApiErrorCode.ArchiveInvalidManifest);
         expect(codeOf(() => {
             Archive.parse(JSON.stringify(withCredentials));
-        })).toBe(ArchiveErrorCode.InvalidManifest);
+        })).toBe(ApiErrorCode.ArchiveInvalidManifest);
     });
 
     it("never writes accounts, password hashes or media", () => {
@@ -460,7 +461,7 @@ describe("Archive export route", () => {
         await routes.handleExportArchive(createRequest(adminUserId), res);
 
         expect(captured.status).toBe(403);
-        expect(captured.body).toEqual({ error: "Forbidden" });
+        expect(captured.body).toMatchObject({ code: ApiErrorCode.Forbidden });
     });
 
     it("exports for an administrator with a download name", async () => {

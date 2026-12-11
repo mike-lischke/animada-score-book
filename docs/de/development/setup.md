@@ -54,7 +54,7 @@ Die in `backend-config.json` angegebene Datenbank muss vor dem ersten Start exis
 | `npm run package`         | Das deployment package bauen (siehe unten)                                                |
 | `npm run watch`           | TypeScript-Watcher für den Editor                                                         |
 
-`npm run test:e2e` startet `dist/` selbst, baut die Anwendung also zuerst; der Browser läuft gegen `http://127.0.0.1:4173`, nicht gegen den Dev-Server.
+`npm run test:e2e` startet `dist/` selbst, baut die Anwendung also zuerst; die Suite läuft gegen `http://127.0.0.1:4173`, nicht gegen den Dev-Server, und zwar in zwei Browser-Projekten: Chromium und WebKit (Desktop-Safari). Das WebKit-Projekt prüft Engine-Verhalten, das der Chromium-Lauf nicht sieht, vor allem unter iOS. Die Suite dauert Minuten und gehört daher nicht zur Routineprüfung.
 
 ## Datenbanken in der Entwicklung
 

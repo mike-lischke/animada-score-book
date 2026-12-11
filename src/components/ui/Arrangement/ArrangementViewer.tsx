@@ -14,6 +14,7 @@ import {
     ScoreBookChangeReason, type ISbDmArrangement, type RealTime, type ScoreBookDataModel,
 } from "../../../core/ScoreBookDataModel.js";
 import { RepeatMark, TrackViewMode, type EditEntryMode, type IPoint } from "../../../core/types/general.js";
+import { Messages } from "../../../i18n/Messages.js";
 import { clampValue } from "../../../core/utils.js";
 import { PlayerPlayState, type ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
 import { requisitions, type IMeasureVisibilityRequest } from "../../../supplement/Requisitions.js";
@@ -620,12 +621,13 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         const focused = focusedBars.has(bar);
 
         return (
-            <Button className="measure-focus-button" aria-pressed={focused} data-bar={bar} title="Play Focus"
+            <Button className="measure-focus-button" aria-pressed={focused} data-bar={bar}
+                title={Messages.text("viewer.playFocus")}
                 onClick={() => {
                     this.handleFocusToggle(bar);
                 }}>
                 <span className="measureFocusDot" />
-                <span>Play Focus</span>
+                <span>{Messages.text("viewer.playFocus")}</span>
             </Button>
         );
     }

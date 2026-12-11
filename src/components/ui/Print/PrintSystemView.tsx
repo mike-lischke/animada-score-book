@@ -15,6 +15,7 @@ import { ScoreSymbol, ScoreSymbols } from "../../../core/ScoreSymbols.js";
 import { StaffRowGeometry, type IStaffRowGeometry } from "../../../core/StaffRowGeometry.js";
 import { TrackViewMode } from "../../../core/types/general.js";
 import type { ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
+import { Messages } from "../../../i18n/Messages.js";
 import type { SelectionManager } from "../../../ui/SelectionManager.js";
 import { GridMeasureViewer } from "../Bar/Grid/GridMeasureViewer.js";
 import { StaffMeasureViewer } from "../Bar/Staff/StaffMeasureViewer.js";
@@ -388,7 +389,7 @@ export class PrintSystemView extends UIComponent<IPrintSystemViewProperties, IPr
                     key={`resize-${column.bar}`}
                     className="print-system-resize-handle"
                     style={style}
-                    title="Drag to change the printed width. Double-click to restore the score width."
+                    title={Messages.text("print.dragWidth")}
                     data-bar={column.bar}
                     onPointerDown={this.handleResizePointerDown}
                     onDblClick={this.handleResizeDoubleClick}

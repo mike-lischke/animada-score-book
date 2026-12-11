@@ -6,7 +6,9 @@ to find a piece, or select a set list to see a concert's running order. There is
 ## Opening the Library
 
 Press `Score Library` in the header. The current score stays loaded behind the modal dialog. `Escape`, the close
-button or a click on the backdrop closes it. Each opening refreshes the collection from the backend.
+button or a click on the backdrop closes it. Each opening reads the collection once from the backend; narrowing the
+filter, searching titles and switching set lists then work on that answer, so the cards keep their position and no
+interaction waits for a request.
 
 ![The Scores and Repertoires dialog with the filter field, the set list chips and the first score cards](../../images/en/library/collection.png)
 
@@ -20,7 +22,8 @@ Each card shows the title, tags, permission indicators and read-only badges for 
 Click the title to open the score and close the collection.
 
 The card actions include `Edit Tags`, `Copy Score URL`, `Group Access` and `Remove Score`, where permitted.
-Read-only access never becomes write access merely because a button is visible.
+Read-only access never becomes write access merely because a button is visible. The dialog header stays in place while
+the card list scrolls.
 
 On a phone the dialog fills the screen and the cards stack in one column. Long titles are shortened so the card
 actions stay reachable.
@@ -51,13 +54,47 @@ automatically from the score's instrumentation. The picker only offers tags the 
 names are distinguished by their owner scope.
 
 Tags and score permissions are independent. Sharing a tag does not make its scores readable, and being able to read
-a score does not reveal private tags. Creating ordinary tags is administrator-only through the backend API;
-the card and filter pickers select existing tags, not new ones.
+a score does not reveal private tags. Creating tags is administrator-only; the card and filter pickers select existing
+tags, not new ones.
 
 The built-in `Demo` tag is a publication action: only the score owner or an administrator may add or remove it.
 Adding it also grants `World` read access and puts the score in the demo catalog. Removing it removes that World
 grant, including one that existed before publication; other group grants stay unchanged. While the tag is present,
 the permission editor cannot remove World access independently.
+
+## Managing Tags and Their Owners
+
+Every tag belongs to exactly one owner: a group or a single account. The members and the administrator of the owning
+group may use the tag, and a personal tag is usable by its account. Further groups can be given the tag read-only. The
+built-in instrument tags and `Demo` belong to `Admins` and are shared with `World`, which is why every signed-in account
+can use them.
+
+The user menu entry `Tags` opens the `Tags` dialog. Administrators see it always; another account sees it when it may
+change at least one tag, for example as a member or the administrator of the group that owns it. The dialog lists the
+`Tag vocabulary` and, below it, the `System tags` the backend maintains, which are the instrument tags and `Demo`. Each
+row shows the tag's colour, its owner, how many scores you can read carry it, and, for a tag you may change, the groups
+it is shared with.
+
+`Add tag` opens a form with these fields:
+
+| Field         | Meaning                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Name`        | The tag's text; it has to be unique within the owner scope and may hold at most 64 characters                |
+| `Colour`      | One of the fixed palette colours the score cards use for the tag's badge                                    |
+| `Owner`       | `Private (you)` or a group. Only administrators can change it                                               |
+| `Shared with` | Further groups that may use the tag read-only; the owning group inherits every right and is not listed here |
+
+Only administrators create tags, and a new tag starts in the account of the administrator who creates it unless the
+form names a group. Only an administrator may move a tag to another owner. The owner of a tag's scope, the members and
+administrator of its owning group, and for a personal tag the account itself may rename, recolour and delete it. A share
+never grants that right.
+
+Deleting a tag removes it and every assignment on scores. An instrument tag cannot be deleted, and the `Demo` tag keeps
+the owner it has. The tag of a set list belongs to the account that created the list; deleting that tag deletes the
+list as well. A tag's audience changes only through sharing, and sharing never makes the tagged scores readable.
+
+When an installation is upgraded to 3.1.0, tags that carried no owner move to the `Admins` group; a name the group
+already holds keeps its tag, and the duplicate's assignments move over.
 
 ## Set Lists and Running Order
 

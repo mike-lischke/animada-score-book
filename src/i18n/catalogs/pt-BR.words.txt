@@ -1,0 +1,14 @@
+# Words the Brazilian Portuguese catalog needs on top of the Brazilian Portuguese dictionary: instrument names,
+# anglicisms and the Brazilian spelling of foreign terms. Only src/i18n/catalogs/pt-BR.ts is checked against this
+# list.
+#
+# A bare word is accepted in the Brazilian Portuguese catalog, a leading `!` forbids it.
+brazilian
+Duína
+mariadb
+nontuplet
+Octina
+Quartina
+Quintina
+Septina
+Unbindable

@@ -154,16 +154,28 @@ const setupLibraryApi = async (page: Page, options: IScoreLibraryMockOptions = {
         }
 
         if (action === "listScores") {
-            // The mock narrows the list the way the backend does, so a filter and a title search show their effect.
+            // The client reads the whole collection once and filters it itself, so the answer holds every score the
+            // caller can read. The groups still narrow it here, which keeps a direct request honest.
             const request = route.request();
             const body = request.postDataJSON() as { groups?: ITagFilterGroup[]; } | null;
             const groups = body?.groups ?? [];
             scoreQueries.push(groups);
 
-            const listed = [{
-                id: id(42), name: "Test Score", tagIds: [id(7), id(11)], lineup,
-                perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [] },
-            }];
+            const listed = [
+                {
+                    id: id(42), name: "Test Score", tagIds: [id(7), id(11)], lineup,
+                    perm: { isOwner: true, canRead: true, canWrite: true, isWorld: true, groupIds: [] },
+                },
+                {
+                    id: id(43), name: "Set Score", tagIds: [id(40), id(7)], lineup,
+                    perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+                },
+                {
+                    id: id(44), name: "Set Score Two", tagIds: [id(40)],
+                    lineup: { status: "ok", tracks: [{ trackId: 4, instrumentId: instrumentIdOf("7") }] },
+                    perm: { isOwner: true, canRead: true, canWrite: true, isWorld: false, groupIds: [] },
+                },
+            ];
             const scores = listed.filter((score) => {
                 return matchesFilter(score, groups);
             });
@@ -319,7 +331,7 @@ test.describe("Score library modal", () => {
         await expect(dialog).toHaveAttribute("role", "dialog");
         await expect(dialog).toHaveAttribute("aria-modal", "true");
         await expect(page.locator(".du-drawer")).toHaveCount(0);
-        await expect(page.locator("#scoreCardsHost .score-card")).toHaveCount(1);
+        await expect(page.locator("#scoreCardsHost .score-card")).toHaveCount(3);
     });
 
     test("selects a set list pill and shows its saved order", async ({ page }) => {
@@ -348,21 +360,25 @@ test.describe("Score library modal", () => {
 
         await page.locator("#set-list-tab-all").click();
 
-        await expect(cards).toHaveCount(1);
-        await expect(cards).toContainText("Test Score");
+        await expect(cards).toHaveCount(3);
+        await expect(cards.first()).toContainText("Test Score");
     });
 
     test("closes on Escape and gives the focus back to the library button", async ({ page }) => {
         await setupLibraryApi(page);
         await page.goto("/");
 
-        await page.locator("#scoreLibraryButton").click();
+        // WebKit does not focus a button the mouse clicks, so the button is opened with the keyboard: only a
+        // trigger that holds the focus has one the dialog can give back.
+        const libraryButton = page.locator("#scoreLibraryButton");
+        await libraryButton.focus();
+        await page.keyboard.press("Enter");
         await expect(page.locator("#scoreLibraryDialog")).toBeVisible();
 
         await page.keyboard.press("Escape");
 
         await expect(page.locator("#scoreLibraryDialog")).toHaveCount(0);
-        await expect(page.locator("#scoreLibraryButton")).toBeFocused();
+        await expect(libraryButton).toBeFocused();
     });
 
     test("closes on a click beside the dialog", async ({ page }) => {
@@ -421,16 +437,17 @@ test.describe("Score library modal", () => {
         await page.goto("/");
 
         await page.locator("#scoreLibraryButton").click();
-        await expect(page.locator(".score-filter-count")).toHaveText("1 score");
+        await expect(page.locator(".score-filter-count")).toHaveText("3 scores");
 
         await page.locator("#scoreFilterGroup .tag-input-add-button").click();
         await page.locator(".tag-input-picker-pill").filter({ hasText: "Caixa" }).click();
 
         await expect(page.locator("#scoreFilterGroup .tag-input-tag")).toHaveText("Caixa");
-        await expect(page.locator(".score-filter-count")).toHaveText("1 score");
+        await expect(page.locator(".score-filter-count")).toHaveText("2 scores");
         // The instrument tag filters, but a card does not repeat it as a chip.
-        await expect(page.locator(".score-card-tags")).toContainText("Wettkampf");
-        await expect(page.locator(".score-card-tags")).not.toContainText("Caixa");
+        const chips = page.locator(".score-card-tags").first();
+        await expect(chips).toContainText("Wettkampf");
+        await expect(chips).not.toContainText("Caixa");
     });
 
     test("offers every tag as a pill from the add button of the field", async ({ page }) => {
@@ -569,23 +586,31 @@ test.describe("Score library modal", () => {
         await page.locator(".tag-input-picker-pill").filter({ hasText: "Caixa" }).click();
 
         const cards = page.locator("#scoreCardsHost .score-card:not(.score-card-leaving)");
-        await expect(cards).toHaveCount(1);
-        await expect(cards).toContainText("Test Score");
+        await expect(cards).toHaveCount(2);
+        await expect(cards.first()).toContainText("Test Score");
 
         await page.locator(`#set-list-tab-${id(4)}`).click();
 
-        // The list's tag and the manual tag are two restrictions: only the member that carries both stays.
+        // The list's tag and the manual tag are two restrictions: only the member that carries both stays. Both run
+        // on the cached collection, so the requests never carry the manual filter.
         await expect(cards).toHaveCount(1);
         await expect(cards).toContainText("Set Score");
-        expect(api.setListQueries.at(-1)).toEqual({ id: id(4), groups: [{ tags: [id(7)] }] });
+        expect(api.setListQueries.some((query) => {
+            return query.id === id(4);
+        })).toBe(true);
+        expect(api.setListQueries.every((query) => {
+            return query.groups.length === 0;
+        })).toBe(true);
 
         await page.locator("#set-list-tab-all").click();
 
         // All Scores drops only the list's restriction; the manual filter stays in place.
-        await expect(cards).toHaveCount(1);
-        await expect(cards).toContainText("Test Score");
+        await expect(cards).toHaveCount(2);
+        await expect(cards.first()).toContainText("Test Score");
         await expect(page.locator("#scoreFilterGroup .tag-input-tag")).toHaveText("Caixa");
-        expect(api.scoreQueries.at(-1)).toEqual([{ tags: [id(7)] }]);
+        expect(api.scoreQueries.every((groups) => {
+            return groups.length === 0;
+        })).toBe(true);
     });
 
     test("opens the lineup and keeps two tracks of one instrument apart", async ({ page }) => {

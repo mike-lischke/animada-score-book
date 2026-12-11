@@ -76,6 +76,10 @@ used. Without usable demo scores, the application opens a blank one-bar sheet.
 
 Configure `mail.host`, `mail.from` and any SMTP credentials required by your provider. Use port 587 with
 `secure: false` for STARTTLS, or the provider's implicit TLS port with `secure: true`.
+`mail.from` holds the sender address, optionally with a display name (`Animada Score Book <no-reply@example.org>`).
+A display name without an address is sent from `mail.user`, because providers reject a sender their SMTP account
+does not own (`550 5.7.1 Sender mismatch`). The configuration is read once when the process starts; the backend logs
+`Mail: <host>:<port> as <account>, sender <address>` so a changed file shows whether a restart has applied it.
 Set `mail.publicUrl` to the externally reachable application URL if the request-derived address is unsuitable.
 Links must be reachable by the recipient, not just from the backend machine.
 
@@ -130,7 +134,7 @@ The application itself is served from the backend's own origin, so it needs no e
 - With `false`, the backend uses the address of the connection for the client IP and ignores `X-Forwarded-For` and `X-Forwarded-Proto`.
 - With `true`, it reads those headers.
 
-The client IP reaches the brute-force limiter and the login audit, so enabling this behind a trusted proxy keeps those records correct. Behind no proxy it would let a client claim any address.
+The client IP reaches the brute-force limiter only; the application does not retain it. Behind no proxy, enabling this would let a client claim any address.
 
 ## Static Files and the Sound Library
 

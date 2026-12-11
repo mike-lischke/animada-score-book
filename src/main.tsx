@@ -8,9 +8,10 @@ import { render } from "preact";
 import { App } from "./App.js";
 import { Container } from "./components/ui/framework/Container.js";
 import { Icon } from "./components/ui/framework/Icon.js";
-import { Message } from "./components/ui/framework/Message.js";
+import { Label } from "./components/ui/framework/Label.js";
 import { ChildAlignment, MessageType, Orientation } from "./components/ui/framework/ui-types.js";
 import { LoadAudioError } from "./core/LoadAudioError.js";
+import { Messages } from "./i18n/Messages.js";
 import { requisitions } from "./supplement/Requisitions.js";
 
 const root = document.getElementById("app")!;
@@ -48,7 +49,7 @@ const showFatalError = (error?: unknown) => {
             (e.stack ? `Stack: ${e.stack}\n` : "");
     }
 
-    void requisitions.execute("showError", `Fatal error: ${text}`);
+    void requisitions.execute("showError", { key: "notice.fatalError", params: { detail: text } });
 
 };
 
@@ -81,6 +82,9 @@ window.onunhandledrejection = (event) => {
 };
 
 try {
+    // The first paint already uses the language the browser asks for, before any setting is read.
+    Messages.setLanguage();
+
     render(<App />, root);
 
     if (navigator.webdriver) {
@@ -92,22 +96,19 @@ try {
     console.error("Fatal error during initial render:", error);
 
     render(
-        <Message messageType={MessageType.Info}>
-            <Container
-                orientation={Orientation.TopDown}
-                crossAlignment={ChildAlignment.Center}
-            >
-                <Icon
-                    src={`${import.meta.env.BASE_URL}logo.svg`}
-                    alt="App Icon"
-                    style={{ width: "300px", height: "300px", marginBottom: "20px" }}
-                />
-                <p>
-                    <b>Animada Score Book</b> needs your permission to play sound on iOS devices.
-                    Without that permission, the app cannot function correctly.
-                </p>
-            </Container>
-        </Message >,
+        <Container
+            orientation={Orientation.TopDown}
+            crossAlignment={ChildAlignment.Center}
+        >
+            <Icon
+                src={`${import.meta.env.BASE_URL}logo.svg`}
+                alt="App Icon"
+                style={{ width: "300px", height: "300px", marginBottom: "20px" }}
+            />
+            <Label messageType={MessageType.Info} wrap>
+                {Messages.text("main.iosPermission")}
+            </Label>
+        </Container>,
         root
     );
 }

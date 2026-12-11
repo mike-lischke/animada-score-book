@@ -6,7 +6,7 @@ Alles, was sich nicht neu erzeugen lässt, liegt in der Datenbank oder in den Da
 
 | Ort                | Inhalt                                                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Datenbank          | Partituren, Set-Listen, Instrumente, Tags, Benutzer, Gruppen, Mitgliedschaften, Freigaben, Migrationshistorie und Login-Audit |
+| Datenbank          | Partituren, Set-Listen, Instrumente, Tags, Benutzer, Gruppen, Mitgliedschaften, Freigaben und Migrationshistorie |
 | `public/uploads`   | Dateien, die über den Endpunkt für Instrumentenbilder hochgeladen wurden                                                                                            |
 | Browser            | Oberflächeneinstellungen, die aktuelle Partitur als lokale Kopie und die Auswahl                                                                                    |
 | deployment package | Anwendung, Musikfonts, Klangsamples und Migrationen — jederzeit ersetzbar                                                                                           |
@@ -92,8 +92,8 @@ anwenden.
 
 ### Was ein Inhaltsarchiv nicht ist
 
-Es ergänzt einen Datenbank-Dump, es ersetzt ihn nicht. Es enthält kein Schema, keine Migrationshistorie, kein
-Login-Audit, keine Sitzungen, keine Score-Sperren und keine hochgeladenen Bilder, und es kann eine beschädigte
+Es ergänzt einen Datenbank-Dump, es ersetzt ihn nicht. Es enthält kein Schema, keine Migrationshistorie, keine
+Sitzungen, keine Score-Sperren und keine hochgeladenen Bilder, und es kann eine beschädigte
 Installation nicht reparieren. Das Ziel muss eine laufende Installation mit einem Administrator, den eingebauten
 Gruppen Admins und World sowie den Deployment-Dateien sein.
 
@@ -164,6 +164,11 @@ Ab dieser Baseline bleiben veröffentlichte Migrationen unverändert; spätere S
 3. Kopiere `backend-config.json` und `public/uploads` aus der alten Installation.
 4. Starte das Backend mit `node server.js`. Die ausstehenden Migrationen laufen sofort, bevor der Prozess zu lauschen beginnt.
 
+3.1.0 wandelt beim Upgrade außerdem Daten um: Jeder Tag erhält einen Eigentümer, Tags ohne Eigentümer wandern also in die
+Gruppe `Admins`. Trägt die Gruppe bereits einen Tag desselben Namens, bleibt ihr Tag erhalten, und die Zuordnungen des
+eigentümerlosen Duplikats wandern hinüber. Derselbe Start löscht die ungenutzte Tabelle `login_audit` und entfernt
+abgelaufene Bestätigungslinks.
+
 Nach dem Upgrade:
 
 - Der Browser hält möglicherweise noch die vorherige Version der Anwendung; ein Neuladen holt die neue.
@@ -184,7 +189,7 @@ Eine Abweichung der Checksumme in der Entwicklung bedeutet meist, dass der Branc
 
 `Reset Database` im Dialog `Backend Setup` löscht jede Tabelle und baut das Schema neu auf. Danach existieren die Seed-Daten und das geteilte Konto `anonymous` wieder, und `Finish Installation` fragt nach dem ersten Administrator.
 
-Alles andere ist weg: Partituren, Benutzer, Gruppen, Freigaben und das Login-Audit. Exportiere, was du brauchst, und lege ein Backup an, bevor du es nutzt.
+Alles andere ist weg: Partituren, Benutzer, Gruppen und Freigaben. Exportiere, was du brauchst, und lege ein Backup an, bevor du es nutzt.
 
 ## Verwandte Kapitel
 

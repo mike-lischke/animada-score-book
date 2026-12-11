@@ -42,6 +42,26 @@ Die mode bar bei der Partitur trägt zwei Segmente:
 
 Die Kürzel funktionieren, solange der Fokus nicht in einem Textfeld liegt. Ein Wechsel ist während der Wiedergabe möglich und behält die Position in der Partitur. Die zuletzt gewählte Ansicht wird in deinem Browser gemerkt.
 
+## Sprache der Oberfläche
+
+`Settings` → `Language` wählt die Sprache der Oberfläche:
+
+| Wahl                   | Bedeutung                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `Automatic (<language>)` | Folgt dem Browser; die Klammer nennt die gerade wirksame Sprache           |
+| `English`              | Englisch                                                                     |
+| `Deutsch`              | Deutsch                                                                      |
+| `Português`            | Europäisches Portugiesisch                                                   |
+| `Português (Brasil)`   | Brasilianisches Portugiesisch                                                |
+
+Die Wahl gilt sofort, ohne Neuladen, und wird für den nächsten Start in deinem Browser gespeichert. Die Sprache
+bestimmt auch, wie Zahlen, Datumsangaben und Pluralformen geschrieben werden, und formuliert die Meldungen des Backends.
+`Automatic` nimmt die erste Browsersprache, die dieser Build unterstützt; nennt der Browser keine davon, bleibt die
+Oberfläche englisch. Der Demo-Modus speichert keine Einstellungen und startet daher wieder mit der Wahl des Browsers.
+
+Das Handbuch selbst bleibt englisch und deutsch und zitiert die englischen Beschriftungen. Die Oberflächensprache ändert
+nichts an Partiturinhalten, Titeln, Tag-Namen, Instrumentnamen oder Set-Listen-Notizen.
+
 ## Musikfonts
 
 `Settings` → `Music font` entscheidet, welcher SMuFL-Font Noten, Pausen, Schlüssel und Taktstriche zeichnet:
@@ -98,7 +118,7 @@ Der Bereich reicht von 50 % bis 150 % in Schritten von 10, mit 100 % als Standar
 
 ![Der Dialog Settings](../../images/en/settings/settings-rows.png)
 
-*Der ganze Dialog Settings: Farbschema, Musikfont, track viewer zoom mit `Reset`, der Schalter für das automatische Verlängern und der Berechtigungsindikator.*
+*Die Einstellungszeilen unterhalb der Sprachwahl: Farbschema, Musikfont, track viewer zoom mit `Reset`, der Schalter für das automatische Verlängern und der Berechtigungsindikator.*
 
 ## Der Partiturnavigator
 
@@ -107,9 +127,14 @@ Der Footer zeigt, wo du bist, und lässt dich springen:
 - Die Beschriftung liest `Bar 5 of 32`, oder `Bars 5 – 9 of 32`, wenn mehr als ein Takt sichtbar ist.
 - Der Streifen daneben repräsentiert die ganze Partitur; Ziehen verschiebt den Ausschnitt.
 
+Ein Build, der die Anwendung unter `/app/` einer Website ausliefert, trägt neben der Versionsschaltfläche zusätzlich eine
+Schaltfläche `Documentation` mit Buchsymbol. Sie öffnet das veröffentlichte Handbuch in einem neuen Tab; laufende
+Partitur, Auswahl und Wiedergabe bleiben unverändert. Ein Build aus der Wurzel des Origins hat keine Dokumentationsadresse
+und zeigt die Schaltfläche nicht.
+
 ![Der Footer mit Navigator, Zoom, Zen mode, Version und Benachrichtigungen](../../images/en/presentation/footer.png)
 
-*Der Footer von links nach rechts: die sichtbaren Takte, der Navigatorstreifen, der Zoom-Schrittregler, Zen mode, die Versionsschaltfläche mit den Release Notes und die Glocke des notification center.*
+*Der Footer von links nach rechts: die sichtbaren Takte, der Navigatorstreifen, der Zoom-Schrittregler, Zen mode, die Versionsschaltfläche mit den Release Notes und die Glocke des notification center. Ein kombinierter Build ergänzt die Dokumentationsschaltfläche neben der Version.*
 
 ## Release Notes
 
@@ -139,8 +164,10 @@ Dieselbe Schaltfläche im Footer liest dann `Exit Zen mode` und stellt das volle
 Das Layout passt sich der verfügbaren Breite an:
 
 - Auf schmalen Bildschirmen faltet die playback bar Loop, Metronom, Count-in und Lautstärke in das Menü
-  `More playback controls`, und der Footer faltet Zoom und Versionsschaltfläche in ein eigenes Menü.
+  `More playback controls`, und der Footer faltet Zoom, Dokumentationsschaltfläche und Versionsschaltfläche in ein eigenes Menü.
 - Die Score Library öffnet sich als responsive modale Sammlung über der Partitur.
+- Ein Dialog öffnet sich ohne Bildschirmtastatur; sie erscheint erst beim Tippen in ein Textfeld, sodass der Inhalt
+  sichtbar bleibt.
 - Der Partiturbereich behält dieselben Ansichten, grid view und staff view bleiben also nutzbar.
 
 ![Die staff view auf einem Telefon](../../images/en/presentation/mobile-staff.png)

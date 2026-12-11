@@ -87,14 +87,15 @@ test("dots the selected note and takes the dot away again", async ({ page }) => 
     await expect(dot).not.toHaveClass(/du-btn-primary/);
 
     // The dot turns the quarter note into a dotted quarter, which takes three steps from the notes
-    // behind it instead of two.
-    await dot.click({ force: true });
+    // behind it instead of two. Neither click is forced: the popup follows the selection, so every length
+    // change moves it, and a click issued while it travels lands on a neighbouring button.
+    await dot.click();
     await expect.poll(() => {
         return growOf(page, 0);
     }).toBe("0.375");
     await expect(dot).toHaveClass(/du-btn-primary/);
 
-    await dot.click({ force: true });
+    await dot.click();
     await expect.poll(() => {
         return growOf(page, 0);
     }).toBe("0.25");

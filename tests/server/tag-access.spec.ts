@@ -54,9 +54,10 @@ describe("TagAccess — usable tags", () => {
         expect(TagAccess.canUse(visitor, unownedTag)).toBe(false);
     });
 
-    it("lets every signed-in user use an unowned tag", () => {
-        expect(TagAccess.canUse(member, unownedTag)).toBe(true);
-        expect(TagAccess.canUse(groupAdmin, unownedTag)).toBe(true);
+    it("keeps a row that belongs to nobody with the administrators", () => {
+        expect(TagAccess.canUse(member, unownedTag)).toBe(false);
+        expect(TagAccess.canUse(groupAdmin, unownedTag)).toBe(false);
+        expect(TagAccess.canUse(administrator, unownedTag)).toBe(true);
     });
 
     it("treats the instrument tags and the demo tag like any tag of the Admins group", () => {

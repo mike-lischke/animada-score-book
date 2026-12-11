@@ -659,8 +659,6 @@ export class RangeArticulationView {
             return;
         }
 
-        this.endDrag(false);
-
         const { moved } = drag;
         if (dragHandle === RangeHandle.Move) {
             // The marking the drop showed replaces the old one: a hairpin with both of its ends, an f at its event.
@@ -669,12 +667,14 @@ export class RangeArticulationView {
             } else {
                 this.dataModel.moveForteMark(dragId, trackId, moved.at);
             }
-
-            return;
+        } else {
+            const end = dragHandle === RangeHandle.From ? HairpinEnd.From : HairpinEnd.To;
+            this.dataModel.moveHairpinAnchor(dragId, trackId, end, dragAnchor);
         }
 
-        const end = dragHandle === RangeHandle.From ? HairpinEnd.From : HairpinEnd.To;
-        this.dataModel.moveHairpinAnchor(dragId, trackId, end, dragAnchor);
+        // The drop is committed before the drag ends, so the refresh that removes what the drag showed already draws
+        // the marking at its new place. Ending the drag first would render it at the old place for one frame.
+        this.endDrag(false);
     }
 
     private articulationById(id: number): IRangeArticulation | undefined {

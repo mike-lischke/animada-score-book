@@ -10,7 +10,6 @@ import { testPortableId } from "../portable-id.js";
 import { Damping, type ISbDmInstrument } from "../../src/core/ScoreBookDataModel.js";
 import { StepGrid } from "../../src/core/StepGrid.js";
 import { TimeParams } from "../../src/core/TimeParams.js";
-import { Track } from "../../src/core/Track.js";
 import type { IArrangementSnapshot, IAudioData, Mutable } from "../../src/core/types/general.js";
 import { getNewId } from "../../src/core/utils.js";
 import { createInstrument, emptyMeasureTrack, hydrateMeasureEvents } from "../unit-test-helpers.js";
@@ -99,7 +98,7 @@ describe("Arrangement", () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 2, "1/4");
         arrangement.applyArrangementSnapshot(snapshot, [instrument]);
         hydrateMeasureEvents(arrangement);
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         const stepsPerBar = StepGrid.stepsPerBarOf("4/4");
         const step = { numerator: 1, denominator: stepsPerBar };
@@ -128,7 +127,7 @@ describe("Arrangement", () => {
         arrangement.timeParams = new TimeParams("4/4", 120, 1, "1/4");
         arrangement.addTrack(instrument);
 
-        const source = arrangement.tracks[0] as Track;
+        const source = arrangement.tracks[0];
         const sourceMeasure = source.measures[0];
 
         sourceMeasure.events.splice(0, sourceMeasure.events.length,
@@ -139,7 +138,7 @@ describe("Arrangement", () => {
         );
         sourceMeasure.subdivisions.push({ startIndex: 0, actual: 3, normal: 2, isTuplet: true });
 
-        const duplicate = arrangement.duplicateTrack(source) as Track;
+        const duplicate = arrangement.duplicateTrack(source);
         const duplicateMeasure = duplicate.measures[0];
 
         expect(duplicate).not.toBe(source);
@@ -360,7 +359,7 @@ describe("Arrangement", () => {
     it("insertBars inserts empty bars before the first bar and renumbers measures", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 2 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[0].events[0].noteStyleId = "1";
 
@@ -378,7 +377,7 @@ describe("Arrangement", () => {
     it("insertBars copies the preceding bar content when requested", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 3 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[1].events[0].noteStyleId = "1";
 
@@ -398,7 +397,7 @@ describe("Arrangement", () => {
     it("deleteBar removes the bar and shifts later bars", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 3 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[1].events[0].noteStyleId = "1";
 
@@ -414,7 +413,7 @@ describe("Arrangement", () => {
     it("clearBar clears notes but keeps the bar", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 2 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[0].events[0].noteStyleId = "1";
 
@@ -428,7 +427,7 @@ describe("Arrangement", () => {
     it("duplicateBar inserts a copy of the bar right after it", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 2 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[0].events[0].noteStyleId = "1";
 
@@ -446,7 +445,7 @@ describe("Arrangement", () => {
     it("deleteBar keeps at least one bar in the arrangement", () => {
         const instrument = createInstrument("0", 0, 0);
         const arrangement = Arrangement.emptyArrangementWithInstruments([instrument], { length: 1 });
-        const track = arrangement.tracks[0] as Track;
+        const track = arrangement.tracks[0];
 
         track.measures[0].events[0].noteStyleId = "1";
 

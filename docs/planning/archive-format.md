@@ -91,7 +91,7 @@ Records are typed by domain area, not by SQL table. Optional fields are omitted 
 | `tags.owner_user_id` | The owner account is not restorable. The boolean `userOwned` remembers only whether the tag was private, so a restore can hand it to the importing administrator. |
 | `permissions` | Ownership is deliberately redirected to the importing administrator; there is nothing to preserve. |
 | `instrument_images` and media bytes | Disk files are not needed to rebuild the database, and the record is meaningless without its file. |
-| Sessions, refresh tokens, login audit, email verifications, score locks, migration history, `features` | Transient or installation-local state. |
+| Sessions, refresh tokens, email verifications, score locks, migration history, `features` | Transient or installation-local state. |
 | All timestamps and counters | Operational metadata; restore comparisons ignore them. |
 
 ### Ownership after a restore

@@ -1,8 +1,29 @@
 {
     "version": "0.2",
     "language": "en, en-GB",
-    "ignorePaths": [],
-    "dictionaryDefinitions": [],
+    "ignorePaths": [
+        "**/*.words.txt"
+    ],
+    "dictionaryDefinitions": [
+        {
+            "name": "catalog-de",
+            "path": "./src/i18n/catalogs/de.words.txt",
+            "description": "Words the German catalog has beyond the German dictionary.",
+            "addWords": true
+        },
+        {
+            "name": "catalog-pt",
+            "path": "./src/i18n/catalogs/pt.words.txt",
+            "description": "Words the European Portuguese catalog has beyond the Portuguese dictionary.",
+            "addWords": true
+        },
+        {
+            "name": "catalog-pt-BR",
+            "path": "./src/i18n/catalogs/pt-BR.words.txt",
+            "description": "Words the Brazilian Portuguese catalog has beyond its dictionary.",
+            "addWords": true
+        }
+    ],
     "dictionaries": [],
     "words": [
         "abelian",
@@ -152,5 +173,32 @@
         "wavesurfer",
         "xlink"
     ],
-    "import": []
+    "import": [
+        "@cspell/dict-de-de/cspell-ext.json",
+        "@cspell/dict-pt-br/cspell-ext.json",
+        "@cspell/dict-pt-pt/cspell-ext.json"
+    ],
+    "overrides": [
+        {
+            "filename": "src/i18n/catalogs/de.ts",
+            "language": "en, en-GB, de, de_DE",
+            "dictionaries": [
+                "catalog-de"
+            ]
+        },
+        {
+            "filename": "src/i18n/catalogs/pt.ts",
+            "language": "en, en-GB, pt_PT",
+            "dictionaries": [
+                "catalog-pt"
+            ]
+        },
+        {
+            "filename": "src/i18n/catalogs/pt-BR.ts",
+            "language": "en, en-GB, pt_BR",
+            "dictionaries": [
+                "catalog-pt-BR"
+            ]
+        }
+    ]
 }

@@ -94,11 +94,18 @@ const makeTrack = (opts?: {
         loop: false,
         useMetronome: false,
         countIn: false,
+        toSnapshot: vi.fn(() => {
+            return { version: 2, title: "Test", timeParams, tracks: [] };
+        }),
         addTrack: vi.fn(() => {
             return track;
         }),
         removeTrack: vi.fn(),
         duplicateTrack: vi.fn(),
+        insertBars: vi.fn(),
+        deleteBar: vi.fn(),
+        clearBar: vi.fn(),
+        duplicateBar: vi.fn(),
         applyArrangementSnapshot: vi.fn(),
     };
 

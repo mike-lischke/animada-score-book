@@ -49,32 +49,3 @@ export enum Orientation {
     LeftToRight = "row",
     RightToLeft = "row-reverse",
 }
-
-export enum TabPosition {
-    Top = "top",
-    Right = "right",
-    Bottom = "bottom",
-    Left = "left",
-}
-
-export enum CloseMenuItem {
-    CloseTab = "closeTab",
-    CloseOthers = "closeOthers",
-    CloseRight = "closeRight",
-    CloseAll = "closeAll",
-}
-
-/** Item selection style in lists and similar. */
-export enum SelectionType {
-    /** Neither clickable, nor show any highlight on hover. */
-    None,
-
-    /** Not clickable, but show highlight on hover. */
-    Highlight,
-
-    /** Show highlight and allow to select at most one row. */
-    Single,
-
-    /** Show highlight and allow to select any number of rows. */
-    Multi,
-}

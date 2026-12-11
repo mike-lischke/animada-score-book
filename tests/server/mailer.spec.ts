@@ -13,6 +13,37 @@ const baseMail = {
     validHours: 24,
 };
 
+describe("Mailer.senderOf", () => {
+    const account = {
+        host: "smtp.example.com",
+        port: 587,
+        secure: false,
+        user: "info@example.com",
+        password: "secret",
+        from: "",
+    };
+
+    it("uses a configured address unchanged", () => {
+        expect(Mailer.senderOf({ ...account, from: "no-reply@example.com" })).toBe("no-reply@example.com");
+        expect(Mailer.senderOf({ ...account, from: "Animada <no-reply@example.com>" }))
+            .toBe("Animada <no-reply@example.com>");
+    });
+
+    it("pairs a display name with the SMTP account", () => {
+        expect(Mailer.senderOf({ ...account, from: "Animada Score Book Admin" }))
+            .toEqual({ name: "Animada Score Book Admin", address: "info@example.com" });
+    });
+
+    it("sends from the SMTP account when no sender is configured", () => {
+        expect(Mailer.senderOf(account)).toBe("info@example.com");
+    });
+
+    it("reports a configuration without any address", () => {
+        expect(Mailer.senderOf({ ...account, user: "", from: "Animada Score Book Admin" })).toBeUndefined();
+        expect(Mailer.senderOf({ ...account, user: "" })).toBeUndefined();
+    });
+});
+
 describe("Mailer.composeConfirmation", () => {
     it("names the administrator who created the account", () => {
         const message = Mailer.composeConfirmation({

@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { builtInGroupIds, builtInInstrumentIds } from "../../src/core/BuiltInIds.js";
+import { ApiErrorCode } from "../../src/core/types/api.js";
 import { Auth } from "../../src/server/Auth.js";
 import { type IServerConfig } from "../../src/server/config.js";
 import {
@@ -19,7 +20,7 @@ import {
 } from "../../src/server/database.js";
 import { Archive, ArchiveSection, type IArchiveDocument } from "../../src/server/archive/Archive.js";
 import { ArchiveApply, ArchivePlanBlockedError } from "../../src/server/archive/ArchiveApply.js";
-import { ArchiveErrorCode, ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
+import { ArchiveFormatError } from "../../src/server/archive/ArchiveFormatError.js";
 import { ArchivePlan, ArchiveOperation } from "../../src/server/archive/ArchivePlan.js";
 import { ArchiveRoutes } from "../../src/server/archive/ArchiveRoutes.js";
 import { RequestContext } from "../../src/server/RequestContext.js";
@@ -340,7 +341,7 @@ describe("Archive apply", () => {
         );
 
         expect(error).toBeInstanceOf(ArchiveFormatError);
-        expect((error as ArchiveFormatError).code).toBe(ArchiveErrorCode.StalePlan);
+        expect((error as ArchiveFormatError).code).toBe(ApiErrorCode.ArchiveStalePlan);
         expect(database.committed).toEqual([]);
     });
 
@@ -377,7 +378,7 @@ describe("Archive apply", () => {
             },
         );
 
-        expect((error as ArchiveFormatError).code).toBe(ArchiveErrorCode.RestoreBusy);
+        expect((error as ArchiveFormatError).code).toBe(ApiErrorCode.ArchiveRestoreBusy);
         expect(database.committed).toEqual([]);
         expect(database.queries.some((sql) => {
             return sql.includes("RELEASE_LOCK");
@@ -462,7 +463,7 @@ describe("Archive apply route", () => {
         await routes.handleApplyArchive(createRequest({ archive: fixtureDocument() }, adminUserId), res);
 
         expect(captured.status).toBe(400);
-        expect((captured.body as { code: number; }).code).toBe(ArchiveErrorCode.MissingPlan);
+        expect((captured.body as { code: string; }).code).toBe(ApiErrorCode.ArchiveMissingPlan);
         expect(database.committed).toEqual([]);
     });
 

@@ -104,7 +104,7 @@ describe("SetListNameDialog", { concurrent: false }, () => {
     it("is a small popup with one prompt and one button", () => {
         renderDialog(createMockDataModel());
 
-        expect(document.body.textContent).toContain("Enter the name the set list is to be new:");
+        expect(document.body.textContent).toContain("Enter the name of the new set list:");
         expect(document.body.querySelectorAll(".dialog button")).toHaveLength(1);
         expect(byId("setListCreateConfirm").textContent).toBe("Create");
     });
@@ -129,7 +129,7 @@ describe("SetListNameDialog", { concurrent: false }, () => {
     it("offers to rename instead of to create when a list is named", () => {
         renderDialog(createMockDataModel(), noop, auftritt);
 
-        expect(document.body.textContent).toContain("Enter the name the set list is to be renamed:");
+        expect(document.body.textContent).toContain("Enter the new name of the set list:");
         expect(byId("setListCreateConfirm").textContent).toBe("Rename");
     });
 

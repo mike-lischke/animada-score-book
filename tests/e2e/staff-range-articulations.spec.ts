@@ -338,8 +338,13 @@ test("grows a hairpin when its end handle is dragged to a later note", async ({ 
     const marking = page.locator(".range-articulation");
     await marking.click();
 
+    // The handles belong to the selection, so they arrive a frame after the click. Reading a box before they exist
+    // measures nothing, under load it would even fail.
+    const endHandle = page.locator('.range-articulation-handle[data-end="to"]');
+    await expect(endHandle).toBeVisible();
+
     const before = await markingBox(page);
-    const handle = await page.locator('.range-articulation-handle[data-end="to"]').boundingBox();
+    const handle = await endHandle.boundingBox();
     const target = await bandPointOfNote(page, 1, 3);
     if (before === undefined || handle === null) {
         throw new Error("The selected hairpin shows no end handle.");
@@ -374,14 +379,18 @@ test("moves a hairpin as a whole when its body is dragged", async ({ page }) => 
     // The pointer grabs the hairpin between its two notes and drops it on the fourth one.
     await dragMarking(page, { x: (first.x + second.x) / 2, y: 0 }, target);
 
+    // The hairpin travelled to the notes the pointer named instead of growing from one of its ends: a resize would
+    // have stretched it by the two notes between its old place and the drop. The layer is drawn again in an
+    // animation frame, so its box is read while it travels.
+    await expect.poll(async () => {
+        return (await markingBox(page))?.x ?? Number.NaN;
+    }).toBeGreaterThan(before.x + 20);
+
     const after = await markingBox(page);
     if (after === undefined) {
         throw new Error("The hairpin disappeared while it was moved.");
     }
 
-    // The hairpin travelled to the notes the pointer named instead of growing from one of its ends: a resize would
-    // have stretched it by the two notes between its old place and the drop.
-    expect(after.x).toBeGreaterThan(before.x + 20);
     expect(Math.abs(after.width - before.width)).toBeLessThan(100);
 });
 
@@ -471,15 +480,13 @@ test("places an f marking and drags it onto a rest", async ({ page }) => {
         throw new Error("The selected f marking has no box.");
     }
 
-    // An f may sit on a rest, so the drag takes it off the note it was placed on.
+    // An f may sit on a rest, so the drag takes it off the note it was placed on. The marking is drawn again in an
+    // animation frame, so its box is read while it travels to the rest.
     await dragMarking(page, { x: before.x + (before.width / 2), y: 0 }, rest);
 
-    const after = await markingBox(page);
-    if (after === undefined) {
-        throw new Error("The f marking disappeared while it was moved.");
-    }
-
-    expect(Math.abs(after.x - before.x)).toBeGreaterThan(10);
+    await expect.poll(async () => {
+        return (await markingBox(page))?.x ?? Number.NaN;
+    }).toBeGreaterThan(before.x + 10);
 });
 
 test("clears the marking selection with escape", async ({ page }) => {

@@ -32,9 +32,20 @@ const makeArrangement = (tracks: ISbDmTrack[]): ISbDmArrangement => {
             length: 1,
             pulse: "1/4",
         },
+        toSnapshot: vi.fn(() => {
+            return {
+                version: 2,
+                timeParams: { timeSignature: "4/4", tempo: 120, length: 1, pulse: "1/4" },
+                tracks: [],
+            };
+        }),
         addTrack: vi.fn(),
         removeTrack: vi.fn(),
         duplicateTrack: vi.fn(),
+        insertBars: vi.fn(),
+        deleteBar: vi.fn(),
+        clearBar: vi.fn(),
+        duplicateBar: vi.fn(),
         applyArrangementSnapshot: vi.fn(),
         mainVolume: 100,
         loop: false,

@@ -17,6 +17,7 @@ import {
     SbDmEntityType, type ISbDmSoundFile, type ISbDmSoundFolder, type ScoreBookDataModel
 } from "../core/ScoreBookDataModel.js";
 import { getApiBase } from "../core/utils.js";
+import { Messages } from "../i18n/Messages.js";
 
 export interface IInstrumentManagerProperties extends ICommonUIProperties {
     dataModel: ScoreBookDataModel;
@@ -60,7 +61,7 @@ export class InstrumentManager extends UIComponent<IInstrumentManagerProperties,
                     orientation={Orientation.TopDown}
                     style={{ flex: 1, height: "100%", marginRight: "16px" }}
                 >
-                    <Label heading={true} caption="Sound Library Files" />
+                    <Label heading={true} caption={Messages.text("instruments.soundFiles")} />
                     <Container
                         id="fileTreeHost"
                         orientation={Orientation.TopDown}
@@ -80,7 +81,7 @@ export class InstrumentManager extends UIComponent<IInstrumentManagerProperties,
                 <Container
                     orientation={Orientation.TopDown}
                     style={{ flex: 1, height: "100%", marginLeft: "16px" }}>
-                    <Label heading={true} caption="Replay and Range Selection" />
+                    <Label heading={true} caption={Messages.text("instruments.replaySelection")} />
                     {selectedUrl && (
                         <Container
                             className="waveform-panel"
