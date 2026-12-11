@@ -369,7 +369,7 @@ test.describe.serial("Setup: real database integration", () => {
 
         const tables = [
             "scores", "instruments", "instrument_images", "users", "email_verifications",
-            "login_audit", "groups", "user_groups", "permissions", "entity_groups", "tags", "score_tags",
+            "groups", "user_groups", "permissions", "entity_groups", "tags", "score_tags",
         ];
 
         for (const table of tables) {

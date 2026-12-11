@@ -136,7 +136,7 @@ That deletes every user, group, grant, and score. Export the scores you need and
 - There is no self-service password change and no session or device management, so a forgotten password always goes through `Reset Password` by an administrator.
 - Public registration is open or closed for the installation and requires email confirmation. A publicly registered
   account starts without group membership or additional capabilities.
-- The `login_audit` table records logins and group logins, but no view in the application reads it.
+- The account list shows the latest sign-in or session refresh; the application does not retain login events or IP addresses.
 
 ## Related Chapters
 

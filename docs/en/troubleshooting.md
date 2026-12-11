@@ -119,7 +119,7 @@ Compare these settings:
 | Zoom             | Manual only, 50 % to 150 %; no pinch or wheel zoom. `Fit width` and `Fit page` exist in the print preview only |
 | Dynamics         | Placeable only in the staff view in edit mode                                                                  |
 | Instruments      | Defined in code; there is no instrument administration and no per-install sound library interface              |
-| Auditing         | `login_audit` is written but no view reads it                                                                  |
+| Auditing         | No login events or IP addresses are retained; only the latest sign-in or session refresh is stored per account |
 | Accounts         | No self-service password change and no session or device management                                            |
 | Backups          | Content archives omit accounts, memberships, sessions and uploaded files; keep database and file backups too |
 | Database engines | MySQL and MariaDB only; no PostgreSQL support                                                                  |

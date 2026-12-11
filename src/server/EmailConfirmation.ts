@@ -45,6 +45,17 @@ export class EmailConfirmation {
     }
 
     /**
+     * Deletes confirmation requests whose links are no longer valid.
+     *
+     * @param ctx The request context, which holds the database and the configuration.
+     */
+    public static async cleanupExpired(ctx: RequestContext): Promise<void> {
+        const expiry = new Date(Date.now() - (Auth.emailVerificationExpiryHours * 60 * 60 * 1000));
+
+        await ctx.auth.adapter.execute("DELETE FROM email_verifications WHERE created_at <= ?", [expiry]);
+    }
+
+    /**
      * Stores a pending confirmation and mails its link. A previous pending confirmation for the same address is
      * replaced, so only the newest link works.
      *

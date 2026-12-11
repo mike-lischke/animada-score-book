@@ -29,9 +29,8 @@ export class AdminRoutes {
         }
 
         const rows = await this.ctx.auth.adapter.query(
-            `SELECT u.id, u.email, u.display_name, u.created_at, u.updated_at, u.email_verified,
-                (ug.user_id IS NOT NULL) AS is_admin,
-                (SELECT MAX(la.created_at) FROM login_audit la WHERE la.user_id = u.id) AS last_login
+            `SELECT u.id, u.email, u.display_name, u.created_at, u.updated_at, u.email_verified, u.last_login,
+                (ug.user_id IS NOT NULL) AS is_admin
          FROM users u
          LEFT JOIN user_groups ug ON u.id = ug.user_id
              AND ug.group_id = (SELECT id FROM \`groups\` WHERE name = ?)

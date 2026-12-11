@@ -119,7 +119,7 @@ Vergleiche diese Einstellungen:
 | Zoom              | Nur manuell, 50 % bis 150 %; kein Pinch- oder Radzoom. `Fit width` und `Fit page` gibt es nur in der print preview                   |
 | Dynamics          | Nur in der staff view im edit mode setzbar                                                                                           |
 | Instrumente       | Im Code definiert; es gibt keine Instrumentenverwaltung und keine Oberfläche für eine Klangbibliothek pro Installation               |
-| Auditierung       | `login_audit` wird geschrieben, aber von keiner Ansicht gelesen                                                                      |
+| Auditierung       | Keine Anmeldeereignisse oder IP-Adressen werden gespeichert; pro Konto bleibt nur die letzte Anmeldung oder Sitzungserneuerung |
 | Konten            | Kein Self-Service-Passwortwechsel und keine Verwaltung von Sitzungen oder Geräten                                                    |
 | Backups           | Inhaltsarchive enthalten keine Konten, Mitgliedschaften, Sitzungen oder Uploads; zusätzlich Datenbank und Dateien sichern             |
 | Datenbank-Engines | Nur MySQL und MariaDB; PostgreSQL wird nicht unterstützt                                                                             |

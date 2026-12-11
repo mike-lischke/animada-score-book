@@ -145,7 +145,7 @@ Die Anwendung selbst wird vom eigenen Origin des Backends ausgeliefert, braucht 
   `X-Forwarded-Proto`.
 - Mit `true` liest es diese Header.
 
-Die Client-IP erreicht den Brute-Force-Limiter und das Login-Audit, das Aktivieren hinter einem vertrauenswürdigen Proxy hält diese Aufzeichnungen also korrekt. Ohne Proxy davor würde es einem Client erlauben, eine beliebige Adresse zu behaupten.
+Die Client-IP erreicht nur den Brute-Force-Limiter; die Anwendung speichert sie nicht dauerhaft. Ohne vertrauenswürdigen Proxy davor würde `trustProxy` einem Client erlauben, eine beliebige Adresse zu behaupten.
 
 ## Statische Dateien und die Klangbibliothek
 

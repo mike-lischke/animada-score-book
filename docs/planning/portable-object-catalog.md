@@ -60,9 +60,8 @@ explicitly validated target mapping; do not silently drop ownership or grants to
 
 ## Installation-local state
 
-`login_audit.audit_seq` and `email_verifications.verification_seq` are operational row counters. Audit references to
-users and groups still follow their new key types, but login history and pending confirmations are not domain objects
-to restore.
+`email_verifications.verification_seq` is an operational row counter. Pending confirmations are not domain objects to
+restore.
 `score_locks` references a portable score and user but the lock itself is transient. Do not restore locks, sessions,
 refresh tokens, the user's session `auth_type` or session `group_id`, server secrets, or `migration_history`.
 Password hashes are credentials, not identifiers: any later archive support for them is optional and encrypted.

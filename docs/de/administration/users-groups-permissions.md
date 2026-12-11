@@ -147,7 +147,7 @@ Das löscht jeden Benutzer, jede Gruppe, jede Freigabe und jede Partitur. Export
   führt also immer über `Reset Password` durch einen Administrator.
 - Die öffentliche Registrierung ist installationsweit offen oder geschlossen und erfordert eine E-Mail-Bestätigung.
   Öffentlich registrierte Konten starten ohne Gruppenmitgliedschaft und zusätzliche Fähigkeiten.
-- Die Tabelle `login_audit` zeichnet Anmeldungen und Gruppen-Logins auf, aber keine Ansicht in der Anwendung liest sie.
+- Die Kontenliste zeigt die letzte Anmeldung oder Sitzungserneuerung; einzelne Anmeldeereignisse und IP-Adressen speichert die Anwendung nicht.
 
 ## Verwandte Kapitel
 

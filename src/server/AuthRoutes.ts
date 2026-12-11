@@ -7,7 +7,7 @@ import { type IncomingMessage, type ServerResponse } from "node:http";
 
 import { ApiErrorCode } from "../core/types/api.js";
 import { PortableIds, type PortableId } from "../supplement/PortableIds.js";
-import { Auth, type ITokenPayload, LoginAuditEvent, EntityType } from "./Auth.js";
+import { Auth, type ITokenPayload, EntityType } from "./Auth.js";
 import { EmailConfirmation, type IPendingConfirmation } from "./EmailConfirmation.js";
 import { ConfirmationReason, Mailer } from "./Mailer.js";
 import { type RequestContext } from "./RequestContext.js";
@@ -125,7 +125,7 @@ export class AuthRoutes {
             isAdmin: admin,
         };
 
-        const accessToken = await this.startSession(req, res, payload, LoginAuditEvent.Login);
+        const accessToken = await this.startSession(res, payload);
 
         const [capabilities, groupIds] = await Promise.all([
             this.ctx.auth.buildCapabilities(payload),
@@ -277,7 +277,7 @@ export class AuthRoutes {
         }
 
         await this.ctx.auth.adapter.execute("DELETE FROM email_verifications WHERE email = ?", [pending.email]);
-        await this.startSession(req, res, outcome.payload, LoginAuditEvent.Login);
+        await this.startSession(res, outcome.payload);
 
         // The page hands the refresh cookie to the application, which exchanges it for an access token on start.
         const siteOrigin = row.siteOrigin ?? url.origin;
@@ -354,7 +354,7 @@ export class AuthRoutes {
             groupId: group.id,
         };
 
-        const accessToken = await this.startSession(req, res, payload, LoginAuditEvent.GroupLogin);
+        const accessToken = await this.startSession(res, payload);
 
         await this.ctx.auth.adapter.execute(
             "UPDATE `groups` SET last_login = NOW() WHERE id = ?",
@@ -426,10 +426,6 @@ export class AuthRoutes {
 
         this.ctx.setRefreshTokenCookie(res, result.newRawToken, Auth.refreshTokenExpirySeconds);
 
-        await this.ctx.auth.recordLoginAudit(
-            user.id, LoginAuditEvent.Refresh, groupId, this.ctx.getClientIp(req),
-        );
-
         this.ctx.sendJson(res, { token: accessToken });
     };
 
@@ -441,10 +437,6 @@ export class AuthRoutes {
             await this.ctx.auth.adapter.execute(
                 "UPDATE users SET refresh_token_hash = NULL WHERE id = ?",
                 [user.userId],
-            );
-
-            await this.ctx.auth.recordLoginAudit(
-                user.userId, LoginAuditEvent.Logout, undefined, this.ctx.getClientIp(req),
             );
         }
 
@@ -903,26 +895,19 @@ export class AuthRoutes {
     }
 
     /**
-     * Stores the refresh token of a session, records the login and sets the cookie.
+     * Stores the refresh token of a session and sets the cookie.
      *
-     * @param req The incoming HTTP request.
      * @param res The response to set the cookie on.
      * @param payload The account the session belongs to.
-     * @param event The audit event the session start is recorded as.
      *
      * @returns The access token of the new session.
      */
-    private async startSession(req: IncomingMessage, res: ServerResponse, payload: ITokenPayload,
-        event: LoginAuditEvent): Promise<string> {
+    private async startSession(res: ServerResponse, payload: ITokenPayload): Promise<string> {
         const refreshToken = Auth.createRefreshToken();
 
         await this.ctx.auth.adapter.execute(
-            "UPDATE users SET refresh_token_hash = ?, auth_type = ?, group_id = ? WHERE id = ?",
+            "UPDATE users SET refresh_token_hash = ?, auth_type = ?, group_id = ?, last_login = NOW() WHERE id = ?",
             [refreshToken.hash, payload.authType ?? null, payload.groupId ?? null, payload.userId],
-        );
-
-        await this.ctx.auth.recordLoginAudit(
-            payload.userId, event, payload.groupId, this.ctx.getClientIp(req),
         );
 
         this.ctx.setRefreshTokenCookie(res, refreshToken.raw, refreshToken.maxAge);

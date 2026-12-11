@@ -134,7 +134,7 @@ The application itself is served from the backend's own origin, so it needs no e
 - With `false`, the backend uses the address of the connection for the client IP and ignores `X-Forwarded-For` and `X-Forwarded-Proto`.
 - With `true`, it reads those headers.
 
-The client IP reaches the brute-force limiter and the login audit, so enabling this behind a trusted proxy keeps those records correct. Behind no proxy it would let a client claim any address.
+The client IP reaches the brute-force limiter only; the application does not retain it. Behind no proxy, enabling this would let a client claim any address.
 
 ## Static Files and the Sound Library
 

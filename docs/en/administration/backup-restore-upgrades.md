@@ -6,7 +6,7 @@ Everything that cannot be recreated lives in the database or in the files below 
 
 | Location           | Content                                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Database           | Scores, set lists, instruments, tags, users, groups, memberships, grants, migration history and login audit |
+| Database           | Scores, set lists, instruments, tags, users, groups, memberships, grants and migration history                         |
 | `public/uploads`   | Files uploaded through the instrument image endpoint                                                                               |
 | Browser            | Interface settings, the current score as a local copy, and the selection                                                           |
 | Deployment package | Application, music fonts, sound samples, and migrations — replaceable at any time                                                  |
@@ -88,8 +88,8 @@ private to that account. Existing content is never overwritten, and the same pla
 
 ### What a content archive is not
 
-It complements a database dump; it does not replace one. It carries no schema, no migration history, no login audit,
-no sessions, no score locks and no uploaded images, and it cannot repair a damaged installation. The target has to be
+It complements a database dump; it does not replace one. It carries no schema, no migration history, no sessions, no
+score locks and no uploaded images, and it cannot repair a damaged installation. The target has to be
 a working installation with an administrator, the built-in Admins and World groups, and the deployment assets.
 
 ## Restoring
@@ -171,7 +171,7 @@ A checksum mismatch in development usually means the branch was rebased; droppin
 
 `Reset Database` in the `Backend Setup` dialog drops every table and rebuilds the schema. Afterwards the seed data and the shared `anonymous` account exist again, and `Finish Installation` asks for the first administrator.
 
-Everything else is gone: scores, users, groups, grants, and the login audit. Export what you need and take a backup before using it.
+Everything else is gone: scores, users, groups and grants. Export what you need and take a backup before using it.
 
 ## Related Chapters
 

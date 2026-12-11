@@ -15,6 +15,7 @@ import { Auth } from "./Auth.js";
 
 import { loadConfig, uploadsPath } from "./config.js";
 import { type IDatabaseAdapter } from "./database.js";
+import { EmailConfirmation } from "./EmailConfirmation.js";
 import { Mailer } from "./Mailer.js";
 import { RequestContext } from "./RequestContext.js";
 import { Router, type IServerConfig } from "./Router.js";
@@ -67,6 +68,16 @@ const reportDemoCatalog = async (adapter: IDatabaseAdapter): Promise<void> => {
     }
 };
 
+const cleanupExpiredConfirmations = (): void => {
+    if (!auth.adapter.isInitialized()) {
+        return;
+    }
+
+    void EmailConfirmation.cleanupExpired(new RequestContext(auth, config)).catch((e: unknown) => {
+        console.error("Removing expired email confirmations failed:", convertErrorToString(e));
+    });
+};
+
 const main = (): void => {
     config = loadConfig();
     reportMailConfiguration(config);
@@ -91,6 +102,8 @@ const main = (): void => {
             config.database.database = effectiveDb;
 
             return auth.adapter.initialize(config.database).then(() => {
+                cleanupExpiredConfirmations();
+
                 const { engine, host, port, database } = config.database;
                 console.log(
                     `Backend initialised: ${engine} @ ${host}:${port}/${database}`,
@@ -118,6 +131,11 @@ const main = (): void => {
     const server = createServer((req, res) => {
         void router.handleRequest(req, res);
     });
+
+    const confirmationCleanupInterval = setInterval(cleanupExpiredConfirmations, 60 * 60 * 1000);
+    if (typeof confirmationCleanupInterval.unref === "function") {
+        confirmationCleanupInterval.unref();
+    }
 
     // Keep track of open connections for graceful shutdown.
     const connections = new Set<import("node:net").Socket>();
@@ -191,6 +209,7 @@ const main = (): void => {
         connections.clear();
 
         RequestContext.destroyRateLimiter();
+        clearInterval(confirmationCleanupInterval);
 
         auth.adapter.shutdown().then(() => {
             server.close(() => {

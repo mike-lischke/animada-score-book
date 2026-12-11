@@ -260,7 +260,7 @@
 | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Instrument administration, instrument image upload                    | No reachable UI; upload endpoint does not match the migrated schema |
 | Feature flags (`features` table, `EntityType.Feature`)                | No UI, no reads, admin-only placeholder                             |
-| Audit log viewer                                                      | Does not exist; `login_audit` is write-only                         |
+| Audit log viewer                                                      | Not applicable; login events are not retained                       |
 | Tags, favourites, virtual folders (`docs/design/score-navigation.md`) | Design draft, not implemented                                       |
 | Force unlock, `clearAll`                                              | API-only, no UI                                                     |
 | Recording or live input                                               | Not implemented                                                     |
