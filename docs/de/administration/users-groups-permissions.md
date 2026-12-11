@@ -126,9 +126,15 @@ Nur Eigentümer und Administratoren verwalten Freigaben. World bleibt nur lesend
 
 ## Tags und Set-Listen
 
-Tags haben eigenes Eigentum und Gruppenfreigaben. Private Tags werden nicht durch das Lesen einer Partitur sichtbar.
-Instrument-Tags gehören `Admins`, sind implizit gruppenübergreifend nutzbar und werden automatisch gepflegt.
-Gewöhnliche Tags legen in diesem Release nur Administratoren an; die Sammlung weist vorhandene Tags zu.
+Jeder Tag gehört genau einem Eigentümer: einer Gruppe oder einem Konto. Das Konto eines persönlichen Tags sowie
+Mitglieder und Administrator der Eigentümergruppe dürfen einen Tag umbenennen, umfärben und löschen. Weitere Gruppen
+können den Tag nur lesend erhalten, sodass ihre Mitglieder ihn verwenden, aber nicht ändern. Ein Tag wird nicht
+sichtbar, nur weil jemand eine markierte Partitur lesen darf, und eine Zuweisung gewährt nie Partiturzugriff.
+
+Tags legen nur Administratoren an; der Eintrag `Tags` im Benutzermenü öffnet das Vokabular mit seinen
+Eigentümerbereichen und Freigaben. Instrument-Tags und `Demo` gehören `Admins`, werden automatisch gepflegt oder sind
+eingebaut und mit `World` geteilt, weshalb jedes angemeldete Konto sie verwenden kann. Instrument-Tags lassen sich nicht
+löschen. [Die Score Library](../using/score-library.md#tags-und-ihre-eigentümer-verwalten) beschreibt den Dialog.
 
 Set-Listen gehören ihrem Ersteller und lassen sich nur lesend mit Gruppen teilen.
 Nur Eigentümer und Administratoren ändern Mitgliedschaft, Ablauf und Zugriff.

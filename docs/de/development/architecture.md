@@ -11,7 +11,8 @@ Dieses Kapitel kartiert den Code. Die Begründung dahinter liegt in den [Archite
 | `src/player/`                   | Wiedergabe-Engine: `ArrangementPlayer`, `TrackPlayer`, Metronom, Zeitkoordination                                              |
 | `src/supplement/`               | Hilfsmittel: der typisierte Event-Bus, Escape-Stack, Semaphore, MP3-Export                                                     |
 | `src/components/ui/`            | Feature-Komponenten: Arrangement, Takte (englisch: bar) in beiden Ansichten, Noten, tracks, Header, Footer, Bibliothek, Druck  |
-| `src/components/ui/framework/`  | Die eigene UI-Komponentenbibliothek: Basisklasse, Container, Dialog, Menü, Tree Grid, Tab View, Popup                          |
+| `src/components/ui/framework/`  | Die eigene UI-Komponentenbibliothek: Basisklasse, Container, Dialog, Buttons, Inputs, Dropdowns, Popup, Split Views           |
+| `src/i18n/`                     | Die Sprachen der Oberfläche: Sprach-Tags, Nachrichtensuche, Zuordnung der Fehlercodes und ein Katalog pro Sprache              |
 | `src/ui/`                       | Top-Level-Module: Score Library, Settings, Login, Auswahl- und Modus-Manager, Editoren                                         |
 | `src/server/`                   | Backend: Einstiegspunkt, Router, Authentifizierung, Partitur- und Admin-Routen, statische Dateien, Datenbankadapter            |
 | `src/assets/`, `src/generated/` | Icons und Instrumentenbilder; generierte Font-Metriken und Theme-CSS                                                           |
@@ -37,6 +38,8 @@ Drei Muster erklären den größten Teil des Codes:
   also in beiden Ansichten.
 
 Die Oberfläche baut auf einer eigenen Komponentenbibliothek (`src/components/ui/framework/`). Alle Komponenten leiten von `UIComponent` ab, Layouts nutzen `Container`, und die Styles liegen in SCSS-Dateien pro Komponente, die ein zentraler Index sammelt.
+
+Texte der Oberfläche werden über `src/i18n/Messages.ts` gelesen, das einen Nachrichtenschlüssel über den Katalog der gewählten Sprache auflöst und für einen fehlenden Schlüssel auf Englisch zurückfällt. Das Backend meldet Fehler als stabile Codes mit Parametern statt als Sätze (ADR-0025), sodass die Oberfläche sie in der aktiven Sprache formuliert.
 
 ## Die Wiedergabe-Engine
 
@@ -67,6 +70,7 @@ Der [Index der Decision Records](../../adr/readme.md) listet jede akzeptierte En
 - [ADR-0022](../../adr/0022-single-database-dialect.md) — ein MySQL/MariaDB-Dialekt
 - [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stabile portable Identitäten
 - [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo-Veröffentlichung über World-Lesefreigaben
+- [ADR-0025](../../adr/0025-server-errors-as-codes-not-text.md) — Serverfehler als Codes mit Parametern
 
 Zwei Design Contracts dokumentieren Vereinbarungen statt Entscheidungen:
 

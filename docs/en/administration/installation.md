@@ -75,6 +75,8 @@ The frontend takes a build-time base path (`--base <path>`). A deployment that s
 
 The application itself knows nothing about that layout: `--base` only changes the URLs it emits, a build without it keeps `/`, and both deployments share one `backend-config.json`, one database, and one process. Registration and the demo catalog are configured there as well, see [Configuring the Backend](configuration.md).
 
+A build with `--base /app/` also shows the `Documentation` button in the footer. It opens `<origin>/docs` in a new tab, so the site has to serve the published handbook there. A build from the origin root has no documentation address and hides the button; the sign-in handover follows the same rule.
+
 ## Configuring the Backend
 
 The backend reads `backend-config.json` from the directory it is started in. The file is not optional: it carries the database connection, and without a usable database block the browser only reports that the configuration is missing. In a hosting environment the database account and its credentials are supplied by the hoster, which cannot be reached from the application, so these values are always entered by hand.

@@ -395,6 +395,7 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "tags.add": "Acrescentar etiqueta",
     "tags.tag": "Etiqueta",
     "tags.private": "Privada",
+    "tags.privateScope": "Privada (você)",
     "tags.editTag": "Editar a etiqueta",
     "tags.deleteTag": "Eliminar a etiqueta",
     "tags.addTitle": "Acrescentar etiqueta",

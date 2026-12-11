@@ -11,7 +11,7 @@
     "engines": {
         "node": "^24.15.0 || ^26.0.0"
     },
-    "version": "3.0.0",
+    "version": "3.1.0",
     "scripts": {
         "dev-server": "vite --host",
         "start-backend": "tsx src/server/backend.ts",

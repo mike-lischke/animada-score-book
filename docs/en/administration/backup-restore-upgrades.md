@@ -153,6 +153,10 @@ released migrations are retained unchanged and later schema changes receive new 
 3. Copy `backend-config.json` and `public/uploads` from the old installation.
 4. Start the backend with `node server.js`. The pending migrations run right away, before the process starts listening.
 
+3.1.0 also converts data during the upgrade: every tag receives an owner, so tags that had none move to the `Admins`
+group. Where that group already holds a tag of the same name, its tag stays and the assignments of the ownerless
+duplicate move over. The same start drops the unused `login_audit` table and removes expired confirmation links.
+
 After the upgrade:
 
 - The browser may still hold the previous version of the application; a reload fetches the new one.

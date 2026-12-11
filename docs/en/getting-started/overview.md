@@ -15,6 +15,7 @@ Everything in the application is built around a bateria. A score is a rhythmic a
 | Print a score or save it as PDF                                    | [Printing, PDF and MP3 Export](../using/printing-and-export.md)                |
 | Export the playback as an MP3 file                                 | [Printing, PDF and MP3 Export](../using/printing-and-export.md)                |
 | Administer users, groups, and access                               | [Users, Groups and Permissions](../administration/users-groups-permissions.md) |
+| Switch the interface language                                      | [Reading a Score](../using/presentation.md#interface-language)                 |
 
 ## The Building Blocks
 
@@ -56,8 +57,8 @@ Animada Score Book has two storage locations, and the difference matters when yo
 
 - **The backend and its database** hold the score library, the user accounts, the groups, and the permissions. The same
   process also serves the application itself, including the music fonts and the sound samples.
-- **Your browser** holds the current score and your personal settings, such as the chosen view, music font, color theme,
-  and zoom. An open score survives a reload because of this copy, but it is not the server copy and it is not available
+- **Your browser** holds the current score and your personal settings, such as the chosen view, interface language, music
+  font, color theme, and zoom. An open score survives a reload because of this copy, but it is not the server copy and it is not available
   on another device.
 
 Saving a score through `Save Score` writes it to the backend, which requires write access to that score. Without write access you can still read and play the score, and your local copy keeps your own changes without publishing them.

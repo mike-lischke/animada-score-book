@@ -1,6 +1,29 @@
 # Animada Score Book Release Notes
 
-Version history, newest first. The current release is **3.0.0**.
+Version history, newest first. The current release is **3.1.0**.
+
+## 3.1.0
+
+- Interface languages: `Settings` → `Language` offers English, German, Portuguese and Brazilian Portuguese, or
+  `Automatic`, which follows the browser. A switch applies at once without a reload, is stored per browser, and also
+  decides number, date and plural forms. Server failures arrive as codes and are worded by the interface in the chosen
+  language, and the document states its language to screen readers and spell checkers.
+- Tags: every tag now belongs to an owner, a group or an account. The new `Tags` dialog in the user menu lists the
+  vocabulary with owner, usage count and audience, and creates, renames, recolours and removes tags. Only administrators
+  create tags or move one to another owner; a group's members manage the tags their group owns, and an account manages
+  its own. Further groups receive a tag read-only. Tags without an owner move to the `Admins` group during the upgrade.
+- Score library: read the collection once per opening and filter, search and switch set lists from that answer, so the
+  cards stay in place and switching is immediate. Instrument tags are listed before user tags and follow the tracks of
+  the score. Dialog headers stay in place while the body scrolls.
+- Footer: a `Documentation` button opens the published handbook in a new tab, with the running score, selection and
+  playback untouched. Builds that serve the application from `/app/` below a site offer it.
+- Phones: the on-screen keyboard stays closed until a text field is tapped, so dialogs open with their content visible.
+- Link previews: the application page carries Open Graph metadata and a preview image for chat and social links.
+- Mail and accounts: confirmation mails send from the address resolved from `mail.from` and the SMTP account, which
+  avoids a provider's `Sender mismatch` rejection and logs the effective sender on start. Expired confirmation links are
+  pruned on start, and the unused login audit table is dropped.
+- Documentation: the English handbook and German translation describe the interface languages, tag ownership and the
+  documentation link.
 
 ## 3.0.0
 

@@ -1,6 +1,7 @@
 # Troubleshooting and Known Limitations
 
-This chapter lists common problems and the known limitations of 3.0.0.
+This chapter lists common problems and the known limitations of 3.1.0. Messages are quoted as the English interface
+shows them; the application words them in the language you picked under `Settings` → `Language`.
 
 ## The Backend Is Unreachable
 
@@ -134,7 +135,8 @@ Compare these settings:
 | HTTPS            | The backend itself serves HTTP; the refresh cookie requires TLS in front of it                                 |
 | Migration files  | A migration file changed after it ran blocks the start; there are no down migrations                           |
 | Older versions   | Pre-3.0.0 repository databases must be completely emptied; no in-place upgrade is provided                      |
-| Tags             | Ordinary tag creation is administrator-only through the API; card pickers assign existing tags                |
+| Tags             | Tag creation is administrator-only; the `Tags` dialog manages vocabulary, owners and read-only group shares   |
+| Link previews    | Open Graph metadata ships with the page; the preview image path is root-relative, so a crawler that requires an absolute URL shows no image |
 
 ## Related Chapters
 

@@ -9,7 +9,7 @@ Instrumentnamen bleiben so, wie die Instrumente in einer bateria heißen; [Instr
 | Begriff                                   | Bedeutung                                                                                                              |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | **Score Library**                         | Die modale Sammlung lesbarer Partituren, organisiert mit Tags und Set-Listen                                          |
-| **tag**                                   | Metadaten mit eigenem Eigentum und Sichtbarkeit; die Zuweisung gewährt keinen Partiturzugriff                           |
+| **tag**                                   | Metadaten mit genau einem Eigentümer, einer Gruppe oder einem Konto, und eigener Sichtbarkeit; die Zuweisung gewährt keinen Partiturzugriff |
 | **set list**                              | Eine über einen Tag bestimmte Sammlung mit gemeinsamem Ablauf und optionalen Zwischenelementen                         |
 | **content archive**                       | Ein portables Backup musikalischer Inhalte und Beziehungen, ohne Konten und hochgeladene Dateien                        |
 | **portable ID**                           | Stabile 96-Bit-Objektidentität aus 16 Base64url-Zeichen; Groß- und Kleinschreibung ist relevant                           |

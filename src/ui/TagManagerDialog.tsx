@@ -424,7 +424,7 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
      * so a row opens it by reference and a close resets what it held.
      */
     private renderTagForm(): ComponentChild {
-        const { editingTagId, formOwner, formMessage, tags } = this.state;
+        const { editingTagId, formOwner, formMessage, scopes, tags } = this.state;
 
         const edited = tags.find((tag) => {
             return tag.id === editingTagId;
@@ -463,8 +463,9 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         // The group that owns the tag already inherits its rights, so it is not offered as a share.
         const ownerGroupId = creating ? PortableIds.parsePortableId(formOwner) : edited?.groupId;
 
-        // Only an administrator sees the owner scopes at all, and a system or set-list tag keeps the owner it has.
-        const ownerField = creating || (edited !== undefined && !TagManagerDialog.hasFixedOwner(edited))
+        // Only an administrator receives owner scopes, and a system or set-list tag keeps the owner it has.
+        const ownerField = scopes.length > 0
+            && (creating || (edited !== undefined && !TagManagerDialog.hasFixedOwner(edited)))
             ? this.renderOwnerField()
             : undefined;
 
@@ -602,7 +603,10 @@ export class TagManagerDialog extends UIComponent<ITagManagerDialogProperties, I
         const { scopes, formOwner } = this.state;
 
         const entries = scopes.map((scope) => {
-            return { value: TagManagerDialog.scopeValue(scope), label: scope.name };
+            return {
+                value: TagManagerDialog.scopeValue(scope),
+                label: scope.userId === undefined ? scope.name : Messages.text("tags.privateScope"),
+            };
         });
 
         const items = entries.map((entry) => {

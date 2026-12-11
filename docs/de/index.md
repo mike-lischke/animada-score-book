@@ -1,8 +1,8 @@
 # Handbuch zu Animada Score Book
 
-Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 3.0.0.
+Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 3.1.0.
 
-Dies ist die deutsche Ausgabe. Maßgeblich bleibt das [englische Handbuch](../en/index.md): Es wird zuerst aktualisiert, und die Anwendung selbst ist durchgehend englisch, sodass Fachbegriffe wie score, track, grid view, staff view und note style auch hier englisch bleiben; übersetzt sind nur die beiden Wörter Takt (englisch: bar) und Partitur. Alle Beschriftungen, Tooltips und Meldungen der Oberfläche werden unverändert zitiert.
+Dies ist die deutsche Ausgabe. Maßgeblich bleibt das [englische Handbuch](../en/index.md): Es wird zuerst aktualisiert. Die Oberfläche der Anwendung ist in Englisch, Deutsch, Portugiesisch und brasilianischem Portugiesisch verfügbar, dieses Handbuch zitiert aber durchgehend die englischen Beschriftungen, sodass Fachbegriffe wie score, track, grid view, staff view und note style auch hier englisch bleiben; übersetzt sind nur die beiden Wörter Takt (englisch: bar) und Partitur. Alle Beschriftungen, Tooltips und Meldungen der Oberfläche erscheinen hier in ihrer englischen Form.
 
 Wähle den Weg, der zu deiner Rolle passt:
 
@@ -23,8 +23,8 @@ Wähle den Weg, der zu deiner Rolle passt:
 
 | Kapitel                                                     | Inhalt                                                                                                                                   |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Die Score Library](using/score-library.md)                 | Partiturkarten, Tag- und Titelfilter, Set-Listen und Ablauf, Anlegen, Importieren, Teilen und Berechtigungen |
-| [Eine Partitur lesen](using/presentation.md)                | grid view und staff view, Musikfonts, Farbschemata, Zoom, der Partiturnavigator, Zen mode, Telefone und Tablets, das notification center |
+| [Die Score Library](using/score-library.md)                 | Partiturkarten, Tag- und Titelfilter, Tag-Eigentümer und Freigaben, Set-Listen und Ablauf, Anlegen, Importieren, Teilen und Berechtigungen |
+| [Eine Partitur lesen](using/presentation.md)                | Sprachen der Oberfläche, grid view und staff view, Musikfonts, Farbschemata, Zoom, der Partiturnavigator, Zen mode, Telefone und Tablets, das notification center |
 | [Bearbeiten in der staff view](using/staff-editing.md)      | Noteneingabe, Notenwerte, Pausen, note styles, articulations, subdivisions und tuplets, Auswahl, Clipboard, Undo und Redo                |
 | [Bearbeiten in der grid view](using/grid-editing.md)        | Das Rastermodell, Noteneingabe, note styles, Auswahlen und die Unterschiede zum Bearbeiten in der staff view                             |
 | [Wiedergabe und Üben](using/playback.md)                    | Transport, Tempo, mixer, Metronom, Count-in, Play Focus, Looping, der Playhead und das Vorhören von Noten                                |
@@ -52,7 +52,7 @@ Wähle den Weg, der zu deiner Rolle passt:
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | [Tastaturkürzel](reference/keyboard-shortcuts.md)                 | Globale Kürzel, Tasten der Noteneingabe, Modifikatoren der Auswahl und Tasten in Dialogen |
 | [Glossar](reference/glossary.md)                                  | Begriffe der Anwendung, Musikbegriffe und die Instrumente einer bateria                   |
-| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 3.0.0 dokumentierten Einschränkungen       |
+| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 3.1.0 dokumentierten Einschränkungen       |
 
 ## Entwicklung
 
@@ -71,4 +71,4 @@ Wähle den Weg, der zu deiner Rolle passt:
 
 ## Ausgaben und Sprachen
 
-Die englische Ausgabe in `docs/en/` ist maßgeblich. Diese deutsche Ausgabe in `docs/de/` spiegelt sie mit derselben Kapitelstruktur und Lesereihenfolge; übersetzt ist die erklärende Prosa, während Fachbegriffe und alle Strings der Anwendung englisch bleiben. Ändert sich die englische Quelle, werden nur die betroffenen deutschen Kapitel nachgezogen. Das deployment package enthält ausschließlich die englische Ausgabe; weitere Sprachen werden nicht mit ausgeliefert, sondern nur von der veröffentlichten Ausgabe aus diesem Repository geladen. Eine veröffentlichte HTML-Ausgabe ist in einem separaten Projekt geplant; bis dahin sind diese Markdown-Seiten die Referenz.
+Die englische Ausgabe in `docs/en/` ist maßgeblich. Diese deutsche Ausgabe in `docs/de/` spiegelt sie mit derselben Kapitelstruktur und Lesereihenfolge; übersetzt ist die erklärende Prosa, während Fachbegriffe und die zitierten Strings der englischen Oberfläche englisch bleiben. Die Oberfläche der Anwendung ist in Englisch, Deutsch, Portugiesisch und brasilianischem Portugiesisch verfügbar, siehe [Sprache der Oberfläche](using/presentation.md#sprache-der-oberfläche). Ändert sich die englische Quelle, werden nur die betroffenen deutschen Kapitel nachgezogen. Das deployment package enthält ausschließlich die englische Ausgabe; weitere Sprachen werden nicht mit ausgeliefert, sondern nur von der veröffentlichten Ausgabe aus diesem Repository geladen. Eine veröffentlichte HTML-Ausgabe ist in einem separaten Projekt geplant; bis dahin sind diese Markdown-Seiten die Referenz.

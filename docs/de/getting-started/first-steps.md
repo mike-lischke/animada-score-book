@@ -79,6 +79,13 @@ Der Footer enthält die Zoom-Schaltflächen und den Umschalter für den Zen mode
   danach `Exit Zen mode`. Das Kapitel [Eine Partitur lesen](../using/presentation.md) beschreibt, was sich sonst noch
   ändert.
 
+## Sprache der Oberfläche
+
+`Settings` → `Language` schaltet die Oberfläche zwischen English, Deutsch, Português und Português (Brasil) um. Der
+Standard `Automatic (…)` folgt dem Browser. Die Änderung gilt sofort und wird in diesem Browser gemerkt; [Eine Partitur
+lesen](../using/presentation.md#sprache-der-oberfläche) beschreibt die Einzelheiten. Das Handbuch selbst bleibt englisch
+und deutsch und zitiert die englischen Beschriftungen.
+
 ## Deine Arbeit speichern
 
 Ein Badge neben dem Titel der Partitur sagt dir, wo die Partitur steht:
@@ -106,7 +113,7 @@ Wenn du versuchst, die Seite mit ungespeicherten Änderungen zu verlassen, fragt
 | Header       | `Score Library`, `New Score`, `Edit Mode`, `Print`, `Export`, `Save Score`, Rückgängig und Wiederholen, `Settings`, Benutzermenü |
 | playback bar | Abspielen und Stoppen, Tempo, Loop, Metronom, Count-in, Master-Lautstärke                                                        |
 | mode bar     | `Grid` und `Staff`                                                                                                               |
-| Footer       | Partiturnavigator (`Bar 5 of 32`), Zoom, Zen mode, Versionsschaltfläche mit den Release Notes, notification center               |
+| Footer       | Partiturnavigator (`Bar 5 of 32`), Zoom, Zen mode, die Dokumentationsschaltfläche kombinierter Builds, Versionsschaltfläche mit den Release Notes, notification center |
 
 ## Nächste Schritte
 

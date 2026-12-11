@@ -11,7 +11,8 @@ This chapter maps the codebase. The reasoning behind it lives in the [architectu
 | `src/player/`                   | Playback engine: `ArrangementPlayer`, `TrackPlayer`, metronome, time coordination                                            |
 | `src/supplement/`               | Utilities: the typed event bus, escape stack, semaphore, MP3 export                                                          |
 | `src/components/ui/`            | Feature components: arrangement, bars in both views, notes, tracks, header, footer, library, print                           |
-| `src/components/ui/framework/`  | The in-house UI component library: base class, containers, dialog, menu, tree grid, tab view, popup                          |
+| `src/components/ui/framework/`  | The in-house UI component library: base class, containers, dialog, buttons, inputs, dropdowns, popup, split views            |
+| `src/i18n/`                     | The interface languages: language tags, message lookup, error-code mapping, and one catalog per language                     |
 | `src/ui/`                       | Top-level modules: score library, settings, login, selection and mode managers, editors                                      |
 | `src/server/`                   | Backend: entry point, router, authentication, score and admin routes, static files, database adapters                        |
 | `src/assets/`, `src/generated/` | Icons and instrument images; generated font metrics and theme CSS                                                            |
@@ -31,6 +32,8 @@ Three patterns explain most of the code:
 - **One view, two presentations.** The grid view and the staff view render the same score, and each has its own measure editor. Both implement the same hit-testing contract, so selection and keyboard input work in either view.
 
 The UI is built on an in-house component library (`src/components/ui/framework/`). All components derive from `UIComponent`, layouts use `Container`, and styles are per-component SCSS files collected in one central index.
+
+Interface text is read through `src/i18n/Messages.ts`, which resolves a message key through the catalog of the language the user picked and falls back to English for a missing key. The backend reports failures as stable error codes with parameters instead of sentences (ADR-0025), so the interface words them in the active language.
 
 ## The Playback Engine
 
@@ -59,6 +62,7 @@ The [index of decision records](../../adr/readme.md) lists every accepted decisi
 - [ADR-0022](../../adr/0022-single-database-dialect.md) — one MySQL/MariaDB dialect
 - [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stable portable identities
 - [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo publication through World read grants
+- [ADR-0025](../../adr/0025-server-errors-as-codes-not-text.md) — server errors as codes with parameters
 
 Two design contracts document agreements rather than decisions:
 

@@ -387,6 +387,7 @@ export const englishMessages = {
     "tags.add": "Add tag",
     "tags.tag": "Tag",
     "tags.private": "Private",
+    "tags.privateScope": "Private (you)",
     "tags.editTag": "Edit tag",
     "tags.deleteTag": "Delete tag",
     "tags.addTitle": "Add Tag",

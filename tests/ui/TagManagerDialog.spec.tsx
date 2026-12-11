@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { IGroupRow, IUserInfo, ScoreBookDataModel } from "../../src/core/ScoreBookDataModel.js";
 import type { ITagInfo, ITagOwnerScope } from "../../src/core/types/tags.js";
+import { Language } from "../../src/i18n/Language.js";
+import { Messages } from "../../src/i18n/Messages.js";
 import { TagManagerDialog } from "../../src/ui/TagManagerDialog.js";
 import { instrumentIdOf } from "../instrument-ids.js";
 import { testPortableId } from "../portable-id.js";
@@ -205,6 +207,35 @@ describe("TagManagerDialog", { concurrent: false }, () => {
 
         await waitFor(() => {
             expect(bySelector("#tagManagerOwner button").textContent).toBe("Private (you)");
+        });
+    });
+
+    it("names the private scope in the active language", async () => {
+        Messages.setLanguage(Language.German);
+
+        try {
+            await openDialog(createMockDataModel());
+
+            fireEvent.click(bySelector("#tagManagerAdd"));
+
+            await waitFor(() => {
+                expect(bySelector("#tagManagerOwner button").textContent).toBe("Privat (du)");
+            });
+        } finally {
+            Messages.setLanguage(Language.English);
+        }
+    });
+
+    it("hides the owner picker when the account may not choose an owner", async () => {
+        const model = createMockDataModel();
+        model.tagOwnerScopes = [];
+
+        await openDialog(model);
+        fireEvent.click(bySelector(`.tag-manager-row[data-tag-id="${id(1)}"] button[title='Edit tag']`));
+
+        await waitFor(() => {
+            expect(document.body.querySelector("#tagManagerOwner")).toBeNull();
+            expect(document.body.querySelector("#tagManagerShares")).not.toBeNull();
         });
     });
 

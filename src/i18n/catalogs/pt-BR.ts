@@ -396,6 +396,7 @@ export const brazilianPortugueseMessages: Record<MessageKey, MessageValue> = {
     "tags.add": "Adicionar tag",
     "tags.tag": "Tag",
     "tags.private": "Privada",
+    "tags.privateScope": "Privada (você)",
     "tags.editTag": "Editar a tag",
     "tags.deleteTag": "Excluir a tag",
     "tags.addTitle": "Adicionar tag",

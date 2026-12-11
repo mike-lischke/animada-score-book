@@ -42,6 +42,26 @@ The mode bar near the score carries two segments:
 
 The shortcuts work whenever the focus is not in a text field. Switching is possible during playback and keeps the position in the score. The last chosen view is remembered in your browser.
 
+## Interface Language
+
+`Settings` → `Language` chooses the language of the interface:
+
+| Choice                 | Meaning                                                                     |
+| ---------------------- | --------------------------------------------------------------------------- |
+| `Automatic (<language>)` | Follows the browser; the parenthesis names the language in effect right now |
+| `English`              | English                                                                     |
+| `Deutsch`              | German                                                                      |
+| `Português`            | European Portuguese                                                         |
+| `Português (Brasil)`   | Brazilian Portuguese                                                        |
+
+The choice applies at once, without a reload, and is stored in your browser for the next start. The language also
+decides how numbers, dates and plurals are written, and it words the messages the backend reports. `Automatic` takes
+the first browser language this build supports; when the browser names none of them, the interface stays English. A
+demo keeps no settings, so it starts from the browser's choice again.
+
+The handbook itself stays English and German, and it quotes the English labels. The interface language has no effect on
+score content, score titles, tag names, instrument names or set-list notes.
+
 ## Music Fonts
 
 `Settings` → `Music font` decides which SMuFL font draws notes, rests, clefs, and barlines:
@@ -98,7 +118,8 @@ The range is 50 % to 150 % in steps of 10, with 100 % as the default. Zoom is ma
 
 ![The Settings dialog](../../images/en/settings/settings-rows.png)
 
-*The whole Settings dialog: colour theme, music font, track viewer zoom with `Reset`, the auto-extend switch, and the permission indicator.*
+*The settings rows below the language choice: colour theme, music font, track viewer zoom with `Reset`, the auto-extend
+switch, and the permission indicator.*
 
 ## The Score Navigator
 
@@ -107,9 +128,13 @@ The footer shows where you are and lets you jump:
 - The caption reads `Bar 5 of 32`, or `Bars 5 – 9 of 32` when more than one bar is visible.
 - The strip next to it represents the whole score; dragging it moves the viewport.
 
+A build that serves the application from `/app/` below a site also carries a `Documentation` button, marked with a book
+icon, beside the version button. It opens the published handbook in a new tab; the running score, the selection and
+playback stay as they are. A build served from the origin root has no documentation address and shows no button.
+
 ![The footer with the navigator, zoom, Zen mode, version and notifications](../../images/en/presentation/footer.png)
 
-*The footer from left to right: the visible bars, the navigator strip, the zoom stepper, Zen mode, the version button with the release notes, and the bell of the notification center.*
+*The footer from left to right: the visible bars, the navigator strip, the zoom stepper, Zen mode, the version button with the release notes, and the bell of the notification center. A combined build adds the documentation button beside the version.*
 
 ## Release Notes
 
@@ -141,8 +166,9 @@ The same footer button then reads `Exit Zen mode` and restores the full layout. 
 The layout adapts to the available width:
 
 - On narrow screens the playback bar folds loop, metronome, count-in, and volume into the `More playback controls` menu,
-  and the footer folds zoom and the version button into a menu of their own.
+  and the footer folds zoom, the documentation button and the version button into a menu of their own.
 - The Score Library opens as a responsive modal collection over the score.
+- A dialog opens without the on-screen keyboard; it appears once you tap a text field, so the content stays visible.
 - The score area keeps the same views, so both grid and staff remain usable.
 
 ![The staff view on a phone](../../images/en/presentation/mobile-staff.png)

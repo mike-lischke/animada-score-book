@@ -25,9 +25,9 @@ A score is written for a bateria. Eleven instrument types, from Agogô 2-Bell to
 | Notation       | Percussion clef, instrument-specific noteheads, accents, ghost and damped notes, crescendo and decrescendo hairpins with `f` markings, tuplets and nested tuplets, repeats, one-bar repeats, and bars of any width. |
 | Editing        | Note entry with a note-length toolbar, dotted values, rests, overwrite and insert, note styles, articulations, clipboard, undo and redo, and automatic bar extension; both views edit the same score.               |
 | Playback       | Transport, tempo, master volume, a per-track mixer with mute and focus, metronome, count-in, looping, `Play Focus` on a bar range, a scrolling playhead, and single-note preview.                                   |
-| Presentation   | Seven SMuFL music fonts, thirteen color themes plus `Auto`, zoom from 50 % to 150 %, Zen mode, the score navigator, the notification center, and layouts for phones and tablets.                                    |
+| Presentation   | English, German, Portuguese and Brazilian Portuguese interfaces, seven SMuFL music fonts, thirteen color themes plus `Auto`, zoom from 50 % to 150 %, Zen mode, the score navigator, the notification center, and layouts for phones and tablets. |
 | Export         | A print preview with page setup for the browser's PDF output, and an MP3 export of the playback, including tempo, volume, and count-in.                                                                             |
-| Administration | Email-confirmed accounts, searchable group membership, group login, permissions, application-level content archives, database backups and schema migrations. |
+| Administration | Email-confirmed accounts, searchable group membership, group login, permissions, a tag vocabulary with owners and read-only group sharing, application-level content archives, database backups and schema migrations. |
 
 ### Editing
 

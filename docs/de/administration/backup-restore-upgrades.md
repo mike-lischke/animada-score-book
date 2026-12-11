@@ -164,6 +164,11 @@ Ab dieser Baseline bleiben veröffentlichte Migrationen unverändert; spätere S
 3. Kopiere `backend-config.json` und `public/uploads` aus der alten Installation.
 4. Starte das Backend mit `node server.js`. Die ausstehenden Migrationen laufen sofort, bevor der Prozess zu lauschen beginnt.
 
+3.1.0 wandelt beim Upgrade außerdem Daten um: Jeder Tag erhält einen Eigentümer, Tags ohne Eigentümer wandern also in die
+Gruppe `Admins`. Trägt die Gruppe bereits einen Tag desselben Namens, bleibt ihr Tag erhalten, und die Zuordnungen des
+eigentümerlosen Duplikats wandern hinüber. Derselbe Start löscht die ungenutzte Tabelle `login_audit` und entfernt
+abgelaufene Bestätigungslinks.
+
 Nach dem Upgrade:
 
 - Der Browser hält möglicherweise noch die vorherige Version der Anwendung; ein Neuladen holt die neue.

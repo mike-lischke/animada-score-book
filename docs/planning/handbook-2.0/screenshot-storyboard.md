@@ -29,6 +29,22 @@ Kept unchanged because their UI did not change since 2.1.0: `grid-editing/grid-c
 `presentation/notification-center.png`, `presentation/themes.png`, `presentation/music-fonts.png`,
 `troubleshooting/error-page.png`, and the notation crops.
 
+<a id="version-dependent-captures"></a>
+
+### 3.1.0 refresh (pending)
+
+The 3.1.0 handbook describes the interface languages, the `Tags` dialog and the documentation button. These captures are
+still to take; no page links them until they exist.
+
+| Topic | Result | Files under `docs/images/en/` |
+| --- | --- | --- |
+| Tags | New: vocabulary rows with owner, usage count and sharing, and the form with owner and audience | `tags/tag-manager.png`, `tags/tag-form.png` |
+| Settings | Recaptured: the `Language` row above the existing rows | `settings/settings-rows.png`, `settings/music-font-picker.png`, `settings/music-font-info.png` |
+| Version-dependent | Recaptured with the 3.1.0 header and footer | `presentation/` (footer, grid-view, staff-view, zen-mode, release-notes, tablet-grid, mobile-staff), `playback/*`, `staff-editing/*`, `grid-editing/simile.png`, `print/mp3-export.png`, `troubleshooting/connection-lost.png` |
+
+A combined build (`--base /app/`) shows the `Documentation` button in the footer; a build from the origin root hides it.
+Choose the build before capturing, and keep the same build for the whole batch.
+
 No longer referenced by the handbook: `library/library-tree.png`, `library/mobile-library.png`,
 `library/score-menu.png`, `presentation/tablet-zen-grid.png`, `presentation/tablet-zen-mode.png`.
 
@@ -94,7 +110,7 @@ Captured so far, against the demo scores `Ijexá` (10004) and `Full` (10002) unl
 | ID   | File                                 | Note                                                                       |
 | ---- | ------------------------------------ | -------------------------------------------------------------------------- |
 | S-07 | `en/settings/music-font-picker.png`  | Settings dialog with the music font list open, one sample row per font     |
-| S-09 | `en/settings/settings-rows.png`      | All five settings rows down to the permission indicator                    |
+| S-09 | `en/settings/settings-rows.png`      | All settings rows down to the permission indicator                         |
 | S-11 | `en/getting-started/login.png`       | Login dialog, user tab, empty fields                                       |
 | S-14 | `en/library/new-score.png`           | Defaults plus three selected instruments (Caixa, Repinique, Tamborim)      |
 | S-16 | `en/library/score-menu.png`          | Library tree with the row menu of `Ijexá` open                             |

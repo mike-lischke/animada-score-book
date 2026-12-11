@@ -7,7 +7,9 @@ Titeltext nach einem Stück oder wähle eine Set-Liste für den Ablauf eines Kon
 
 Drücke `Score Library` im Header. Die aktuelle Partitur bleibt hinter dem modalen Dialog geladen.
 `Escape`, die Schließen-Schaltfläche oder ein Klick auf den Hintergrund schließt ihn.
-Bei jedem Öffnen wird die Sammlung vom Backend neu geladen.
+Bei jedem Öffnen liest der Dialog die Sammlung einmal vom Backend; Filter eingrenzen, Titelsuche und Wechsel zwischen
+Set-Listen arbeiten danach auf dieser Antwort, sodass die Karten ihre Position behalten und keine Interaktion auf eine
+Anfrage wartet.
 
 ![Der Dialog Scores and Repertoires mit Filterfeld, Set-Listen-Chips und den ersten Partiturkarten](../../images/en/library/collection.png)
 
@@ -21,7 +23,8 @@ Dauer. `Lineup` klappt die Instrumente und ihre einzelnen Stimmen auf; mehrfach 
 getrennte Spuren. Ein Klick auf den Titel öffnet die Partitur und schließt die Sammlung.
 
 Die Karten bieten, soweit erlaubt, `Edit Tags`, `Copy Score URL`, `Group Access` und `Remove Score`.
-Eine sichtbare Schaltfläche macht aus Lesezugriff keinen Schreibzugriff.
+Eine sichtbare Schaltfläche macht aus Lesezugriff keinen Schreibzugriff. Der Kopf des Dialogs bleibt stehen, während die
+Kartenliste scrollt.
 
 Auf dem Smartphone füllt der Dialog den Bildschirm, und die Karten stehen in einer Spalte untereinander. Lange Titel
 werden gekürzt, damit die Kartenaktionen erreichbar bleiben.
@@ -53,14 +56,49 @@ automatisch aus der Besetzung gepflegt. Die Auswahl bietet nur Tags, die das ang
 gleichnamige Tags werden durch ihren Eigentümerbereich unterschieden.
 
 Tags und Partiturberechtigungen sind unabhängig. Das Teilen eines Tags macht seine Partituren nicht lesbar, und
-Lesezugriff auf eine Partitur legt keine privaten Tags offen. Gewöhnliche Tags können in diesem Release nur
-Administratoren über die Backend-API anlegen; Karten und Filter wählen vorhandene Tags aus.
+Lesezugriff auf eine Partitur legt keine privaten Tags offen. Tags können nur Administratoren anlegen; Karten und Filter
+wählen vorhandene Tags aus.
 
 Der System-Tag `Demo` veröffentlicht eine Partitur. Nur ihr Eigentümer oder ein Administrator darf ihn zuweisen
 oder entfernen. Die Zuweisung gewährt zugleich `World` Lesezugriff und nimmt die Partitur in den Demo-Katalog auf.
 Das Entfernen nimmt diese Freigabe zurück, auch wenn sie bereits vor der Veröffentlichung bestand; andere
 Gruppenfreigaben bleiben erhalten. Solange der Tag zugewiesen ist, kann der Berechtigungseditor World nicht
 unabhängig davon entfernen.
+
+## Tags und ihre Eigentümer verwalten
+
+Jeder Tag gehört genau einem Eigentümer: einer Gruppe oder einem einzelnen Konto. Mitglieder und Administrator der
+Eigentümergruppe dürfen den Tag verwenden, ein persönlicher Tag gehört seinem Konto. Weitere Gruppen können ihn nur
+lesend erhalten. Die eingebauten Instrument-Tags und `Demo` gehören `Admins` und sind mit `World` geteilt, weshalb jedes
+angemeldete Konto sie verwenden kann.
+
+Der Eintrag `Tags` im Benutzermenü öffnet den Dialog `Tags`. Administratoren sehen ihn immer; ein anderes Konto sieht ihn,
+wenn es mindestens einen Tag ändern darf, etwa als Mitglied oder Administrator der Gruppe, der er gehört. Der Dialog
+listet das `Tag vocabulary` und darunter die `System tags`, die das Backend pflegt: die Instrument-Tags und `Demo`. Jede
+Zeile zeigt die Farbe des Tags, seinen Eigentümer, wie viele lesbare Partituren ihn tragen und, wenn du den Tag ändern
+darfst, mit welchen Gruppen er geteilt ist.
+
+`Add tag` öffnet ein Formular mit diesen Feldern:
+
+| Feld          | Bedeutung                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Name`        | Der Text des Tags; er muss im Eigentümerbereich eindeutig sein und darf höchstens 64 Zeichen enthalten        |
+| `Colour`      | Eine der festen Palettenfarben, die die Partiturkarten für das Badge des Tags verwenden                      |
+| `Owner`       | `Private (you)` oder eine Gruppe. Nur Administratoren können ihn ändern                                      |
+| `Shared with` | Weitere Gruppen, die den Tag nur lesend verwenden dürfen; die Eigentümergruppe erbt alle Rechte und fehlt hier |
+
+Nur Administratoren legen Tags an, und ein neuer Tag beginnt im Konto des anlegenden Administrators, sofern das Formular
+keine Gruppe nennt. Nur ein Administrator darf einen Tag einem anderen Eigentümer zuordnen. Das Konto eines persönlichen
+Tags sowie Mitglieder und Administrator der Eigentümergruppe dürfen einen Tag umbenennen, umfärben und löschen. Eine
+Freigabe gewährt dieses Recht nie.
+
+Das Löschen eines Tags entfernt ihn und alle Zuordnungen an Partituren. Ein Instrument-Tag lässt sich nicht löschen, und
+der `Demo`-Tag behält seinen Eigentümer. Der Tag einer Set-Liste gehört dem Konto, das die Liste angelegt hat; das Löschen
+dieses Tags löscht auch die Liste. Die Reichweite eines Tags ändert sich nur durch Freigaben, und eine Freigabe macht die
+markierten Partituren nie lesbar.
+
+Beim Upgrade auf 3.1.0 wandern Tags ohne Eigentümer in die Gruppe `Admins`; trägt die Gruppe den Namen bereits, bleibt
+ihr Tag erhalten und die Zuordnungen des Duplikats wandern hinüber.
 
 ## Set-Listen und Ablauf
 

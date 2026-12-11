@@ -9,7 +9,7 @@ Instrument names stay as the instruments are called in a bateria; [Instrument an
 | Term                        | Meaning                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
 | **Score Library**           | The modal collection of readable scores, organized with tags and set lists                            |
-| **tag**                     | Metadata with its own ownership and visibility; an assignment does not grant score access              |
+| **tag**                     | Metadata with exactly one owner, a group or an account, and its own visibility; an assignment does not grant score access |
 | **set list**                | A tag-defined score collection with a shared running order and optional intervening elements           |
 | **content archive**         | A portable backup of musical content and relationships, excluding accounts and uploaded files          |
 | **portable ID**             | A stable 96-bit object identity carried as 16 case-sensitive Base64url characters                       |

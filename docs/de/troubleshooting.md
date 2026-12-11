@@ -1,6 +1,7 @@
 # Fehlerbehebung und bekannte Einschränkungen
 
-Dieses Kapitel beschreibt häufige Probleme und die bekannten Einschränkungen von 3.0.0.
+Dieses Kapitel beschreibt häufige Probleme und die bekannten Einschränkungen von 3.1.0. Meldungen sind so zitiert, wie
+die englische Oberfläche sie zeigt; die Anwendung formuliert sie in der unter `Settings` → `Language` gewählten Sprache.
 
 ## Das Backend ist nicht erreichbar
 
@@ -134,7 +135,8 @@ Vergleiche diese Einstellungen:
 | HTTPS             | Das Backend selbst liefert HTTP; das Cookie zur Sitzungserneuerung braucht TLS davor                                                 |
 | Migrationsdateien | Eine nach ihrem Lauf geänderte Migrationsdatei blockiert den Start; es gibt keine Down-Migrationen                                   |
 | Ältere Versionen  | Datenbanken vor 3.0.0 müssen vollständig geleert werden; kein In-place-Upgrade                                                        |
-| Tags             | Gewöhnliche Tags können nur Administratoren über die API anlegen; Karten wählen vorhandene Tags                                     |
+| Tags             | Tags legen nur Administratoren an; der Dialog `Tags` verwaltet Vokabular, Eigentümer und nur lesende Gruppenfreigaben                |
+| Linkvorschauen   | Die Open-Graph-Angaben werden mit der Seite ausgeliefert; der Pfad des Vorschaubilds ist wurzelrelativ, sodass ein Crawler mit Pflicht auf absolute URLs kein Bild zeigt |
 
 ## Verwandte Kapitel
 

@@ -399,6 +399,7 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "tags.add": "Tag hinzufügen",
     "tags.tag": "Tag",
     "tags.private": "Privat",
+    "tags.privateScope": "Privat (du)",
     "tags.editTag": "Tag bearbeiten",
     "tags.deleteTag": "Tag löschen",
     "tags.addTitle": "Tag hinzufügen",
