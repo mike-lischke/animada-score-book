@@ -1360,6 +1360,50 @@ h6 {
 }
 
 /* Release notes dialog. */
+.release-notes-pages {
+    gap: 12px;
+    width: 560px;
+    max-width: 100%;
+
+    .segmented-switch {
+        align-self: flex-start;
+        max-width: 100%;
+    }
+
+    @media (max-width: 480px) {
+        #releaseNotesDialog .dialog-content {
+            padding-inline: 12px;
+        }
+
+        .release-notes-pages {
+            .segmented-switch-segment {
+                padding-inline: 8px;
+            }
+
+            .segmented-switch-dot {
+                display: none;
+            }
+        }
+    }
+
+    .releaseNotesBody {
+        a {
+            text-decoration: underline;
+        }
+
+        .license-text {
+            margin: 0;
+            white-space: pre-wrap;
+        }
+
+        .license-libraries {
+            margin: 0;
+            padding-inline-start: 1.25em;
+            list-style: disc;
+        }
+    }
+}
+
 .releaseNotesBody {
     gap: 6px;
     max-width: 560px;
