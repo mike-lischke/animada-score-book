@@ -8,6 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiErrorCode } from "../../src/core/types/api.js";
 import { getConfigStatus, loadConfig } from "../../src/server/config.js";
 
+// A run that does not isolate its files shares one module graph between them. An earlier file may therefore already
+// have loaded the real configuration module, whose file access the mock below could not replace any more, so the
+// graph starts clean.
+vi.hoisted(() => {
+    vi.resetModules();
+});
+
 /**
  * The state the file system mock answers with. Only the configuration file is affected; every other path reaches the
  * real implementation.
