@@ -27,6 +27,7 @@ import {
 import { TagCombination } from "../core/TagCombination.js";
 import { tagOwnerCaption, type ITagCombination, type ITagFilterGroup } from "../core/types/tags.js";
 import { Messages } from "../i18n/Messages.js";
+import { BulkPermissionDialog } from "./BulkPermissionDialog.js";
 import { ScoreCard } from "./ScoreCard.js";
 import { SetListBar } from "./SetListBar.js";
 import { SetListElementCard } from "./SetListElementCard.js";
@@ -121,6 +122,12 @@ interface IScoreLibraryState {
     /** The card whose tags are being edited, if any. Tags stay read-only until a card's edit mode is switched on. */
     editingScoreId?: PortableId;
 
+    /** Whether administrators select scores for a bulk permission change. */
+    permissionEditing: boolean;
+
+    /** The scores selected for the bulk permission change. */
+    permissionSelection: Set<PortableId>;
+
     /** The set lists the caller may select, as the data model last read them. */
     setLists: readonly ISetListInfo[];
 
@@ -213,6 +220,9 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     /** The running-order editor, whose drafts the cards' checkboxes change. */
     private readonly setListEditorRef = createRef<SetListEditor | null>();
 
+    /** The editor for the permissions of the selected scores. */
+    private readonly bulkPermissionDialogRef = createRef<BulkPermissionDialog | null>();
+
     /** Asks before a set list is deleted, which takes its tag and its running order with it. */
     private readonly confirmDialogRef = createRef<ConfirmDialog | null>();
 
@@ -238,6 +248,8 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             scores: [...props.dataModel.scores],
             expandedScoreIds: new Set(),
             editingScoreId: undefined,
+            permissionEditing: false,
+            permissionSelection: new Set(),
             setLists: [...props.dataModel.setLists],
             setListEditing: false,
             setListMemberIds: new Set(),
@@ -300,9 +312,17 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         const header = this.renderHeader();
         const filter = this.renderFilter();
         const setListBar = this.renderSetListBar();
+        const permissionBar = this.renderPermissionBar();
         const list = this.renderList();
         const editor = this.renderSetListEditor();
         const nameDialog = this.renderSetListNameDialog();
+        const bulkPermissionDialog = (
+            <BulkPermissionDialog
+                ref={this.bulkPermissionDialogRef}
+                dataModel={this.props.dataModel}
+                onApplied={this.handleBulkPermissionsApplied}
+            />
+        );
 
         return (
             <>
@@ -319,6 +339,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                     <Container id="libraryPaneContent" orientation={Orientation.TopDown}>
                         {filter}
                         {setListBar}
+                        {permissionBar}
                         <Container id="scoreListSplit" orientation={Orientation.LeftToRight}
                             crossAlignment={ChildAlignment.Stretch}>
                             {list}
@@ -327,6 +348,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                     </Container>
                 </Dialog>
                 {nameDialog}
+                {bulkPermissionDialog}
                 <ConfirmDialog ref={this.confirmDialogRef} />
             </>
         );
@@ -344,6 +366,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
         // imported, or an administrator restored an archive. Opening therefore drops the cached collection and reads
         // it once; every filter and set-list switch after that works from that answer.
         this.invalidateCatalogue();
+        this.setState({ permissionEditing: false, permissionSelection: new Set() });
         void this.applyFilter();
 
         setTimeout(() => {
@@ -423,6 +446,42 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     }
 
     /**
+     * @returns The bar for the bulk permission selection, while an administrator selects scores.
+     */
+    private renderPermissionBar(): ComponentChild {
+        const { permissionEditing, permissionSelection, scores } = this.state;
+        if (!permissionEditing) {
+            return undefined;
+        }
+
+        const selectedCount = permissionSelection.size;
+        const visibleIds = scores.map((score) => {
+            return score.id;
+        });
+        const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => {
+            return permissionSelection.has(id);
+        });
+
+        return (
+            <Container id="bulkPermissionBar" className="bulk-permission-bar" orientation={Orientation.LeftToRight}
+                crossAlignment={ChildAlignment.Center}>
+                <Label className="bulk-permission-count"
+                    caption={Messages.format("library.bulkPermissionSelected", { count: selectedCount })} />
+                <Button id="bulkPermissionSelectAll" caption={Messages.text("library.bulkPermissionSelectAll")}
+                    disabled={visibleIds.length === 0 || allVisibleSelected}
+                    onClick={this.handleSelectAllPermissionScores} />
+                <Button id="bulkPermissionClear" caption={Messages.text("library.bulkPermissionClear")}
+                    disabled={selectedCount === 0} onClick={this.handleClearPermissionSelection} />
+                <Button id="bulkPermissionEdit" isDefault disabled={selectedCount === 0}
+                    onClick={this.handleOpenBulkPermissionEditor}>
+                    <Icon src={UIIcon.Key} />
+                    <span>{Messages.text("library.bulkPermissionAction")}</span>
+                </Button>
+            </Container>
+        );
+    }
+
+    /**
      * @returns The running-order editor beside the cards, or nothing while the collection is not in the set-list edit
      * mode.
      */
@@ -458,9 +517,32 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     }
 
     private renderHeader(): ComponentChild {
+        const { dataModel } = this.props;
+        const { permissionEditing, setListEditing } = this.state;
+        const isAdmin = dataModel.user?.isAdmin === true;
+
+        let permissionButton: ComponentChild = undefined;
+        if (isAdmin) {
+            const permissionClass = this.generateFinalClassName([
+                "du-join-item",
+                this.classFromProperty(permissionEditing, "is-active"),
+            ]);
+
+            permissionButton = (
+                <Button className={permissionClass} id="scoreListPermissions" imageOnly
+                    title={Messages.text("library.bulkPermissions")}
+                    aria-pressed={permissionEditing}
+                    disabled={setListEditing}
+                    onClick={this.handleTogglePermissionEditing}>
+                    <Icon src={UIIcon.Key} />
+                </Button>
+            );
+        }
+
         const actions = (
             <Container className="score-library-header-actions du-join" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
+                {permissionButton}
                 <Button className="du-join-item" id="scoreListNewScore" imageOnly
                     title={Messages.text("library.newScore")}
                     onClick={this.handleNewScoreClick}>
@@ -725,7 +807,10 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      */
     private renderScoreCard(score: ISbDmScore, position: number, leaving?: ILeavingCard): ComponentChild {
         const { dataModel } = this.props;
-        const { currentSettings, expandedScoreIds, editingScoreId, setListEditing, setListMemberIds } = this.state;
+        const {
+            currentSettings, expandedScoreIds, editingScoreId, setListEditing, setListMemberIds, permissionEditing,
+            permissionSelection,
+        } = this.state;
         const isAdmin = dataModel.user?.isAdmin ?? false;
         const showPermission = currentSettings.showPermMatrix ?? true;
         const canEditTags = this.canEditTags();
@@ -759,6 +844,9 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
                 showMembership={setListEditing}
                 simplified={setListEditing}
                 member={setListMemberIds.has(score.id)}
+                showSelection={permissionEditing && isAdmin && !setListEditing}
+                selected={permissionSelection.has(score.id)}
+                onToggleSelection={this.handleTogglePermissionSelection}
                 onToggleLineup={this.handleToggleLineup}
                 onOpen={this.handleOpenScore}
                 onAction={this.handleCardAction}
@@ -860,7 +948,7 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
      * @param score The card that was clicked.
      */
     private handleOpenScore = (score: ISbDmScore): void => {
-        if (this.state.setListEditing) {
+        if (this.state.setListEditing || this.state.permissionEditing) {
             return;
         }
 
@@ -910,10 +998,66 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
     private handleAuthChanged = (): Promise<boolean> => {
         // Write access, readable scores and the usable catalogue all belong to the session, so the collection is read
         // again when another account takes over. The filter stays; tags it may no longer use are reported.
+        this.setState({ permissionEditing: false, permissionSelection: new Set() });
         this.invalidateCatalogue();
         this.refreshView();
 
         return Promise.resolve(true);
+    };
+
+    private handleTogglePermissionEditing = (): void => {
+        const { permissionEditing } = this.state;
+
+        this.setState({
+            permissionEditing: !permissionEditing,
+            permissionSelection: new Set(),
+            editingScoreId: undefined,
+        });
+    };
+
+    private handleTogglePermissionSelection = (score: ISbDmScore): void => {
+        this.setState((previous) => {
+            const selection = new Set(previous.permissionSelection);
+            if (selection.has(score.id)) {
+                selection.delete(score.id);
+            } else {
+                selection.add(score.id);
+            }
+
+            return { permissionSelection: selection };
+        });
+    };
+
+    private handleSelectAllPermissionScores = (): void => {
+        const ids = this.state.scores.map((score) => {
+            return score.id;
+        });
+
+        this.setState((previous) => {
+            return { permissionSelection: new Set([...previous.permissionSelection, ...ids]) };
+        });
+    };
+
+    private handleClearPermissionSelection = (): void => {
+        this.setState({ permissionSelection: new Set() });
+    };
+
+    private handleOpenBulkPermissionEditor = (): void => {
+        const { permissionSelection } = this.state;
+        const catalogue = this.scoreCatalogue ?? this.props.dataModel.scores;
+        const selected = catalogue.filter((score) => {
+            return permissionSelection.has(score.id);
+        });
+
+        if (selected.length > 0) {
+            this.bulkPermissionDialogRef.current?.open(selected);
+        }
+    };
+
+    private handleBulkPermissionsApplied = (): void => {
+        this.setState({ permissionSelection: new Set() });
+        this.invalidateCatalogue();
+        this.refreshView();
     };
 
     private handleSettingsChanged = (settings: IUISettings): Promise<boolean> => {
@@ -1053,7 +1197,13 @@ export class ScoreLibrary extends UIComponent<IScoreLibraryProperties, IScoreLib
             return;
         }
 
-        this.setState({ setListEditing: true, setListMemberIds: new Set(), editingScoreId: undefined });
+        this.setState({
+            setListEditing: true,
+            setListMemberIds: new Set(),
+            editingScoreId: undefined,
+            permissionEditing: false,
+            permissionSelection: new Set(),
+        });
         void this.queryList(this.state.manualFilter, undefined);
     };
 

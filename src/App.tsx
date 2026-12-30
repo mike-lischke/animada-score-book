@@ -399,6 +399,7 @@ export class App extends UIComponent<{}, IAppState> {
         let newScoreButton: ComponentChild;
         let headerUndoRedo: ComponentChild;
         let editModeButton: ComponentChild;
+        let shareButton: ComponentChild;
         let printButton: ComponentChild;
         let exportButton: ComponentChild;
         if (isRunning) {
@@ -440,6 +441,16 @@ export class App extends UIComponent<{}, IAppState> {
                     <span className="headerActionLabel">
                         {editMode ? Messages.text("app.editing") : Messages.text("app.editMode")}
                     </span>
+                </Button>;
+
+                shareButton = <Button
+                    id="shareButton"
+                    className="headerIconButton"
+                    title={Messages.text("app.shareScore")}
+                    disabled={this.dataModel.arrangement?.scoreId === undefined}
+                    onClick={this.handleShareClick}
+                >
+                    <Icon src={UIIcon.Share} />
                 </Button>;
 
                 printButton = <Button
@@ -593,6 +604,7 @@ export class App extends UIComponent<{}, IAppState> {
                     {documentButtons}
                     {editModeButton}
                     <div className="headerSeparator" />
+                    {shareButton}
                     {printButton}
                     {exportButton}
                 </Container>
@@ -886,6 +898,12 @@ export class App extends UIComponent<{}, IAppState> {
                 onClick: () => {
                     this.undoManager?.redo();
                 },
+            },
+            {
+                label: Messages.text("app.shareScore"),
+                icon: <Icon src={UIIcon.Share} />,
+                disabled: this.dataModel.arrangement?.scoreId === undefined,
+                onClick: this.handleShareClick,
             },
             {
                 label: Messages.text("app.print"),
@@ -1625,6 +1643,17 @@ export class App extends UIComponent<{}, IAppState> {
 
     private handleScoreLibraryClose = (): void => {
         this.setState({ libraryOpen: false });
+    };
+
+    private handleShareClick = (): void => {
+        const scoreId = this.dataModel.arrangement?.scoreId;
+        if (scoreId === undefined) {
+            return;
+        }
+
+        const url = `${window.location.origin}${import.meta.env.BASE_URL}?score=${scoreId}`;
+        void navigator.clipboard.writeText(url);
+        void NotificationCenter.showInfo({ key: "notice.scoreUrlCopied" });
     };
 
     private handlePrintClick = () => {

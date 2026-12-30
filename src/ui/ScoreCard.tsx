@@ -104,6 +104,14 @@ export interface IScoreCardProperties extends ICommonUIProperties {
     /** Whether the score is a member of the set list that is being edited, which its checkbox shows. */
     member: boolean;
 
+    /** Whether the card offers the checkbox of the bulk permission selection. */
+    showSelection?: boolean;
+
+    /** Whether the score is selected for the bulk permission change. */
+    selected?: boolean;
+
+    onToggleSelection?: (score: ISbDmScore) => void;
+
     onToggleLineup: (score: ISbDmScore) => void;
     onOpen: (score: ISbDmScore) => void;
     onAction: (action: string, score: ISbDmScore) => void;
@@ -166,13 +174,14 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
     private renderHeader(): ComponentChild {
         const {
             score, position, tagChips, tagCompletions, canEditTags, editing, isAdmin, showPermission, showMembership,
-            member, simplified,
+            member, simplified, showSelection = false, selected = false,
         } = this.props;
 
         const { perm } = score;
         const canManage = isAdmin || (perm?.isOwner === true);
         const actions = simplified ? undefined : this.renderActions(canManage);
         const membership = this.renderMembership(showMembership, member);
+        const selection = this.renderSelection(showSelection, selected);
         const title = this.renderTitle(simplified);
 
         let indicator: ComponentChild = undefined;
@@ -200,6 +209,7 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         return (
             <Container className="score-card-header" orientation={Orientation.LeftToRight}
                 crossAlignment={ChildAlignment.Center}>
+                {selection}
                 {membership}
                 <Icon src={UIIcon.Music} className="score-card-icon" />
                 <Container className="score-card-identity" orientation={Orientation.TopDown}>
@@ -298,6 +308,35 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
                 title={title}
                 ariaLabel={title}
                 onChange={this.handleMembershipChange}
+            />
+        );
+    }
+
+    /**
+     * @param show Whether the card offers the selection checkbox at all.
+     * @param selected Whether the score is selected for the bulk permission change.
+     *
+     * @returns The checkbox that selects the score for the bulk permission change, or nothing outside that mode.
+     */
+    private renderSelection(show: boolean, selected: boolean): ComponentChild {
+        const { score } = this.props;
+
+        if (!show) {
+            return undefined;
+        }
+
+        const title = selected
+            ? Messages.format("card.deselectScore", { name: score.name })
+            : Messages.format("card.selectScore", { name: score.name });
+
+        return (
+            <Checkbox
+                id={`score-card-select-${score.id}`}
+                className="score-card-select"
+                checked={selected}
+                title={title}
+                ariaLabel={title}
+                onChange={this.handleSelectionChange}
             />
         );
     }
@@ -565,5 +604,11 @@ export class ScoreCard extends UIComponent<IScoreCardProperties> {
         const { score, onToggleMembership } = this.props;
 
         onToggleMembership(score);
+    };
+
+    private handleSelectionChange = (): void => {
+        const { score, onToggleSelection } = this.props;
+
+        onToggleSelection?.(score);
     };
 }

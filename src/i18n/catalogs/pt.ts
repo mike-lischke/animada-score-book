@@ -355,6 +355,18 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "library.deleteSetListText": "A lista e a sua ordem guardada são removidas. As partituras mantêm-se.",
     "library.deleteSetListFailed": "Não foi possível eliminar a lista.",
     "library.deleteSetListQuestion": "Eliminar a lista \"{name}\"?",
+    "library.bulkPermissions": "Alterar permissões de várias partituras",
+    "library.bulkPermissionSelected": { one: "1 partitura selecionada", other: "{count} partituras selecionadas" },
+    "library.bulkPermissionSelectAll": "Selecionar todas",
+    "library.bulkPermissionClear": "Limpar seleção",
+    "library.bulkPermissionAction": "Alterar permissões",
+    "library.bulkPermissionTitle": { one: "Permissões de 1 partitura", other: "Permissões de {count} partituras" },
+    "library.bulkPermissionHint": "Só o acesso definido aqui é alterado. Os outros acessos de grupo das partituras "
+        + "selecionadas mantêm-se.",
+    "library.bulkPermissionDone": { one: "Permissões de 1 partitura alteradas.", other: "Permissões de {count} "
+        + "partituras alteradas." },
+    "library.bulkPermissionPartial": "Não foi possível alterar {count} de {total} partituras: {reason}",
+    "library.bulkPermissionNoGroups": "Nenhum grupo disponível",
 
     "card.editTags": "Editar etiquetas",
     "card.editTagsTitle": "Editar etiquetas",
@@ -372,6 +384,8 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "card.openScore": "Abrir {name}",
     "card.addToSetList": "Adicionar {name} à lista",
     "card.removeFromSetList": "Remover {name} da lista",
+    "card.selectScore": "Selecionar {name}",
+    "card.deselectScore": "Desmarcar {name}",
 
     "role.groundRhythm": "Surdos e baixo",
     "role.carpet": "Ritmo e caixa",
@@ -573,6 +587,7 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "perm.inherited": "Herdado",
     "perm.read": "Ler",
     "perm.write": "Escrever",
+    "perm.remove": "Remover acesso",
     "perm.groups": "Grupos",
     "perm.owner": "Proprietário: {name}",
     "perm.dropHere": "Largue grupos aqui",
@@ -804,6 +819,7 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "app.enterEditMode": "Entrar no modo de edição",
     "app.editing": "A editar",
     "app.editMode": "Modo de edição",
+    "app.shareScore": "Partilhar partitura",
     "app.printTooltip": "Imprimir / exportar para PDF",
     "app.print": "Imprimir",
     "app.exportMp3": "Exportar como MP3",

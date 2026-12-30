@@ -17,8 +17,7 @@
 /* The play control is the bar's primary action: an inverted pill that names itself, like the mockup. */
 #arrangementPlayControls .play-stop-button {
     gap: 6px;
-    flex: 0 0 88px;
-    width: 88px;
+    flex: 0 0 auto;
     min-width: 88px;
     box-sizing: border-box;
     height: var(--control-size);
@@ -47,8 +46,28 @@
     border: 1px solid color-mix(in srgb, var(--color-base-content) 30%, transparent);
 }
 
+/* The label reserves the width of both captions, so the button grows with its text but keeps its size when toggling. */
 .play-stop-label {
+    display: inline-grid;
     white-space: nowrap;
+
+    &::before,
+    &::after {
+        grid-area: 1 / 1;
+        visibility: hidden;
+    }
+
+    &::before {
+        content: attr(data-play);
+    }
+
+    &::after {
+        content: attr(data-stop);
+    }
+}
+
+.play-stop-label-text {
+    grid-area: 1 / 1;
 }
 
 .undoRedoGroup {

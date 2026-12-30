@@ -348,6 +348,18 @@ export const englishMessages = {
     "library.deleteSetListText": "The list and its saved order are removed. The scores themselves stay.",
     "library.deleteSetListFailed": "The set list could not be deleted.",
     "library.deleteSetListQuestion": "Delete the set list \"{name}\"?",
+    "library.bulkPermissions": "Change permissions for multiple scores",
+    "library.bulkPermissionSelected": { one: "1 score selected", other: "{count} scores selected" },
+    "library.bulkPermissionSelectAll": "Select all",
+    "library.bulkPermissionClear": "Clear selection",
+    "library.bulkPermissionAction": "Edit permissions",
+    "library.bulkPermissionTitle": { one: "Permissions for 1 score", other: "Permissions for {count} scores" },
+    "library.bulkPermissionHint": "Only the access set here changes. Other group access of the selected scores "
+        + "stays as it is.",
+    "library.bulkPermissionDone": { one: "Permissions updated for 1 score.", other: "Permissions updated for " +
+        "{count} scores." },
+    "library.bulkPermissionPartial": "{count} of {total} scores could not be updated: {reason}",
+    "library.bulkPermissionNoGroups": "No groups available",
 
     "card.editTags": "Edit Tags",
     "card.editTagsTitle": "Edit tags",
@@ -364,6 +376,8 @@ export const englishMessages = {
     "card.openScore": "Open {name}",
     "card.addToSetList": "Add {name} to the set list",
     "card.removeFromSetList": "Remove {name} from the set list",
+    "card.selectScore": "Select {name}",
+    "card.deselectScore": "Deselect {name}",
 
     "role.groundRhythm": "Surdos & Bass",
     "role.carpet": "Rhythm & Snare",
@@ -562,6 +576,7 @@ export const englishMessages = {
     "perm.inherited": "Inherited",
     "perm.read": "Read",
     "perm.write": "Write",
+    "perm.remove": "Remove access",
     "perm.groups": "Groups",
     "perm.owner": "Owner: {name}",
     "perm.dropHere": "Drop groups here",
@@ -789,6 +804,7 @@ export const englishMessages = {
     "app.enterEditMode": "Enter Edit Mode",
     "app.editing": "Editing",
     "app.editMode": "Edit Mode",
+    "app.shareScore": "Share score",
     "app.printTooltip": "Print / Export to PDF",
     "app.print": "Print",
     "app.exportMp3": "Export as MP3",

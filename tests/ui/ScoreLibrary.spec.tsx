@@ -31,6 +31,7 @@ interface IMockDataModel {
     readableScoreCount: number;
     tagOwnerScopes: ITagOwnerScope[];
     canCreateSetLists: boolean;
+    user?: { isAdmin: boolean };
     queryScores: Mock<(combination: ITagCombination,
         setListId?: ReturnType<typeof portableId>) => Promise<IScoreQueryOutcome>>;
     assignTag: ReturnType<typeof vi.fn>;
@@ -361,6 +362,64 @@ describe("ScoreLibrary", { concurrent: false }, () => {
         await waitFor(() => {
             // The instrument tag follows the tracks the new score starts with, so it is never passed by hand.
             expect(onAction).toHaveBeenCalledWith("new", undefined, [portableId(7)]);
+        });
+    });
+
+    it("offers no bulk permission selection to non-administrators", async () => {
+        const model = createMockDataModel([], [createScore(1, "Surdo")]);
+
+        renderLibrary(model);
+
+        await waitFor(() => {
+            filterGroup();
+        });
+
+        expect(document.body.querySelector("#scoreListPermissions")).toBeNull();
+    });
+
+    it("lets an administrator select several scores for a bulk permission change", async () => {
+        const model = createMockDataModel([], [createScore(1, "Surdo"), createScore(2, "Caixa")]);
+        model.user = { isAdmin: true };
+
+        renderLibrary(model);
+
+        const toggle = await waitFor(() => {
+            const button = document.body.querySelector<HTMLButtonElement>("#scoreListPermissions");
+            expect(button).toBeTruthy();
+
+            return button!;
+        });
+
+        fireEvent.click(toggle);
+
+        let checkboxes: HTMLInputElement[] = [];
+        await waitFor(() => {
+            checkboxes = Array.from(document.body.querySelectorAll<HTMLInputElement>(".score-card-select"));
+            expect(checkboxes.length).toBe(2);
+        });
+
+        expect(document.body.querySelector("#bulkPermissionBar")).toBeTruthy();
+        expect(document.body.querySelector<HTMLButtonElement>("#bulkPermissionEdit")!.disabled).toBe(true);
+
+        fireEvent.click(checkboxes[0]);
+
+        await waitFor(() => {
+            expect(document.body.querySelector(".bulk-permission-count")?.textContent).toBe("1 score selected");
+            expect(document.body.querySelector<HTMLButtonElement>("#bulkPermissionEdit")!.disabled).toBe(false);
+        });
+
+        fireEvent.click(checkboxes[1]);
+
+        await waitFor(() => {
+            expect(document.body.querySelector(".bulk-permission-count")?.textContent).toBe("2 scores selected");
+            expect(document.body.querySelector<HTMLButtonElement>("#bulkPermissionSelectAll")!.disabled).toBe(true);
+        });
+
+        fireEvent.click(document.body.querySelector("#bulkPermissionClear")!);
+
+        await waitFor(() => {
+            expect(document.body.querySelector(".bulk-permission-count")?.textContent).toBe("0 scores selected");
+            expect(document.body.querySelector<HTMLButtonElement>("#bulkPermissionEdit")!.disabled).toBe(true);
         });
     });
 
