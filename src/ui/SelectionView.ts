@@ -4,7 +4,8 @@
  */
 
 import { staffSpacePx } from "../core/MeasureLayout.js";
-import { compareFractions } from "../core/serialisation/numeric-functions.js";
+import { compareFractions, reduceFraction } from "../core/serialisation/numeric-functions.js";
+import { StepGrid } from "../core/StepGrid.js";
 import type { IFraction, IMeasureEvent, IRect } from "../core/types/general.js";
 import { EditEntryMode } from "../core/types/general.js";
 import { requisitions } from "../supplement/Requisitions.js";
@@ -1268,8 +1269,8 @@ export class SelectionView {
             let groupSubdivision: HTMLElement | undefined;
 
             for (const item of groupEntries) {
-                const { entry, coordinates } = item;
-                const elements = this.findNoteElements(entry);
+                const { coordinates } = item;
+                const elements = this.gridNoteElements(item);
                 if (elements.length === 0) {
                     continue;
                 }
@@ -1446,6 +1447,37 @@ export class SelectionView {
         return event === undefined || !("duration" in event) || measure === undefined
             ? undefined
             : { granularity: SelectionGranularity.Note, measure, event, start: location.start };
+    }
+
+    /**
+     * Resolves the rendered grid cells a grid selection entry covers. An entry can span several
+     * cells when a selection rectangle crosses a single longer event, so every cell of its range is
+     * drawn, not just the cell carrying the entry's start.
+     *
+     * @param item The located grid entry to resolve.
+     *
+     * @returns The rendered cells covering the entry, or an empty array when none are found.
+     */
+    private gridNoteElements(item: ILocatedEntry): HTMLElement[] {
+        if (item.slot || this.scoreElementRegistry === undefined
+            || !addressesNoteCells(item.entry.target)) {
+            return this.findNoteElements(item.entry);
+        }
+
+        const { target } = item.entry;
+        const measure = target.measure;
+        const stepsPerBar = StepGrid.stepsPerBarOfMeter(measure.meter);
+        const elements: HTMLElement[] = [];
+        for (let step = item.firstCell; step <= item.lastCell; step++) {
+            const start = reduceFraction(step, stepsPerBar);
+            const element = this.scoreElementRegistry.findPositionElement(measure.number, measure.track.id,
+                ScoreElementKind.GridCell, undefined, start);
+            if (element !== undefined) {
+                elements.push(element);
+            }
+        }
+
+        return elements.length > 0 ? elements : this.findNoteElements(item.entry);
     }
 
     /**

@@ -4,11 +4,10 @@
  */
 
 import type {
-    ISbDmArrangement, ISbDmNoteEvent, ISbDmTrack, ISbDmTrackPiece,
+    INoteWriteRequest, ISbDmArrangement, ISbDmNoteEvent, ISbDmTrack, ISbDmTrackPiece,
 } from "../core/ScoreBookDataModel.js";
-import type { INoteValue } from "../core/rest-notation.js";
 import {
-    addFractions, compareFractions, reduceFraction, subtractFractions,
+    addFractions, compareFractions, formatFraction, reduceFraction,
 } from "../core/serialisation/numeric-functions.js";
 import type { IAudioData, IFraction, IMeasureEvent } from "../core/types/general.js";
 import { modelEventAt } from "../core/MeasureProjection.js";
@@ -17,7 +16,9 @@ import type { ISubdivisionCreationRequest } from "../supplement/Requisitions.js"
 import { requisitions } from "../supplement/Requisitions.js";
 import { MeasureEditor, type IAddressedEvent, type IMeasurePosition } from "./MeasureEditor.js";
 import { ScoreElementKind } from "./ScoreElementRegistry.js";
-import { SelectionGranularity, SelectionSerializer, type ISelectionEntry } from "./SelectionSerializer.js";
+import {
+    SelectionGranularity, SelectionSerializer, type INoteTarget, type ISelectionEntry,
+} from "./SelectionSerializer.js";
 import { selectionEventTargets } from "./selection-ranges.js";
 
 /** Identifies a cell in the grid view using zero-based step indexing. */
@@ -35,12 +36,6 @@ export interface IGridEditorCell extends IGridEditorPosition {
     arrangement: ISbDmArrangement;
     track: ISbDmTrack;
     note?: ISbDmNoteEvent;
-}
-
-/** The position and duration at which a note can be inserted without crossing a bar line. */
-export interface INoteInsertion {
-    position: IGridEditorPosition;
-    duration: IFraction;
 }
 
 /** A contiguous subdivision target within a single measure of one track. */
@@ -81,40 +76,13 @@ export class GridMeasureEditor extends MeasureEditor {
 
         const stepsPerBar = StepGrid.stepsPerBarOfMeter(measure.meter);
         const step = reduceFraction(1, stepsPerBar);
-        const aligned = compareFractions(start, reduceFraction(position.step, stepsPerBar)) === 0;
         const event = modelEventAt(measure, start);
-
-        const duration = aligned && event?.start !== undefined
-            && compareFractions(event.start, start) === 0
-            ? event.duration
-            : event?.duration ?? step;
+        const eventStartsHere = event !== undefined && compareFractions(event.start, start) === 0;
+        const duration = eventStartsHere ? event.duration : step;
 
         this.dataModel.setNoteAt(position.trackId, position.bar, start, duration, noteStyleId);
 
         return style;
-    }
-
-    /**
-     * Resolves the bar fraction covered by a note of the given value at the given position. The grid
-     * addresses notes by whole steps, so a value that does not land on one has no cell and is
-     * rejected here.
-     *
-     * @param value The selected note value, including its augmentation dot.
-     * @param position The grid position whose measure supplies the meter.
-     *
-     * @returns The duration as a fraction of the bar, or undefined when the value is invalid.
-     */
-    public noteValueDuration(value: INoteValue, position: IGridEditorPosition): IFraction | undefined {
-        const cell = this.resolveCell(position);
-        const measure = cell?.track.measures[position.bar - 1];
-        const duration = measure === undefined ? undefined : this.noteValueDurationFor(value, measure);
-        if (measure === undefined || duration === undefined) {
-            return undefined;
-        }
-
-        const steps = duration.numerator * StepGrid.stepsPerBarOfMeter(measure.meter) / duration.denominator;
-
-        return Number.isInteger(steps) && steps >= 1 ? duration : undefined;
     }
 
     /**
@@ -147,52 +115,6 @@ export class GridMeasureEditor extends MeasureEditor {
     }
 
     /**
-     * Moves a note that does not fit at the current position to the next bar, which the arrangement
-     * adds when that bar is behind the last one. When a following note is in the way, the note is
-     * shortened to the free space before that note, so a rest between two notes can always be filled.
-     * Where no bar follows, the note is shortened to the available space.
-     *
-     * The staff view uses {@link StaffMeasureEditor.insertNoteWithShift} instead, which keeps the
-     * requested length and shifts following notes.
-     *
-     * @param position The requested insertion position.
-     * @param duration The requested note duration.
-     *
-     * @returns The usable insertion, or undefined when the position has no remaining space.
-     */
-    public resolveNoteInsertion(position: IGridEditorPosition, duration: IFraction): INoteInsertion | undefined {
-        const cell = this.resolveCell(position);
-        const start = this.resolveStartFraction(position);
-        if (!cell || start === undefined) {
-            return undefined;
-        }
-
-        const barEnd = { numerator: 1, denominator: 1 };
-        if (compareFractions(addFractions(start, duration), barEnd) <= 0) {
-            return this.limitInsertion(position, start, duration);
-        }
-
-        this.dataModel.ensureBarAvailable(position.bar + 1);
-
-        if (position.bar < cell.track.measures.length) {
-            const nextPosition = { bar: position.bar + 1, trackId: position.trackId, step: 0 };
-            const nextDuration = this.noteLengthDurationForMeasure(
-                duration,
-                cell.track.measures[position.bar - 1],
-                cell.track.measures[position.bar],
-            );
-
-            return nextDuration === undefined
-                ? undefined
-                : this.limitInsertion(nextPosition, { numerator: 0, denominator: 1 }, nextDuration);
-        }
-
-        const remaining = subtractFractions(barEnd, start);
-
-        return remaining.numerator > 0 ? this.limitInsertion(position, start, remaining) : undefined;
-    }
-
-    /**
      * Inserts a note of the given duration at the given position, replacing existing content.
      *
      * @param position The grid position marking the note start.
@@ -221,6 +143,30 @@ export class GridMeasureEditor extends MeasureEditor {
         return this.dataModel.setNoteAt(position.trackId, position.bar, start, duration, noteStyleId)
             ? style
             : undefined;
+    }
+
+    /**
+     * Applies a note style to all selected grid cells. Each selected cell receives a note of one
+     * grid step; a subdivision slot keeps its own length, and an existing note starting at the
+     * cell keeps its own length when only its style changes.
+     *
+     * @param entries The selected grid cells.
+     * @param noteStyleId The instrument note-style id to apply.
+     *
+     * @returns True when at least one cell changed.
+     */
+    public override setSelectionNoteStyle(entries: ISelectionEntry[], noteStyleId: string): boolean {
+        const targets = this.noteTargetsOf(entries);
+        if (targets === undefined) {
+            return super.setSelectionNoteStyle(entries, noteStyleId);
+        }
+
+        const requests = this.gridNoteWrites(targets, noteStyleId);
+        if (requests.length === 0) {
+            return false;
+        }
+
+        return this.dataModel.setNotesAt(requests);
     }
 
     /**
@@ -448,8 +394,8 @@ export class GridMeasureEditor extends MeasureEditor {
 
     /**
      * Writes a note at the cursor. A subdivision slot keeps its own duration and is only restyled;
-     * every other cell writes the selected length, shortened to the free space before the next note
-     * (ADR-0003).
+     * an existing note starting at the cell is restyled and keeps its length; every other cell gets
+     * a note of exactly one grid step, because the grid has no smaller raster to offer.
      *
      * @param noteStyleId The selected instrument note-style id.
      *
@@ -467,9 +413,11 @@ export class GridMeasureEditor extends MeasureEditor {
             return false;
         }
 
-        const applied = this.isSubdivisionSlot(position) || this.hasNoteAt(position)
+        const start = this.resolveStartFraction(position);
+        const startsNote = start !== undefined && this.hasNoteStartAt(position.trackId, position.bar, start);
+        const applied = this.isSubdivisionSlot(position) || startsNote
             ? this.setNote(position, style.id)
-            : this.insertSelectedLength(position, style.id);
+            : this.insertStep(position, style.id);
         this.playNote(applied);
         this.advanceCursor();
         this.focusInput();
@@ -484,10 +432,12 @@ export class GridMeasureEditor extends MeasureEditor {
      */
     protected override writeRestAtCursor(): boolean {
         const cursor = this.cursor;
-        if (cursor === undefined || !this.clearNote(this.gridPositionOf(cursor))) {
+        if (cursor === undefined) {
             return false;
         }
 
+        // An empty cell is already a rest, so clearing it changes nothing and must still move on.
+        this.clearNote(this.gridPositionOf(cursor));
         this.advanceCursor();
         this.focusInput();
 
@@ -495,16 +445,13 @@ export class GridMeasureEditor extends MeasureEditor {
     }
 
     /**
-     * Resolves the duration of a note value at the cursor.
+     * The grid has no free note lengths: every entry has the length of a grid step, or of the
+     * subdivision slot it addresses, so a selected note value never applies here.
      *
-     * @param value The note value to resolve.
-     *
-     * @returns The duration as a fraction of the bar, or undefined when the grid cannot address the value.
+     * @returns Always undefined.
      */
-    protected override noteLengthAtCursor(value: INoteValue): IFraction | undefined {
-        const cursor = this.cursor;
-
-        return cursor === undefined ? undefined : this.noteValueDuration(value, this.gridPositionOf(cursor));
+    protected override noteLengthAtCursor(): IFraction | undefined {
+        return undefined;
     }
 
     /**
@@ -516,6 +463,35 @@ export class GridMeasureEditor extends MeasureEditor {
      */
     protected override isCursorEntry(entry: ISelectionEntry): boolean {
         return entry.granularity === SelectionGranularity.Note;
+    }
+
+    /**
+     * Checks whether a selection covers more than one grid cell. A single selection entry can span
+     * several cells when the cells share one event, which is the case for an empty cell range.
+     *
+     * @param entries The selection entries to inspect.
+     *
+     * @returns True when the selection covers more than one cell or a coarser element.
+     */
+    protected override isMultiCellSelection(entries: ISelectionEntry[]): boolean {
+        if (super.isMultiCellSelection(entries)) {
+            return true;
+        }
+
+        const target = entries.at(0)?.target;
+        if (target?.granularity !== SelectionGranularity.Note) {
+            return false;
+        }
+
+        const start = target.start ?? target.event.start;
+        const measure = target.measure;
+        if (this.dataModel.isSubdivisionSlot(measure.track.id, measure.number, start)) {
+            return false;
+        }
+
+        const range = this.cellRangeOf(target);
+
+        return range !== undefined && range.lastStep > range.firstStep;
     }
 
     protected override cursorSelectionEnd(event: IMeasureEvent, start: IFraction,
@@ -533,8 +509,8 @@ export class GridMeasureEditor extends MeasureEditor {
     }
 
     /**
-     * The grid never resizes existing content when the note value changes: the value applies to the
-     * next entry, which shortens itself to the free space before the next note (ADR-0003).
+     * The grid does not offer note lengths: every entry is one grid step, so a note value change
+     * never alters existing content.
      *
      * @returns False, because no selection changes.
      */
@@ -618,35 +594,6 @@ export class GridMeasureEditor extends MeasureEditor {
         return { trackId: measure.track.id, bar: measure.number, start: { ...start } };
     }
 
-    private noteLengthDurationForMeasure(duration: IFraction, sourceMeasure: ISbDmTrackPiece,
-        targetMeasure: ISbDmTrackPiece): IFraction | undefined {
-        const steps = duration.numerator * StepGrid.stepsPerBarOfMeter(sourceMeasure.meter) / duration.denominator;
-        if (!Number.isInteger(steps)) {
-            return undefined;
-        }
-
-        return reduceFraction(steps, StepGrid.stepsPerBarOfMeter(targetMeasure.meter));
-    }
-
-    /**
-     * Shortens an insertion to the free space before the next note, because an inserted note never
-     * overwrites a following note. Positions without a following note keep the requested duration.
-     *
-     * @param position The insertion position.
-     * @param start The exact insertion start.
-     * @param duration The requested note duration.
-     *
-     * @returns The usable insertion, or undefined when no space is left.
-     */
-    private limitInsertion(position: IGridEditorPosition, start: IFraction,
-        duration: IFraction): INoteInsertion | undefined {
-        const nextNoteStart = this.nextNoteStart(position.trackId, position.bar, start,
-            addFractions(start, duration));
-        const available = nextNoteStart === undefined ? duration : subtractFractions(nextNoteStart, start);
-
-        return available.numerator > 0 ? { position, duration: available } : undefined;
-    }
-
     /**
      * Resolves the selection entries into a contiguous subdivision range. The entries must belong
      * to a single measure of a single track, be grid-aligned, and use note-level granularity.
@@ -681,10 +628,21 @@ export class GridMeasureEditor extends MeasureEditor {
                 return undefined;
             }
 
-            const events = target.granularity === SelectionGranularity.Note ? [target.event] : target.events;
-            for (const event of events) {
-                const start = event.start.numerator * stepsPerBar / event.start.denominator;
-                const end = start + (event.duration.numerator * stepsPerBar / event.duration.denominator);
+            const spans: Array<{ start: IFraction; end: IFraction; }> = [];
+            if (target.granularity === SelectionGranularity.Note) {
+                spans.push({
+                    start: target.start ?? target.event.start,
+                    end: target.end ?? addFractions(target.event.start, target.event.duration),
+                });
+            } else {
+                for (const event of target.events) {
+                    spans.push({ start: event.start, end: addFractions(event.start, event.duration) });
+                }
+            }
+
+            for (const span of spans) {
+                const start = span.start.numerator * stepsPerBar / span.start.denominator;
+                const end = span.end.numerator * stepsPerBar / span.end.denominator;
 
                 // A subdivision slot does not align to a step and cannot become a subdivision again.
                 if (!Number.isInteger(start) || !Number.isInteger(end)) {
@@ -712,20 +670,135 @@ export class GridMeasureEditor extends MeasureEditor {
     }
 
     /**
-     * Writes the selected length into a cell, shortened to the free space before the next note.
+     * Writes a note of exactly one grid step into the cell a position addresses.
      *
      * @param position The cell to write to.
      * @param noteStyleId The selected instrument note-style id.
      *
-     * @returns The selected audio data, or undefined when nothing fits.
+     * @returns The selected audio data, or undefined when the edit was invalid.
      */
-    private insertSelectedLength(position: IGridEditorPosition, noteStyleId: string): IAudioData | undefined {
-        const duration = this.noteValueDuration(this.noteValue, position);
-        const insertion = duration === undefined ? undefined : this.resolveNoteInsertion(position, duration);
+    private insertStep(position: IGridEditorPosition, noteStyleId: string): IAudioData | undefined {
+        const measure = this.resolveMeasure(position.trackId, position.bar);
+        if (measure === undefined) {
+            return undefined;
+        }
 
-        return insertion === undefined
-            ? undefined
-            : this.insertNote(insertion.position, insertion.duration, noteStyleId);
+        const step = reduceFraction(1, StepGrid.stepsPerBarOfMeter(measure.meter));
+
+        return this.insertNote(position, step, noteStyleId);
+    }
+
+    /**
+     * Resolves the selected grid cells into note writes. Each selected cell writes a note of one
+     * grid step or keeps the length of the event starting or subdividing there.
+     *
+     * @param targets The selected note targets.
+     * @param noteStyleId The instrument note-style id to apply.
+     *
+     * @returns The writes to apply, or an empty array when the style cannot be applied to all tracks.
+     */
+    private gridNoteWrites(targets: INoteTarget[], noteStyleId: string): INoteWriteRequest[] {
+        const tracks = new Map<number, ISbDmTrack>();
+        for (const target of targets) {
+            const track = target.measure.track;
+            tracks.set(track.id, track);
+        }
+
+        let instrumentId: string | undefined;
+        for (const track of tracks.values()) {
+            if (instrumentId === undefined) {
+                instrumentId = track.instrument.id;
+            } else if (track.instrument.id !== instrumentId) {
+                return [];
+            }
+        }
+
+        const writes = new Map<string, INoteWriteRequest>();
+        const addWrite = (request: INoteWriteRequest): void => {
+            const start = reduceFraction(request.start.numerator, request.start.denominator);
+            writes.set(`${request.trackId}:${request.bar}:${formatFraction(start)}`, { ...request, start });
+        };
+
+        for (const target of targets) {
+            const measure = target.measure;
+            const trackId = measure.track.id;
+            const start = target.start ?? target.event.start;
+            const stepsPerBar = StepGrid.stepsPerBarOfMeter(measure.meter);
+            const step = reduceFraction(1, stepsPerBar);
+
+            if (this.dataModel.isSubdivisionSlot(trackId, measure.number, start)) {
+                const event = modelEventAt(measure, start);
+                addWrite({
+                    trackId, bar: measure.number, start, duration: event?.duration ?? step, noteStyleId,
+                });
+
+                continue;
+            }
+
+            const range = this.cellRangeOf(target);
+            if (range === undefined) {
+                continue;
+            }
+
+            for (let stepIndex = range.firstStep; stepIndex <= range.lastStep; stepIndex++) {
+                const cellStart = reduceFraction(stepIndex, stepsPerBar);
+                const event = modelEventAt(measure, cellStart);
+                let duration = step;
+                if (event?.noteStyleId !== undefined && compareFractions(event.start, cellStart) === 0) {
+                    duration = event.duration;
+                }
+
+                addWrite({ trackId, bar: measure.number, start: cellStart, duration, noteStyleId });
+            }
+        }
+
+        return [...writes.values()];
+    }
+
+    /**
+     * Resolves the grid step range a note target covers within its measure.
+     *
+     * @param target The note target to inspect.
+     *
+     * @returns The measure and inclusive step range, or undefined when the start lies outside the grid.
+     */
+    private cellRangeOf(target: INoteTarget):
+        { measure: ISbDmTrackPiece; firstStep: number; lastStep: number } | undefined {
+        const measure = target.measure;
+        const start = target.start ?? target.event.start;
+        const end = target.end ?? addFractions(target.event.start, target.event.duration);
+        const stepsPerBar = StepGrid.stepsPerBarOfMeter(measure.meter);
+        if (start.numerator < 0 || compareFractions(start, { numerator: 1, denominator: 1 }) >= 0) {
+            return undefined;
+        }
+
+        const firstStep = SelectionSerializer.cellOf(start, measure);
+        const endSteps = end.numerator * stepsPerBar;
+        const lastCell = Math.floor(((endSteps + end.denominator) - 1) / end.denominator) - 1;
+        const lastStep = Math.min(stepsPerBar - 1, Math.max(firstStep, lastCell));
+
+        return { measure, firstStep, lastStep };
+    }
+
+    /**
+     * Resolves note targets for a selection of grid cells.
+     *
+     * @param entries The selection entries to resolve.
+     *
+     * @returns The note targets, or undefined when the selection contains a coarser element.
+     */
+    private noteTargetsOf(entries: ISelectionEntry[]): INoteTarget[] | undefined {
+        const targets: INoteTarget[] = [];
+        for (const entry of entries) {
+            if (entry.granularity !== SelectionGranularity.Note
+                || entry.target.granularity !== SelectionGranularity.Note) {
+                return undefined;
+            }
+
+            targets.push(entry.target);
+        }
+
+        return targets;
     }
 
     /**

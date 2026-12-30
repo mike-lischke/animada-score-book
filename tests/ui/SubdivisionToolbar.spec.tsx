@@ -191,6 +191,27 @@ describe("SubdivisionToolbar", { concurrent: false }, () => {
         expect(triplet?.getAttribute("aria-disabled")).toBeNull();
     });
 
+    it("allows a nested tuplet on the first slot of a grid subdivision", () => {
+        const model = new ScoreBookDataModel();
+        model.startNewArrangement([createInstrument("0", 0, 0)]);
+        const track = model.arrangement!.tracks[0];
+        model.createSubdivision(track.id, 1, { numerator: 0, denominator: 1 },
+            { numerator: 1, denominator: 16 }, 3, 1);
+        const measure = track.measures[0];
+        selectionManager.replaceSelection([noteEntry(measure, { numerator: 0, denominator: 1 })]);
+
+        renderResult = render(
+            <SubdivisionToolbar selectionManager={selectionManager} trackViewMode={TrackViewMode.Grid} />,
+        );
+
+        const dropdownItems = [...renderResult.container.querySelectorAll<HTMLAnchorElement>("a")];
+        const triplet = dropdownItems.find((item) => {
+            return item.textContent === "Triplet";
+        });
+
+        expect(triplet?.getAttribute("aria-disabled")).toBeNull();
+    });
+
     it("enables the dropdown for a contiguous selection within one track", () => {
         const measure = makeMeasure(7, [cell(0), cell(1)]);
         const entries = [0, 1].map((step) => {

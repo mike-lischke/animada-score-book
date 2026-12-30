@@ -135,9 +135,7 @@ export class SubdivisionToolbar extends UIComponent<ISubdivisionToolbarProps, IS
     }
 
     /**
-     * Checks whether a target addresses a subdivision slot, so a nested tuplet may be created for it. The grid
-     * distinguishes a slot from a cell by its start missing the cell boundaries; the staff draws no grid, so there
-     * the covered fractional position alone decides.
+     * Checks whether a target addresses a subdivision slot, so a nested tuplet may be created for it.
      *
      * @param target The target to inspect.
      *
@@ -148,8 +146,7 @@ export class SubdivisionToolbar extends UIComponent<ISubdivisionToolbarProps, IS
             return true;
         }
 
-        const { trackViewMode = TrackViewMode.Grid } = this.props;
-        if (trackViewMode !== TrackViewMode.Staff || target.granularity !== SelectionGranularity.Note) {
+        if (target.granularity !== SelectionGranularity.Note) {
             return false;
         }
 

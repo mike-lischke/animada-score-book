@@ -10,7 +10,7 @@ The grid divides every bar into fixed steps:
 - One cell covers exactly one step and holds at most one note or rest.
 - Each cell draws the symbol of its note style, colored with the track's color.
 
-Because the raster is fixed, a note in the grid always starts on a step and always has a length the raster can express. The staff view has no such limit.
+Because the raster is fixed, every note entered in the grid starts on a step and has exactly one grid step's length. The grid shows longer notes from the staff view in the cell where they start; the following cells stay empty.
 
 ![Two bars of the grid view with accent and ghost cells](../../images/en/grid-editing/grid-cells.png)
 
@@ -21,8 +21,9 @@ Because the raster is fixed, a note in the grid always starts on a step and alwa
 1. Click a cell to place the cursor, or move the cursor with the arrow keys.
 2. Press `1` to `9` for the note style in that position of the instrument's list, or use the note style buttons of the
    toolbar.
-3. The new note gets the selected note length. If there is not enough space before a possibly following note, the
-   new note is shortened. Following notes are not shifted.
+3. The new note always gets the length of one grid step — a sixteenth in 4/4. The note length of the toolbar does
+   not apply in the grid view. Inside a subdivision, the new note gets the length of the slot. Following notes are
+   not shifted.
 
 A cell without content shows nothing. `0` turns the cell at the cursor into a rest, and `Delete` or `Backspace` removes the note or rest there.
 
@@ -39,7 +40,7 @@ The grid keeps the controls that its raster can honour and hides the rest:
 | ----------------------------------- | ---------------- | --------------------------------------- |
 | Note style and technique            | available        | Every cell holds one style              |
 | Articulations                       | available        | A mark on the note in the cell          |
-| Note value / duration               | hidden           | The raster decides the possible lengths |
+| Note value / duration               | hidden           | Every cell writes one grid step          |
 | `Entry` mode (`Overwrite`/`Insert`) | hidden           | The grid always overwrites              |
 | Dynamics                            | hidden           | Only the staff view places dynamics     |
 
@@ -50,13 +51,14 @@ The grid keeps the controls that its raster can honour and hides the rest:
 - `Shift`-click adds cells to the selection.
 - `Escape` clears the selection.
 
-A selection is the input for the toolbar: choosing a note style applies it to the selected cells, and choosing an articulation marks the selected notes.
+A selection is the input for the toolbar: choosing a note style applies it to the selected cells, and choosing an articulation marks the selected notes. Each selected cell gets a note of one grid step; a cell where a note already starts keeps that note's length.
 
 ## Subdivisions in the Grid
 
 A subdivision occupies a cell and shows its sub-steps inside it. Two rules follow from that:
 
-- Inside a subdivision, each slot is addressed on its own, and the cell's own length no longer applies.
+- Inside a subdivision, each slot is addressed on its own and gets the length of the slot, not the length of a grid
+  step.
 - An empty subdivision is removed with `Delete` or `Backspace`; a subdivision that still holds notes has to be emptied
   first.
 

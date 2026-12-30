@@ -919,6 +919,24 @@ export interface IFractionRangeReplacement {
     shiftedStartIndex: number;
 }
 
+/** A note to write at a measure position: where it starts, how long it is and its style. */
+export interface INoteWriteRequest {
+    /** The track containing the position. */
+    trackId: number;
+
+    /** The one-based measure number. */
+    bar: number;
+
+    /** Exact start of the note within its measure. */
+    start: IFraction;
+
+    /** Duration of the note as a fraction of the measure. */
+    duration: IFraction;
+
+    /** The instrument note-style id to apply, or undefined to clear the position. */
+    noteStyleId?: string;
+}
+
 /** A note style for a single event: where the event sits and the style it takes. */
 export interface INoteStyleAssignment {
     /** The track containing the event. */
@@ -1442,27 +1460,42 @@ export class ScoreBookDataModel {
             return false;
         }
 
-        let changed: boolean;
-        const exactEvent = measure.events.find((event) => {
-            return compareFractions(event.start, start) === 0;
-        });
-        if (exactEvent !== undefined
-            && this.fractionsEqual(exactEvent.duration, duration)
-            && !this.isSlotStart(measure, start)) {
-            changed = this.setEventNoteStyle(measure, start, noteStyleId);
-        } else if (this.isSlotStart(measure, start)) {
-            changed = this.setEventNoteStyle(measure, start, noteStyleId);
-        } else if (duration.numerator <= 0) {
-            return false;
-        } else {
-            changed = this.insertNoteAt(measure, start, duration, noteStyleId);
-        }
-
+        const changed = this.setNoteAtInMeasure(measure, start, duration, noteStyleId);
         if (changed) {
             this.announceTrackEdit(measure.track);
         }
 
         return changed;
+    }
+
+    /**
+     * Writes several notes as one edit. Each request follows the rules of {@link setNoteAt}; the
+     * viewers and the undo history are notified once for all of them.
+     *
+     * @param requests The positions, durations and styles to write.
+     *
+     * @returns True when at least one note changed.
+     */
+    public setNotesAt(requests: INoteWriteRequest[]): boolean {
+        const affectedTracks = new Set<number>();
+        for (const request of requests) {
+            const measure = this.measureForEdit(request.trackId, request.bar);
+            if (!measure) {
+                continue;
+            }
+
+            if (this.setNoteAtInMeasure(measure, request.start, request.duration, request.noteStyleId)) {
+                affectedTracks.add(measure.track.id);
+            }
+        }
+
+        if (affectedTracks.size === 0) {
+            return false;
+        }
+
+        this.announceTrackEdits(affectedTracks);
+
+        return true;
     }
 
     /**
@@ -4922,10 +4955,33 @@ export class ScoreBookDataModel {
      *
      * @param measure The measure to edit.
      * @param start The exact start position of the event.
+     * @param duration The note duration to write.
      * @param noteStyleId The style to set, or undefined to clear.
      *
      * @returns True when the measure changed.
      */
+    private setNoteAtInMeasure(measure: ISbDmTrackPiece, start: IFraction, duration: IFraction,
+        noteStyleId?: string): boolean {
+        const exactEvent = measure.events.find((event) => {
+            return compareFractions(event.start, start) === 0;
+        });
+        if (exactEvent !== undefined
+            && this.fractionsEqual(exactEvent.duration, duration)
+            && !this.isSlotStart(measure, start)) {
+            return this.setEventNoteStyle(measure, start, noteStyleId);
+        }
+
+        if (this.isSlotStart(measure, start)) {
+            return this.setEventNoteStyle(measure, start, noteStyleId);
+        }
+
+        if (duration.numerator <= 0) {
+            return false;
+        }
+
+        return this.insertNoteAt(measure, start, duration, noteStyleId);
+    }
+
     private setEventNoteStyle(measure: ISbDmTrackPiece, start: IFraction, noteStyleId?: string): boolean {
         const index = measure.events.findIndex((event) => {
             return compareFractions(event.start, start) === 0;

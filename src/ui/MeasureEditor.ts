@@ -927,38 +927,6 @@ export abstract class MeasureEditor {
     }
 
     /**
-     * Finds the earliest note start inside the given span.
-     *
-     * @param trackId The track whose measure is inspected.
-     * @param bar The one-based measure number.
-     * @param start The span start, exclusive.
-     * @param end The span end, exclusive.
-     *
-     * @returns The note start, or undefined when no note starts inside the span.
-     */
-    protected nextNoteStart(trackId: number, bar: number, start: IFraction,
-        end: IFraction): IFraction | undefined {
-        const measure = this.resolveMeasure(trackId, bar);
-        if (!measure) {
-            return undefined;
-        }
-
-        let earliest: IFraction | undefined;
-        for (const event of measure.events) {
-            if (event.noteStyleId === undefined
-                || compareFractions(event.start, start) <= 0 || compareFractions(event.start, end) >= 0) {
-                continue;
-            }
-
-            if (earliest === undefined || compareFractions(event.start, earliest) < 0) {
-                earliest = event.start;
-            }
-        }
-
-        return earliest;
-    }
-
-    /**
      * Resolves a note style of the instrument a track plays.
      *
      * @param trackId The track whose instrument supplies the style.

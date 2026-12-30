@@ -218,6 +218,87 @@ describe("GridMeasureEditor setSelectionNoteStyle", { concurrent: false }, () =>
         expect(noteAtStep(trackB.measures[0], 0)).toBe("1");
     });
 
+    it("writes one grid step per cell of a multi-cell note selection", () => {
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+        const entry: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event: measure.events[0],
+                start: { numerator: 2, denominator: 16 },
+                end: { numerator: 5, denominator: 16 },
+            },
+        };
+
+        expect(editor.setSelectionNoteStyle([entry], "1")).toBe(true);
+        expect(noteAtStep(measure, 1)).toBeUndefined();
+        expect(noteAtStep(measure, 2)).toBe("1");
+        expect(noteAtStep(measure, 3)).toBe("1");
+        expect(noteAtStep(measure, 4)).toBe("1");
+        expect(noteAtStep(measure, 5)).toBeUndefined();
+
+        const notes = measure.events.filter((event) => {
+            return event.noteStyleId !== undefined;
+        });
+        expect(notes.map((event) => {
+            return event.duration;
+        })).toEqual([
+            { numerator: 1, denominator: 16 },
+            { numerator: 1, denominator: 16 },
+            { numerator: 1, denominator: 16 },
+        ]);
+        expect(mutatedCalls).toBe(1);
+    });
+
+    it("keeps the length of an existing note starting at a selected cell", () => {
+        const track = model.arrangement!.tracks[0];
+        track.instrument.noteStyles["2"] = { id: "2" } as IAudioData;
+        const measure = track.measures[0];
+        measure.events.splice(0, measure.events.length,
+            { start: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 }, noteStyleId: "1" },
+            { start: { numerator: 1, denominator: 4 }, duration: { numerator: 3, denominator: 4 } },
+        );
+        hydrateMeasureEvents(model.arrangement!);
+
+        const entry = noteEntry(measure, { numerator: 0, denominator: 1 });
+        expect(editor.setSelectionNoteStyle([entry], "2")).toBe(true);
+        expect(measure.events[0].duration).toEqual({ numerator: 1, denominator: 4 });
+        expect(measure.events[0].noteStyleId).toBe("2");
+    });
+
+    it("keeps a subdivision slot's length when its style changes", () => {
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+        measure.events.splice(0, measure.events.length,
+            { start: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 8 } },
+            { start: { numerator: 1, denominator: 8 }, duration: { numerator: 1, denominator: 24 }, noteStyleId: "1" },
+            { start: { numerator: 1, denominator: 6 }, duration: { numerator: 1, denominator: 24 }, noteStyleId: "1" },
+            { start: { numerator: 5, denominator: 24 }, duration: { numerator: 1, denominator: 24 }, noteStyleId: "1" },
+            { start: { numerator: 1, denominator: 4 }, duration: { numerator: 3, denominator: 4 } },
+        );
+        measure.subdivisions.push({ startIndex: 1, actual: 3, normal: 2, isTuplet: true });
+        hydrateMeasureEvents(model.arrangement!);
+        model.arrangement!.tracks[0].instrument.noteStyles["2"] = { id: "2" } as IAudioData;
+
+        const event = modelEventAt(measure, { numerator: 1, denominator: 8 })!;
+        const entry: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event,
+                start: { numerator: 1, denominator: 8 },
+                end: { numerator: 1, denominator: 6 },
+            },
+        };
+
+        expect(editor.setSelectionNoteStyle([entry], "2")).toBe(true);
+        expect(measure.events[1].duration).toEqual({ numerator: 1, denominator: 24 });
+        expect(measure.events[1].noteStyleId).toBe("2");
+    });
+
     it("does not apply when selected cells use different instruments", () => {
         const trackA = model.arrangement!.tracks[0];
         const trackB = model.arrangement!.tracks[1];
@@ -281,35 +362,20 @@ describe("GridMeasureEditor note length entry", { concurrent: false }, () => {
         editor = createGridEditor(model);
     });
 
-    it("resolves the duration of every note length on the current meter", () => {
-        const track = model.arrangement!.tracks[0];
-        const position = { bar: 1, trackId: track.id, step: 0 };
+    it("offers no note length shortcuts", () => {
+        editor.editMode = true;
+        editor.entryMode = EditEntryMode.Insert;
 
-        expect(editor.noteValueDuration(noteValue(NoteLength.Whole), position))
-            .toEqual({ numerator: 1, denominator: 1 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.Half), position))
-            .toEqual({ numerator: 1, denominator: 2 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.Quarter), position))
-            .toEqual({ numerator: 1, denominator: 4 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.Eighth), position))
-            .toEqual({ numerator: 1, denominator: 8 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.Sixteenth), position))
-            .toEqual({ numerator: 1, denominator: 16 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.ThirtySecond), position)).toBeUndefined();
-
-        // The dot adds half of the value, and a dotted whole note does not fit into a bar.
-        expect(editor.noteValueDuration(noteValue(NoteLength.Quarter, true), position))
-            .toEqual({ numerator: 3, denominator: 8 });
-        expect(editor.noteValueDuration(noteValue(NoteLength.Whole, true), position)).toBeUndefined();
+        expect(editor.canApplyNoteLength(noteValue(NoteLength.Quarter))).toBe(false);
+        expect(editor.canApplyNoteLength(noteValue(NoteLength.Sixteenth))).toBe(false);
     });
 
-    it("inserts a note spanning the selected duration", () => {
+    it("inserts a note spanning the explicitly requested duration", () => {
         const track = model.arrangement!.tracks[0];
         track.instrument.noteStyles["1"] = { id: "1" } as IAudioData;
         const position = { bar: 1, trackId: track.id, step: 0 };
-        const duration = editor.noteValueDuration(noteValue(NoteLength.Quarter), position)!;
 
-        const style = editor.insertNote(position, duration, "1");
+        const style = editor.insertNote(position, { numerator: 1, denominator: 4 }, "1");
 
         expect(style?.id).toBe("1");
         expect(noteAtStep(track.measures[0], 0)).toBe("1");
@@ -338,6 +404,28 @@ describe("GridMeasureEditor note length entry", { concurrent: false }, () => {
         const position = { bar: 1, trackId: track.id, step: 13 };
 
         expect(editor.insertNote(position, { numerator: 1, denominator: 4 }, "1")).toBeUndefined();
+    });
+
+    it("writes a cell inside a longer note with the cell length", () => {
+        const track = model.arrangement!.tracks[0];
+        track.instrument.noteStyles["1"] = { id: "1" } as IAudioData;
+        track.instrument.noteStyles["2"] = { id: "2" } as IAudioData;
+        const measure = track.measures[0];
+        measure.events.splice(0, measure.events.length,
+            { start: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 }, noteStyleId: "1" },
+            { start: { numerator: 1, denominator: 4 }, duration: { numerator: 3, denominator: 4 } },
+        );
+        hydrateMeasureEvents(model.arrangement!);
+
+        const style = editor.setNote({ bar: 1, trackId: track.id, step: 1 }, "2");
+
+        expect(style?.id).toBe("2");
+        expect(measure.events.filter((event) => {
+            return event.noteStyleId !== undefined;
+        }).map((event) => {
+            return `${event.start.numerator}/${event.start.denominator}`
+                + `+${event.duration.numerator}/${event.duration.denominator}:${event.noteStyleId}`;
+        })).toEqual(["0/1+1/16:1", "1/16+1/16:2", "1/8+1/8:1"]);
     });
 
     it("keeps the length of an event that sits inside a step", () => {
@@ -548,6 +636,29 @@ describe("GridMeasureEditor subdivision editing", { concurrent: false }, () => {
         })).toEqual(["low", "mid", "high", undefined, undefined]);
     });
 
+    it("uses the selected cells of a spanning note entry as the subdivision range", () => {
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+        const entry: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event: measure.events[0],
+                start: { numerator: 4, denominator: 16 },
+                end: { numerator: 8, denominator: 16 },
+            },
+        };
+
+        const created = editor.createSubdivisionForSelection([entry], 3);
+
+        expect(created).toBe(true);
+        expect(measure.subdivisions).toHaveLength(1);
+        const subdivision = measure.subdivisions[0];
+        expect(subdivision).toMatchObject({ actual: 3, normal: 4, isTuplet: true });
+        expect(measure.events[subdivision.startIndex].start).toEqual({ numerator: 1, denominator: 4 });
+    });
+
     it("deleteSubdivisionAt removes the subdivision at a step position", () => {
         const track = model.arrangement!.tracks[0];
         model.createSubdivision(track.id, 1,
@@ -621,7 +732,7 @@ describe("GridMeasureEditor input", { concurrent: false }, () => {
         return row;
     };
 
-    it("writes the selected length at the cell a hit test addressed", () => {
+    it("ignores the selected note length and writes one grid step at the addressed cell", () => {
         const measure = model.arrangement!.tracks[0].measures[0];
         const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
 
@@ -630,8 +741,124 @@ describe("GridMeasureEditor input", { concurrent: false }, () => {
 
         expect(editor.enterNote("1")).toBe(true);
         expect(noteAtStep(measure, 2)).toBe("1");
-        expect(noteAtStep(measure, 5)).toBe("1");
-        expect(noteAtStep(measure, 6)).toBeUndefined();
+        expect(noteAtStep(measure, 3)).toBeUndefined();
+        const inserted = measure.events.find((event) => {
+            return compareFractions(event.start, { numerator: 2, denominator: 16 }) === 0;
+        });
+        expect(inserted?.duration).toEqual({ numerator: 1, denominator: 16 });
+    });
+
+    it.each([1, 2])(
+        "writes one grid step at the last cell with %s bar(s) and leaves the next bar untouched",
+        (barCount) => {
+            if (barCount === 2) {
+                model.insertBars(1, 1, false, false);
+            }
+
+            const track = model.arrangement!.tracks[0];
+            const measure = track.measures[0];
+            const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
+            editor.setNoteLength(noteValue(NoteLength.Eighth));
+            expect(editor.hitTest(cells[cells.length - 1])).toBe(true);
+
+            expect(editor.enterNote("1")).toBe(true);
+            expect(noteAtStep(measure, 15)).toBe("1");
+            const inserted = measure.events.find((event) => {
+                return compareFractions(event.start, { numerator: 15, denominator: 16 }) === 0;
+            });
+            expect(inserted?.duration).toEqual({ numerator: 1, denominator: 16 });
+            expect(model.arrangement!.timeParams.length).toBe(barCount);
+            if (barCount === 2) {
+                expect(noteAtStep(track.measures[1], 0)).toBeUndefined();
+            }
+        },
+    );
+
+    it("nests a tuplet inside a selected slot of a wide triplet", () => {
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+        model.createSubdivision(track.id, 1,
+            { numerator: 0, denominator: 1 }, { numerator: 8, denominator: 16 }, 3, 8);
+
+        const slot = measure.events[0];
+        const slotEntry: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event: slot,
+                start: { ...slot.start },
+                end: addFractions(slot.start, slot.duration),
+            },
+        };
+        input.selectionManager.replaceSelection([slotEntry]);
+        editor.cursorFromSelection({ added: [slotEntry], removed: [] });
+
+        expect(editor.createSubdivision({ actual: 3, normal: 2 })).toBe(true);
+        expect(measure.subdivisions).toHaveLength(2);
+        expect(measure.subdivisions[1]).toMatchObject({ actual: 3, normal: 1 });
+    });
+
+    it("creates a tuplet over the selected cells instead of the whole track piece", () => {
+        const measure = model.arrangement!.tracks[0].measures[0];
+        const entry: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event: measure.events[0],
+                start: { numerator: 4, denominator: 16 },
+                end: { numerator: 8, denominator: 16 },
+            },
+        };
+        input.selectionManager.replaceSelection([entry]);
+
+        expect(editor.createSubdivision({ actual: 3, normal: 2 })).toBe(true);
+        expect(measure.subdivisions[0]).toMatchObject({ actual: 3, normal: 4, isTuplet: true });
+        expect(measure.events[measure.subdivisions[0].startIndex].start).toEqual({ numerator: 1, denominator: 4 });
+    });
+
+    it("keeps notes entered at the bar end inside the bar and leaves the selection usable", () => {
+        const track = model.arrangement!.tracks[0];
+        const measure = track.measures[0];
+        const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
+        editor.setNoteLength(noteValue(NoteLength.Quarter));
+        expect(editor.hitTest(cells[14])).toBe(true);
+
+        expect(editor.enterNote("1")).toBe(true);
+        hydrateMeasureEvents(model.arrangement!);
+        expect(editor.enterNote("1")).toBe(true);
+        hydrateMeasureEvents(model.arrangement!);
+
+        const second = measure.events.find((event) => {
+            return compareFractions(event.start, { numerator: 15, denominator: 16 }) === 0;
+        });
+        expect(second?.duration).toEqual({ numerator: 1, denominator: 16 });
+        expect(measure.events.every((event) => {
+            return compareFractions(addFractions(event.start, event.duration), { numerator: 1, denominator: 1 }) <= 0;
+        })).toBe(true);
+
+        const first = noteEntry(measure, { numerator: 14, denominator: 16 });
+        input.selectionManager.replaceSelection([first]);
+        editor.cursorFromSelection({ added: [first], removed: [] });
+        expect(editor.deleteForward()).toBe(true);
+
+        const remaining = measure.events.find((event) => {
+            return compareFractions(event.start, { numerator: 15, denominator: 16 }) === 0;
+        })!;
+        const arrowSelection: ISelectionEntry = {
+            granularity: SelectionGranularity.Note,
+            target: {
+                granularity: SelectionGranularity.Note,
+                measure,
+                event: remaining,
+                start: { numerator: 15, denominator: 16 },
+            },
+        };
+        input.selectionManager.replaceSelection([arrowSelection]);
+        editor.cursorFromSelection({ added: [arrowSelection], removed: [] });
+        expect(editor.deleteForward()).toBe(true);
+        expect(input.selectionManager.currentSelection.size).toBe(1);
     });
 
     it("follows a selection change to place the cursor", () => {
@@ -647,8 +874,7 @@ describe("GridMeasureEditor input", { concurrent: false }, () => {
         editor.enterNote("1");
 
         expect(noteAtStep(measure, 1)).toBe("1");
-        expect(noteAtStep(measure, 4)).toBe("1");
-        expect(noteAtStep(measure, 5)).toBeUndefined();
+        expect(noteAtStep(measure, 2)).toBeUndefined();
     });
 
     it("leaves an existing style unchanged in overwrite mode and advances the cursor", () => {
@@ -712,6 +938,29 @@ describe("GridMeasureEditor input", { concurrent: false }, () => {
         expect(noteAtStep(measure, 1)).toBe("2");
         expect(focusSpy).toHaveBeenCalled();
     });
+
+    it.each([EditEntryMode.Insert, EditEntryMode.Overwrite])(
+        "advances through an empty track piece when rest is entered repeatedly (%s)",
+        (entryMode) => {
+            const track = model.arrangement!.tracks[0];
+            const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
+            const focusSpy = vi.spyOn(input.eventContainer, "focus");
+
+            editor.entryMode = entryMode;
+            input.selectionManager.replaceSelection([trackPieceEntry(track, track.measures[0])]);
+            expect(editor.hitTest(cells[0])).toBe(true);
+
+            expect(editor.enterRest()).toBe(true);
+            let entries = [...input.selectionManager.currentSelection.values()];
+            expect(SelectionSerializer.coordinatesOf(entries[0]).start).toEqual({ numerator: 1, denominator: 16 });
+
+            expect(editor.enterRest()).toBe(true);
+            entries = [...input.selectionManager.currentSelection.values()];
+            expect(SelectionSerializer.coordinatesOf(entries[0]).start).toEqual({ numerator: 1, denominator: 8 });
+
+            expect(focusSpy).toHaveBeenCalled();
+        },
+    );
 
     it("asks the viewer to reveal the next cell after an entry advances the cursor", () => {
         const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
