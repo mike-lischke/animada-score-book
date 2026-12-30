@@ -30,6 +30,7 @@ import {
 import { requisitions } from "../supplement/Requisitions.js";
 import { ScoreMetaBadges } from "./ScoreMetaBadges.js";
 import { elementLengthCaption } from "./SetListElementCard.js";
+import { SetListPermissionEditor } from "./SetListPermissionEditor.js";
 import { setListGlyphOf, setListIconGlyphs } from "./SetListIconGlyphs.js";
 
 const createDraftId = (): PortableId => {
@@ -175,6 +176,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
     private readonly entryPopupRef = createRef<Popup | null>();
     private readonly confirmDialogRef = createRef<ConfirmDialog | null>();
     private readonly insertDialogRef = createRef<Dialog | null>();
+    private readonly permissionEditorRef = createRef<SetListPermissionEditor | null>();
 
     /** Set while the drafts are on their way to the backend, so a reload cannot replace them in between. */
     private saving = false;
@@ -281,6 +283,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 {insertForm}
                 {preview}
                 <ConfirmDialog ref={this.confirmDialogRef} />
+                <SetListPermissionEditor ref={this.permissionEditorRef} dataModel={this.props.dataModel} />
             </Container>
         );
     }
@@ -358,6 +361,22 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         const { list, onRename } = this.props;
         const { count, length } = this.factsOf(this.state.orderDraft);
 
+        let permissionButton: ComponentChild = undefined;
+        if (list.managesAccess) {
+            permissionButton = (
+                <Button
+                    id="setListPermissionsButton"
+                    className="set-list-editor-card-action"
+                    imageOnly={true}
+                    round={true}
+                    title={Messages.text("perm.groupAccess")}
+                    onClick={this.handlePermissionsClick}
+                >
+                    <Icon src={UIIcon.Key} />
+                </Button>
+            );
+        }
+
         const renameButton = (
             <Button className="set-list-editor-card-action" imageOnly={true} round={true}
                 title={Messages.text("setLists.renameTitle")}
@@ -373,6 +392,7 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
                 <Container className="set-list-editor-card-title" orientation={Orientation.LeftToRight}
                     crossAlignment={ChildAlignment.Center}>
                     <span className="set-list-editor-card-name" title={list.name}>{list.name}</span>
+                    {permissionButton}
                     {renameButton}
                 </Container>
                 <Container className="set-list-editor-card-facts" orientation={Orientation.LeftToRight}
@@ -1147,6 +1167,15 @@ export class SetListEditor extends UIComponent<ISetListEditorProperties, ISetLis
         this.reportedMembers = key;
         this.props.onMembershipChanged(new Set(memberIds));
     }
+
+    private handlePermissionsClick = (event: MouseEvent | KeyboardEvent): void => {
+        const { list } = this.props;
+        const button = event.currentTarget;
+
+        if (button instanceof HTMLElement) {
+            this.permissionEditorRef.current?.open(button.getBoundingClientRect(), list);
+        }
+    };
 
     /**
      * Runs when the collection asks to leave the edit mode. Without a change the editor simply goes; otherwise it asks

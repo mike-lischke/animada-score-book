@@ -10,7 +10,7 @@ import type { INoteValue } from "../core/rest-notation.js";
 import {
     addFractions, compareFractions, reduceFraction, subtractFractions,
 } from "../core/serialisation/numeric-functions.js";
-import type { IAudioData, IFraction } from "../core/types/general.js";
+import type { IAudioData, IFraction, IMeasureEvent } from "../core/types/general.js";
 import { modelEventAt } from "../core/MeasureProjection.js";
 import { StepGrid } from "../core/StepGrid.js";
 import type { ISubdivisionCreationRequest } from "../supplement/Requisitions.js";
@@ -516,6 +516,20 @@ export class GridMeasureEditor extends MeasureEditor {
      */
     protected override isCursorEntry(entry: ISelectionEntry): boolean {
         return entry.granularity === SelectionGranularity.Note;
+    }
+
+    protected override cursorSelectionEnd(event: IMeasureEvent, start: IFraction,
+        measure: ISbDmTrackPiece): IFraction {
+        return SelectionSerializer.spanEnd(event, start, measure);
+    }
+
+    protected override selectCursorAt(position: IMeasurePosition): void {
+        super.selectCursorAt(position);
+        this.revealCursor();
+    }
+
+    protected override drawnAnchorOf(cursor: IMeasurePosition): IFraction {
+        return { ...cursor.start };
     }
 
     /**

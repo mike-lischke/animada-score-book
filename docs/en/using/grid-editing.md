@@ -21,7 +21,8 @@ Because the raster is fixed, a note in the grid always starts on a step and alwa
 1. Click a cell to place the cursor, or move the cursor with the arrow keys.
 2. Press `1` to `9` for the note style in that position of the instrument's list, or use the note style buttons of the
    toolbar.
-3. A selected note value applies to the note you enter; it is shortened to the free space before the next note.
+3. The new note gets the selected note length. If there is not enough space before a possibly following note, the
+   new note is shortened. Following notes are not shifted.
 
 A cell without content shows nothing. `0` turns the cell at the cursor into a rest, and `Delete` or `Backspace` removes the note or rest there.
 

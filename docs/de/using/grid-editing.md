@@ -21,8 +21,8 @@ Weil das Raster fest ist, beginnt eine Note in der grid view immer auf einem Sch
 1. Klicke eine Zelle an, um den Cursor zu setzen, oder bewege den Cursor mit den Pfeiltasten.
 2. Drücke `1` bis `9` für den note style an dieser Position der Instrumentenliste, oder nutze die note style-Schaltflächen
    der Werkzeugleiste.
-3. Ein gewählter Notenwert gilt für die Note, die du eingibst; sie wird auf den freien Platz vor der nächsten Note
-   gekürzt.
+3. Die neue Note bekommt die gewählte Notenlänge. Reicht der Platz vor einer eventuell folgenden Note nicht aus,
+   wird die neue Note gekürzt. Nachfolgende Noten werden nicht verschoben.
 
 Eine Zelle ohne Inhalt zeigt nichts. `0` macht die Zelle am Cursor zu einer Pause, und `Delete` oder `Backspace` entfernt die Note oder Pause dort.
 

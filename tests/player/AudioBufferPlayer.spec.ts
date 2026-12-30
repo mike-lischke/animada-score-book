@@ -13,6 +13,8 @@ class StubGainNode {
     public gain = {
         setTargetAtTime: vi.fn()
     };
+    public disconnect = vi.fn();
+
     public connect(dest: AudioNode) {
         this.connectedDest = dest;
         this.connectCalledCount++;
@@ -24,6 +26,8 @@ class StubAudioBufferSourceNode {
     public connectedNode: AudioNode | null = null;
     public connectCalledCount = 0;
     public start = vi.fn();
+    public stop = vi.fn();
+    public disconnect = vi.fn();
     private endedCallbacks: Array<() => void> = [];
 
     public connect(node: AudioNode) {
@@ -144,6 +148,19 @@ describe("AudioBufferPlayer", () => {
         player.stop();
         player.stop();
         expect(gain.gain.setTargetAtTime).toHaveBeenCalledTimes(2);
+    });
+
+    it("cancel() stops and disconnects a source that has not started yet", () => {
+        const source = new StubAudioBufferSourceNode();
+        const gain = new StubGainNode();
+        const ctx = new StubAudioContext(source, gain) as unknown as AudioContext;
+        const buffer = {} as AudioBuffer;
+
+        const player = new AudioBufferPlayer(buffer, ctx, 0, 60);
+        player.cancel();
+        expect(source.stop).toHaveBeenCalledTimes(1);
+        expect(source.disconnect).toHaveBeenCalledTimes(1);
+        expect(gain.disconnect).toHaveBeenCalledTimes(1);
     });
 
     it("connects source->gain and gain->destination exactly once", () => {

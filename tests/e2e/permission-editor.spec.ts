@@ -124,6 +124,42 @@ const setupPermissionApi = async (page: Page, setPermissionsError?: string): Pro
                         id: id(3), name: "Percussion", description: "", colorIndex: 2,
                         adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
                     },
+                    {
+                        id: id(4), name: "Samba Section", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    {
+                        id: id(5), name: "Metals and High Tones", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    {
+                        id: id(6), name: "Ground Rhythm and Bass", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    {
+                        id: id(7), name: "Vocals and Choir", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    {
+                        id: id(8), name: "Rhythm and Snare", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    {
+                        id: id(9), name: "Carpet", description: "", colorIndex: 2,
+                        adminId: id(1), hasPassword: false, lastLogin: null, createdAt: "",
+                    },
+                    ...Array.from({ length: 14 }, (_, index) => {
+                        return {
+                            id: id(20 + index),
+                            name: `Gruppe mit einem längeren Namen ${index + 1}`,
+                            description: "",
+                            colorIndex: 2,
+                            adminId: id(1),
+                            hasPassword: false,
+                            lastLogin: null,
+                            createdAt: "",
+                        };
+                    }),
                 ],
             });
 
@@ -327,5 +363,39 @@ test.describe("Permission Editor", () => {
 
         await expect(page.locator("#permissionEditor")).toContainText("Permission denied.");
         await expect(page.locator("#permissionEditor .perm-editor-layout")).toHaveCount(0);
+    });
+
+    test("keeps every group chip inside the popup", async ({ page }) => {
+        await setupPermissionApi(page);
+        await openGroupAccess(page);
+
+        const result = await page.evaluate(() => {
+            const popup = document.querySelector("#permissionEditor")!.getBoundingClientRect();
+            const body = document.querySelector("#permissionEditor .popup-body")!;
+            const chips = Array.from(document.querySelectorAll("#permissionEditor .perm-chip")).map((chip) => {
+                const rect = chip.getBoundingClientRect();
+
+                return {
+                    name: chip.textContent.trim(),
+                    left: rect.left,
+                    right: rect.right,
+                };
+            });
+            const outside = chips.filter((chip) => {
+                return chip.left < popup.left || chip.right > popup.right;
+            });
+
+            return {
+                outside,
+                horizontalOverflow: body.scrollWidth - body.clientWidth,
+                popup: { left: popup.left, right: popup.right, width: popup.width },
+                viewportWidth: window.innerWidth,
+            };
+        });
+
+        expect(result.popup.left).toBeGreaterThanOrEqual(0);
+        expect(result.popup.right).toBeLessThanOrEqual(result.viewportWidth);
+        expect(result.outside).toEqual([]);
+        expect(result.horizontalOverflow).toBeLessThanOrEqual(1);
     });
 });

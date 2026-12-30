@@ -577,6 +577,7 @@ describe("StaffMeasureEditor input", { concurrent: false }, () => {
 
         expect(execute).toHaveBeenCalledWith("measureVisibilityRequested", {
             bar: 2,
+            trackId: model.arrangement!.tracks[0].id,
             position: { numerator: 1, denominator: 2 },
             centre: true,
         });

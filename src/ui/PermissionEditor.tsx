@@ -164,6 +164,7 @@ export class PermissionEditor extends UIComponent<IPermissionEditorProperties, I
                 ref={this.popupRef}
                 showArrow
                 focusOnOpen
+                animate={false}
                 header={<Label id="permissionEditorHeader"
                     caption={Messages.format("perm.owner", { name: ownerName })} />}
                 placement={ComponentPlacement.LeftCenter}

@@ -252,6 +252,7 @@ export const germanMessages: Record<MessageKey, MessageValue> = {
     "play.stop": "Stopp",
     "play.playTitle": "Partitur abspielen",
     "play.stopTitle": "Wiedergabe stoppen",
+    "play.rewind": "Zum Anfang springen",
     "play.tempo": "Wiedergabetempo (Schläge pro Minute)",
     "play.tempoDiffers": "Wiedergabetempo ({current} bpm) weicht vom Tempo der Partitur ({score} bpm) ab. Im "
         + "Editiermodus wird die Änderung gespeichert.",

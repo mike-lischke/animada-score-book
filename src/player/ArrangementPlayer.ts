@@ -30,6 +30,20 @@ interface IBarSpan {
     to: number;
 }
 
+/** One audio event that was handed to the audio context, with the time it starts. */
+interface IScheduledAudioEvent {
+    audioEvent: IAudioEvent;
+    audioBufferPlayer: AudioBufferPlayer;
+    startTime: RealTime;
+}
+
+/** One metronome click that was handed to the audio context, with the time it starts. */
+interface IScheduledMetronomeEvent {
+    oscillator: OscillatorNode;
+    gain: GainNode;
+    startTime: RealTime;
+}
+
 /**
  * Coordinates playback for an `IArrangementView` by aggregating events from all `TrackPlayer`s and
  * publishing UI-relevant updates.
@@ -73,13 +87,17 @@ export class ArrangementPlayer {
     /** The part of the song we want to play (in score time). If not set, the entire song is played. */
     private currentInterval?: IInterval;
 
+    /** The score position at which the next playback starts. Updated when playback stops. */
+    private resumeTime: RealTime = 0;
+
     /** The span the focused bars cover, or undefined to play the whole score. */
     private focusedSpan?: IBarSpan;
 
     /** The span the running playback performs, captured when it started. */
     private activeSpan?: IBarSpan;
 
-    private scheduledAudioEvents: Array<{ audioEvent: IAudioEvent, audioBufferPlayer: AudioBufferPlayer; }> = [];
+    private scheduledAudioEvents: IScheduledAudioEvent[] = [];
+    private scheduledMetronomeEvents: IScheduledMetronomeEvent[] = [];
 
     /** The bars in the order they are played, as 1-based bar numbers. */
     #playOrder: number[] = [];
@@ -213,11 +231,12 @@ export class ArrangementPlayer {
         this.refreshPerformance();
         this.refreshTimeBase();
 
-        // Clear any interval restriction and start from 0.
         this.currentInterval = interval;
+        const startPosition = interval?.start ?? this.validResumeTime();
+        this.resumeTime = startPosition;
 
         this.#state = PlayerPlayState.Counting;
-        if (this.dataModel.arrangement!.countIn) {
+        if (this.dataModel.arrangement!.countIn && startPosition === 0) {
             void requisitions.execute("playerStateChanged", this.#state);
             this.offset = this.audioContext.currentTime;
             await this.countIn();
@@ -232,42 +251,57 @@ export class ArrangementPlayer {
 
         // If an interval is given, pretend we started earlier by setting the offset back in time.
         // We never access time before the current audio time.
-        this.offset = this.audioContext.currentTime - (interval?.start ?? 0);
+        this.offset = this.audioContext.currentTime - startPosition;
         this.playbackOffset = this.offset;
         this.endOffset = interval?.end ?? this.timeCoordinator.metrics.realTimeLength;
 
-        // Pretend we have covered all events before the interval start.
-        this.timeCovered = interval?.start ?? 0;
+        // Pretend we have covered all events before the start position.
+        this.timeCovered = startPosition;
 
         void requisitions.execute("playerStateChanged", this.#state);
         void this.iteration();
     }
 
-    /** Stops current playback. */
+    /** Stops current playback and remembers the position, so the next start continues there. */
     public stop(): void {
+        this.stopPlayback(true);
+    }
+
+    /** Moves playback to the start, continuing playback when it is running. */
+    public rewind(): void {
         if (this.disposed) {
             return;
         }
 
+        if (this.#state === PlayerPlayState.Stopped) {
+            this.resumeTime = 0;
+
+            return;
+        }
+
+        if (this.#state === PlayerPlayState.Counting) {
+            this.stopPlayback(false);
+
+            return;
+        }
+
+        const audioNow = this.audioContext.currentTime;
+        this.cancelScheduledEventsAfter(audioNow);
+        this.clearScheduledEvents();
         this.timeCoordinator.reset();
-        this.offset = 0;
-        this.playbackOffset = 0;
+        this.currentInterval = undefined;
+        this.endOffset = this.timeCoordinator.metrics.realTimeLength;
+        this.offset = audioNow;
+        this.playbackOffset = audioNow;
+        this.timeCovered = 0;
+        this.resumeTime = 0;
 
         if (this.nextIterationId) {
             clearTimeout(this.nextIterationId);
             this.nextIterationId = undefined;
         }
 
-        if (this.#state !== PlayerPlayState.Stopped) { // Playing or counting.
-            this.clearScheduledEvents();
-            this.#state = PlayerPlayState.Stopped;
-
-            this.activeSpan = undefined;
-            this.refreshPerformance();
-            this.refreshTimeBase();
-
-            this.onStop();
-        }
+        void this.iteration();
     }
 
     public get currentTime(): number {
@@ -328,6 +362,52 @@ export class ArrangementPlayer {
     };
 
     /**
+     * Stops playback and either keeps the current position for the next start or resets it to the beginning.
+     *
+     * @param keepPosition Whether the next start continues at the current position.
+     */
+    private stopPlayback(keepPosition: boolean): void {
+        if (this.disposed) {
+            return;
+        }
+
+        if (this.#state === PlayerPlayState.Playing) {
+            this.resumeTime = keepPosition ? Math.max(0, this.currentTime) : 0;
+        } else if (!keepPosition) {
+            this.resumeTime = 0;
+        }
+
+        this.timeCoordinator.reset();
+        this.offset = 0;
+        this.playbackOffset = 0;
+
+        if (this.nextIterationId) {
+            clearTimeout(this.nextIterationId);
+            this.nextIterationId = undefined;
+        }
+
+        if (this.#state !== PlayerPlayState.Stopped) { // Playing or counting.
+            this.clearScheduledEvents();
+            this.#state = PlayerPlayState.Stopped;
+
+            this.activeSpan = undefined;
+            this.refreshPerformance();
+            this.refreshTimeBase();
+
+            this.onStop();
+        }
+    }
+
+    /**
+     * @returns The last stopped position, or 0 when it lies outside the current performance.
+     */
+    private validResumeTime(): RealTime {
+        const endOffset = this.timeCoordinator.metrics.realTimeLength;
+
+        return this.resumeTime > 0 && this.resumeTime < endOffset ? this.resumeTime : 0;
+    }
+
+    /**
      * The loop is a setTimeout loop.
      * It gets and schedules events in an upcoming time interval.
      * We make sure never to request any time we've requested before.
@@ -342,7 +422,7 @@ export class ArrangementPlayer {
         const start = this.currentInterval?.start ?? 0;
         const duration = this.endOffset - start;
         if (duration <= 0 || (!this.dataModel.arrangement!.loop && this.currentTime >= this.endOffset)) {
-            this.stop();
+            this.stopPlayback(false);
 
             return;
         }
@@ -496,13 +576,72 @@ export class ArrangementPlayer {
     };
 
     /**
-     * Handles time parameter changes by recomputing callback events.
+     * Handles time parameter changes by recomputing callback events. While playing, the current score position is
+     * carried over to the new timing, so a tempo change continues straight on with the new speed instead of jumping.
      *
      * @returns Always true (the change is always handled).
      */
     private handleTimeParamsChanged = (): Promise<boolean> => {
+        const oldMetrics = this.timeCoordinator.metrics;
+        const isPlaying = this.#state === PlayerPlayState.Playing;
+        const oldPlaybackOffset = this.playbackOffset;
+        const oldInterval = this.currentInterval;
+        const oldEndOffset = this.endOffset;
+        const oldLoop = this.dataModel.arrangement!.loop;
+
         this.refreshPerformance();
         this.refreshTimeBase();
+
+        const newMetrics = this.timeCoordinator.metrics;
+        const scale = oldMetrics.secondsPerBar > 0 ? newMetrics.secondsPerBar / oldMetrics.secondsPerBar : 1;
+
+        if (isPlaying) {
+            // Rebuilding the event caches takes time, during which the old timing keeps playing. Read the audio
+            // clock only after that work, so the carried-over position matches the events that actually started.
+            const audioNow = this.audioContext.currentTime;
+            const oldStart = oldInterval?.start ?? 0;
+            const oldDuration = oldEndOffset - oldStart;
+            let oldPosition = audioNow - oldPlaybackOffset;
+            if (oldLoop && oldDuration > 0 && oldPosition >= oldEndOffset) {
+                oldPosition = oldStart + ((oldPosition - oldStart) % oldDuration);
+            }
+
+            if (oldInterval !== undefined) {
+                this.currentInterval = {
+                    start: oldInterval.start * scale,
+                    end: oldInterval.end * scale,
+                };
+                this.endOffset = this.currentInterval.end;
+            } else {
+                this.currentInterval = undefined;
+                this.endOffset = newMetrics.realTimeLength;
+            }
+
+            const start = this.currentInterval?.start ?? 0;
+            const duration = this.endOffset - start;
+            let position = oldPosition * scale;
+            if (duration > 0 && position >= this.endOffset) {
+                position = oldLoop ? start + ((position - start) % duration) : this.endOffset;
+            }
+
+            // Future events were scheduled for the old timing; cancel them and schedule them again from the
+            // carried-over position. Events that already started keep playing while their sample rings out.
+            this.cancelScheduledEventsAfter(audioNow);
+            this.offset = audioNow - position;
+            this.playbackOffset = this.offset;
+            this.timeCovered = position + 1e-6;
+
+            // Resume scheduling right away, so the next events start from the new position instead of waiting for
+            // the next iteration timer and landing in the past.
+            if (this.nextIterationId) {
+                clearTimeout(this.nextIterationId);
+                this.nextIterationId = undefined;
+            }
+
+            void this.iteration();
+        } else if (this.resumeTime > 0) {
+            this.resumeTime *= scale;
+        }
 
         return Promise.resolve(true);
     };
@@ -587,9 +726,10 @@ export class ArrangementPlayer {
     private scheduleAudioEvent(audioEvent: IAudioEvent): void {
         const volume = (this.dataModel.arrangement!.mainVolume / 100) * audioEvent.event.track.effectiveVolume
             * audioEvent.dynamicsFactor;
+        const startTime = audioEvent.realTime + this.offset;
         const audioBufferPlayer = new AudioBufferPlayer(audioEvent.audioBuffer, this.audioContext,
-            audioEvent.realTime + this.offset, volume);
-        const audioEventReference = { audioEvent, audioBufferPlayer };
+            startTime, volume);
+        const audioEventReference: IScheduledAudioEvent = { audioEvent, audioBufferPlayer, startTime };
         this.scheduledAudioEvents.push(audioEventReference);
 
         // Event listener will fire on context.suspend() as well as audio buffer finishing.
@@ -599,13 +739,35 @@ export class ArrangementPlayer {
         });
     }
 
-    private stopAudioAndUnschedule(
-        audioEventReference: { audioEvent: IAudioEvent, audioBufferPlayer: AudioBufferPlayer; }
-    ): void {
+    private stopAudioAndUnschedule(audioEventReference: IScheduledAudioEvent): void {
         audioEventReference.audioBufferPlayer.stop();
         const scheduleIndex = this.scheduledAudioEvents.indexOf(audioEventReference);
         if (scheduleIndex !== -1) {
             this.scheduledAudioEvents.splice(scheduleIndex, 1);
+        }
+    }
+
+    /**
+     * Cancels the events that have not started yet, while events already sounding keep playing.
+     *
+     * @param time The audio context time at which the events after it are cancelled.
+     */
+    private cancelScheduledEventsAfter(time: RealTime): void {
+        for (let index = this.scheduledAudioEvents.length - 1; index >= 0; index--) {
+            const reference = this.scheduledAudioEvents[index];
+            if (reference.startTime > time) {
+                reference.audioBufferPlayer.cancel();
+                this.scheduledAudioEvents.splice(index, 1);
+            }
+        }
+
+        for (let index = this.scheduledMetronomeEvents.length - 1; index >= 0; index--) {
+            const reference = this.scheduledMetronomeEvents[index];
+            if (reference.startTime > time) {
+                reference.oscillator.disconnect();
+                reference.gain.disconnect();
+                this.scheduledMetronomeEvents.splice(index, 1);
+            }
         }
     }
 
@@ -639,6 +801,15 @@ export class ArrangementPlayer {
 
         osc.start(time);
         osc.stop(time + 0.04);
+
+        const reference: IScheduledMetronomeEvent = { oscillator: osc, gain, startTime: time };
+        this.scheduledMetronomeEvents.push(reference);
+        osc.addEventListener("ended", () => {
+            const index = this.scheduledMetronomeEvents.indexOf(reference);
+            if (index !== -1) {
+                this.scheduledMetronomeEvents.splice(index, 1);
+            }
+        });
     }
 
     private clearScheduledEvents(): void {
@@ -647,16 +818,21 @@ export class ArrangementPlayer {
         });
 
         this.scheduledAudioEvents.splice(0);
+
+        this.scheduledMetronomeEvents.forEach(({ oscillator, gain }) => {
+            oscillator.disconnect();
+            gain.disconnect();
+        });
+
+        this.scheduledMetronomeEvents.splice(0);
     }
 
     private getMsFromNow(time: number): number {
         return (this.offset + time - this.audioContext.currentTime) * 1000;
     }
 
-    private hasStarted(
-        audioEventReference: { audioEvent: IAudioEvent, audioBufferPlayer: AudioBufferPlayer; }
-    ): boolean {
-        return audioEventReference.audioEvent.realTime <= this.currentTime;
+    private hasStarted(audioEventReference: IScheduledAudioEvent): boolean {
+        return audioEventReference.startTime <= this.audioContext.currentTime;
     }
 
     private scheduleCountInAudioEvents(): void {

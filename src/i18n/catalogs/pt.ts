@@ -250,6 +250,7 @@ export const portugueseMessages: Record<MessageKey, MessageValue> = {
     "play.stop": "Parar",
     "play.playTitle": "Reproduzir a partitura",
     "play.stopTitle": "Parar a reprodução",
+    "play.rewind": "Voltar ao início",
     "play.tempo": "Tempo da reprodução (batidas por minuto)",
     "play.tempoDiffers": "O tempo da reprodução ({current} bpm) difere do tempo do arranjo ({score} bpm). Entre no "
         + "modo de edição para guardar a alteração.",

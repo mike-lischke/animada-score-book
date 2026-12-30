@@ -243,6 +243,7 @@ export const englishMessages = {
     "play.stop": "Stop",
     "play.playTitle": "Play the score",
     "play.stopTitle": "Stop playback",
+    "play.rewind": "Rewind to the start",
     "play.tempo": "Playback tempo (beats per minute)",
     "play.tempoDiffers": "Playback tempo ({current} bpm) differs from the arrangement tempo ({score} bpm). Enter "
         + "Edit Mode to persist the change.",

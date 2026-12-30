@@ -129,7 +129,7 @@ export class TrackControls extends UIComponent<ITrackControlsProperties, ITrackC
                     onClick={this.handleMixerToggle}
                 >
                     <span className="actionControlSwitchDot" />
-                    <Icon src={UIIcon.Mixer} />
+                    <Icon src={UIIcon.Unmute} />
                 </Button>
             );
         }

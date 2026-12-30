@@ -2808,12 +2808,21 @@
 
 /* ---- Permission editor dialog ---- */
 
-#permissionEditor {
+#permissionEditor,
+#setListPermissionEditor {
     padding: 16px;
 
-    /* The editor grows with its content, so a long group name widens the popup instead of being cut off. */
-    max-width: calc(var(--popup-viewport-width, 100vw) - 16px);
+    /* The editor grows with its content up to a comfortable width, and fits the viewport on narrow screens. */
+    width: fit-content;
+    min-width: min(360px, calc(var(--popup-viewport-width, 100vw) - 16px));
+    max-width: min(640px, calc(var(--popup-viewport-width, 100vw) - 16px));
 
+    .popup-body {
+        min-width: 0;
+    }
+}
+
+#permissionEditor {
     #permissionEditorHeader {
         font-size: 1rem;
         font-weight: bold;
@@ -2821,19 +2830,31 @@
     }
 }
 
+#setListPermissionEditor {
+    #setListPermissionEditorHeader {
+        font-size: 1rem;
+        font-weight: bold;
+        margin-bottom: 12px;
+    }
+}
+
 #permissionEditor,
+#setListPermissionEditor,
 .bulk-permission-dialog {
     .perm-editor-layout {
-        min-width: 360px;
+        flex-wrap: wrap;
+        width: 100%;
+        min-width: min(360px, 100%);
+        max-width: 100%;
     }
 
     .perm-editor-left {
-        flex: 2;
+        flex: 2 1 220px;
         min-width: 0;
     }
 
     .perm-editor-right {
-        flex: 1;
+        flex: 1 1 180px;
         min-width: 0;
     }
 
@@ -2850,6 +2871,9 @@
         flex-wrap: wrap;
         align-content: flex-start;
         gap: 4px;
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
         min-height: 36px;
         padding: 4px;
         border: 1px dashed var(--color-base-300, #ccc);
@@ -2861,6 +2885,9 @@
         flex-wrap: wrap;
         align-content: flex-start;
         gap: 4px;
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
         min-height: 36px;
         padding: 4px;
     }
@@ -2872,20 +2899,29 @@
         padding: 4px;
     }
 
+    .perm-editor-hint {
+        font-size: 0.75rem;
+        color: var(--color-base-content, #999);
+        opacity: 0.75;
+    }
+
     .perm-chip {
         display: flex;
         align-items: center;
         gap: 4px;
 
+        max-width: 100%;
         padding: 2px 8px 2px 8px;
 
         border-radius: 12px;
         border: 1px solid;
 
         font-size: 0.7rem;
+        line-height: 1.2;
         cursor: grab;
         user-select: none;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
 
         &[draggable="false"] {
             cursor: default;

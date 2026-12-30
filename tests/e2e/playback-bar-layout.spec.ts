@@ -25,14 +25,14 @@ test("keeps the playback bar at the left edge and the toasts at the right", asyn
         const bar = document.querySelector("#playbackControlsHost")!.getBoundingClientRect();
         const footer = document.querySelector(".app-footer")!.getBoundingClientRect();
         const toasts = document.querySelector(".notification-center")!.getBoundingClientRect();
-        const playButton = document.querySelector(".play-stop-button")!.getBoundingClientRect();
+        const rewindButton = document.querySelector(".play-rewind-button")!.getBoundingClientRect();
 
         return {
             barToFrame: Math.round(bar.left - frame.left),
             barToFooter: Math.round(footer.top - bar.bottom),
             toastsToFrame: Math.round(frame.right - toasts.right),
-            playButtonToFrame: Math.round(playButton.left - frame.left),
-            playButtonToBar: Math.round(playButton.left - bar.left),
+            rewindButtonToFrame: Math.round(rewindButton.left - frame.left),
+            rewindButtonToBar: Math.round(rewindButton.left - bar.left),
         };
     });
 
@@ -41,9 +41,10 @@ test("keeps the playback bar at the left edge and the toasts at the right", asyn
     expect(gaps.barToFooter).toBe(12);
     expect(gaps.toastsToFrame).toBe(9);
 
-    // The play button is the bar's left end, which puts it within thumb reach at the frame's edge.
-    expect(gaps.playButtonToBar).toBeLessThanOrEqual(7);
-    expect(gaps.playButtonToFrame).toBeLessThanOrEqual(20);
+    // The rewind button is the bar's left end, which puts it and the play button within thumb reach at the frame's
+    // edge.
+    expect(gaps.rewindButtonToBar).toBeLessThanOrEqual(7);
+    expect(gaps.rewindButtonToFrame).toBeLessThanOrEqual(20);
 });
 
 test("lays the playback bar out as the mockup describes it", async ({ page }) => {
@@ -52,6 +53,10 @@ test("lays the playback bar out as the mockup describes it", async ({ page }) =>
     const layout = await page.evaluate(() => {
         const controls = document.querySelector("#arrangementPlayControls")!;
         const describe = (element: Element): string => {
+            if (element.classList.contains("play-rewind-button")) {
+                return "rewind";
+            }
+
             if (element.classList.contains("play-stop-button")) {
                 return "play";
             }
@@ -92,7 +97,7 @@ test("lays the playback bar out as the mockup describes it", async ({ page }) =>
     });
 
     expect(layout.order).toEqual([
-        "play", "tempo", "switch:Loop playback", "switch:Metronome",
+        "rewind", "play", "tempo", "switch:Loop playback", "switch:Metronome",
         "switch:Play a count-in before playback starts", "volume",
     ]);
 

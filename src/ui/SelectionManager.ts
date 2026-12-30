@@ -1570,8 +1570,8 @@ export class SelectionManager {
      * @param entry The entry the cursor addresses.
      */
     private followCursor(entry: ISelectionEntry): void {
-        const { bar, start } = SelectionSerializer.coordinatesOf(entry);
-        void requisitions.execute("measureVisibilityRequested", { bar, position: start });
+        const { bar, trackId, start } = SelectionSerializer.coordinatesOf(entry);
+        void requisitions.execute("measureVisibilityRequested", { bar, trackId, position: start });
     }
 
     private firstCursorOf(entries: Iterable<ISelectionEntry>): ISelectionEntry | undefined {

@@ -4,7 +4,7 @@
  */
 
 import { cleanup, fireEvent, render, type RenderResult } from "@testing-library/preact";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ArrangementPlayControls } from "../../src/components/ui/Arrangement/ArrangementPlayControls.js";
 import { AppStorage } from "../../src/core/AppStorage.js";
@@ -33,6 +33,7 @@ const tempoStep = 5;
 describe("ArrangementPlayControls", { concurrent: false }, () => {
     let renderResult: RenderResult | null = null;
     let dataModel: ScoreBookDataModel;
+    let player: ArrangementPlayer;
 
     /**
      * @param container The rendered container.
@@ -75,10 +76,11 @@ describe("ArrangementPlayControls", { concurrent: false }, () => {
     const renderControls = (editMode = false, compact = false): Element => {
         dataModel = new ScoreBookDataModel();
         dataModel.startNewArrangement([createInstrument("0", 0)]);
+        player = new ArrangementPlayer(dataModel);
 
         renderResult = render(
             <ArrangementPlayControls
-                arrangementPlayer={new ArrangementPlayer(dataModel)}
+                arrangementPlayer={player}
                 dataModel={dataModel}
                 editMode={editMode}
                 compact={compact}
@@ -147,6 +149,20 @@ describe("ArrangementPlayControls", { concurrent: false }, () => {
 
         expect(dataModel.arrangement!.useMetronome).toBe(true);
         expect(isActive(container, "Metronome")).toBe(true);
+    });
+
+    it("places the rewind button directly before play and rewinds through it", () => {
+        const container = renderControls();
+        const rewind = container.querySelector<HTMLButtonElement>("#rewindButton")!;
+        const play = container.querySelector<HTMLButtonElement>("#playbackButton")!;
+        const rewindSpy = vi.spyOn(player, "rewind");
+
+        expect(rewind.title).toBe("Rewind to the start");
+        expect(rewind.nextElementSibling).toBe(play);
+
+        fireEvent.click(rewind);
+
+        expect(rewindSpy).toHaveBeenCalledTimes(1);
     });
 
     it("steps the tempo and marks it as deviating from the score", () => {

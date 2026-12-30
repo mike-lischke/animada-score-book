@@ -32,6 +32,13 @@ export class AudioBufferPlayer {
         this.gainNode.gain.setTargetAtTime(0, 0, 0.05);
     }
 
+    /** Cancels an event that has not started yet, so it never produces sound. */
+    public cancel(): void {
+        this.sourceNode.stop();
+        this.sourceNode.disconnect();
+        this.gainNode.disconnect();
+    }
+
     /**
      * Register a handler for when the audio buffer finishes or is stopped.
      *

@@ -673,6 +673,7 @@ export abstract class MeasureEditor {
 
         void requisitions.execute("measureVisibilityRequested", {
             bar: cursor.bar,
+            trackId: cursor.trackId,
             position: this.drawnAnchorOf(cursor),
             centre: true,
         });
@@ -693,10 +694,32 @@ export abstract class MeasureEditor {
             return;
         }
 
+        const end = this.cursorSelectionEnd(event, position.start, measure);
+        const target: INoteTarget = {
+            granularity: SelectionGranularity.Note,
+            measure,
+            event,
+            start: { ...position.start },
+            ...(end === undefined ? {} : { end }),
+        };
         this.selectionManager.selectSingleNote({
             granularity: SelectionGranularity.Note,
-            target: { granularity: SelectionGranularity.Note, measure, event, start: { ...position.start } },
+            target,
         });
+    }
+
+    /**
+     * Resolves the end of the span a cursor selection covers in this view.
+     *
+     * @param event The event rendered at the cursor position.
+     * @param start The cursor position inside the measure.
+     * @param measure The measure holding the event.
+     *
+     * @returns The span end, or undefined to address the whole event.
+     */
+    protected cursorSelectionEnd(event: IMeasureEvent, start: IFraction,
+        measure: ISbDmTrackPiece): IFraction | undefined {
+        return undefined;
     }
 
     /**
@@ -973,6 +996,25 @@ export abstract class MeasureEditor {
     }
 
     /**
+     * @param cursor The cursor position.
+     *
+     * @returns The fraction of the measure the cursor's element is drawn at: the middle of the span a rest covers,
+     *          and the position itself for a note, whose head stands there.
+     */
+    protected drawnAnchorOf(cursor: IMeasurePosition): IFraction {
+        const measure = this.resolveMeasure(cursor.trackId, cursor.bar);
+        const event = measure?.events.find((candidate) => {
+            return compareFractions(candidate.start, cursor.start) === 0;
+        });
+
+        if (event === undefined || event.noteStyleId !== undefined) {
+            return cursor.start;
+        }
+
+        return addFractions(event.start, divideFraction(event.duration, 2));
+    }
+
+    /**
      * Resolves the events a selection entry addresses. A note addresses the event it was selected at,
      * a note group every event it contains; coarser granularities describe whole measures or tracks
      * and address no events at all. What the data model finds at an address — a note or a rest —
@@ -1009,25 +1051,6 @@ export abstract class MeasureEditor {
      * @returns True when the selection changed.
      */
     protected abstract resizeSelectionForLengthChange(): boolean;
-
-    /**
-     * @param cursor The cursor position.
-     *
-     * @returns The fraction of the measure the cursor's element is drawn at: the middle of the span a rest covers,
-     *          and the position itself for a note, whose head stands there.
-     */
-    private drawnAnchorOf(cursor: IMeasurePosition): IFraction {
-        const measure = this.resolveMeasure(cursor.trackId, cursor.bar);
-        const event = measure?.events.find((candidate) => {
-            return compareFractions(candidate.start, cursor.start) === 0;
-        });
-
-        if (event === undefined || event.noteStyleId !== undefined) {
-            return cursor.start;
-        }
-
-        return addFractions(event.start, divideFraction(event.duration, 2));
-    }
 
     private rejectSimileEntry(entries: ISelectionEntry[]): boolean {
         const hasSimile = entries.some(({ target }) => {

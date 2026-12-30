@@ -51,6 +51,9 @@ interface IPopupProperties extends IPortalProperties {
     /** Supplies live placement bounds; undefined while the anchor is out of view, which hides the popup. */
     boundsProvider?: PopupBoundsProvider;
 
+    /** Whether later placements follow the anchor with a transition. Defaults to true. */
+    animate?: boolean;
+
     /**
      * The area a pointer press counts as an interaction with the anchor, e.g. the view that holds the anchor's
      * elements. Defaults to the anchor element: a popup that belongs to a whole view — the score a selection
@@ -350,13 +353,18 @@ export class Popup extends UIComponent<IPopupProperties, IPopupState> {
         // without a transition: the popup must not travel in from where it was placed before. The class that
         // animates the later placements follows a frame later, hence not in the same style recalculation.
         if (this.instantPlacement) {
+            const { animate = true } = this.props;
+
             this.instantPlacement = false;
             popup.classList.remove("positioned");
             popup.style.left = `${left}px`;
             popup.style.top = `${top}px`;
-            requestAnimationFrame(() => {
-                this.containerRef.current?.classList.add("positioned");
-            });
+
+            if (animate) {
+                requestAnimationFrame(() => {
+                    this.containerRef.current?.classList.add("positioned");
+                });
+            }
 
             return;
         }

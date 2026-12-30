@@ -93,6 +93,9 @@ interface IMockDataModel {
     assignTag: ReturnType<typeof vi.fn>;
     unassignTag: ReturnType<typeof vi.fn>;
     saveSetListEntry: ReturnType<typeof vi.fn>;
+    listGroups: ReturnType<typeof vi.fn>;
+    listShareGroups: ReturnType<typeof vi.fn>;
+    changeSetListAccess: ReturnType<typeof vi.fn>;
     setLists: ISetListInfo[];
 }
 
@@ -106,6 +109,15 @@ const createMockDataModel = (): IMockDataModel => {
         assignTag: vi.fn().mockResolvedValue(true),
         unassignTag: vi.fn().mockResolvedValue(true),
         saveSetListEntry: vi.fn().mockResolvedValue(true),
+        listGroups: vi.fn().mockResolvedValue([
+            { id: portableId(5), name: "Bateria", colorIndex: 0 },
+            { id: portableId(6), name: "Gäste", colorIndex: 1 },
+        ]),
+        listShareGroups: vi.fn().mockResolvedValue([
+            { id: portableId(5), name: "Bateria" },
+            { id: portableId(6), name: "Gäste" },
+        ]),
+        changeSetListAccess: vi.fn().mockResolvedValue({ success: true, revision: 2 }),
         setLists: [auftritt],
     };
 };
@@ -220,6 +232,31 @@ describe("SetListEditor", { concurrent: false }, () => {
                 { name: "Bateria", position: "2" },
             ]);
         });
+    });
+
+    it("offers the access editor only to a caller who may manage the list's access", async () => {
+        const model = createMockDataModel();
+        renderEditor(model);
+
+        const button = await waitFor(() => {
+            const found = document.body.querySelector<HTMLButtonElement>("#setListPermissionsButton");
+            expect(found).toBeTruthy();
+
+            return found!;
+        });
+
+        fireEvent.click(button);
+
+        await waitFor(() => {
+            expect(document.querySelector("#setListPermissionEditorHeader")?.textContent).toContain("Owner");
+        });
+
+        renderResult!.rerender(
+            <SetListEditor dataModel={asDataModel(model)} list={{ ...auftritt, managesAccess: false }} repertoire={[]}
+                closeRequest={0} onMembershipChanged={noop} onDraftChanged={noop} onRename={noop} onClose={noop} />,
+        );
+
+        expect(document.body.querySelector("#setListPermissionsButton")).toBeNull();
     });
 
     it("reports the read members, which the cards' checkboxes follow", async () => {

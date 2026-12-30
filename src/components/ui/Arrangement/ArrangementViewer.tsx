@@ -13,7 +13,9 @@ import { StaffRowGeometry, type IStaffRowGeometry } from "../../../core/StaffRow
 import {
     ScoreBookChangeReason, type ISbDmArrangement, type RealTime, type ScoreBookDataModel,
 } from "../../../core/ScoreBookDataModel.js";
-import { RepeatMark, TrackViewMode, type EditEntryMode, type IPoint } from "../../../core/types/general.js";
+import {
+    RepeatMark, TrackViewMode, type EditEntryMode, type IFraction, type IPoint,
+} from "../../../core/types/general.js";
 import { Messages } from "../../../i18n/Messages.js";
 import { clampValue } from "../../../core/utils.js";
 import { PlayerPlayState, type ArrangementPlayer } from "../../../player/ArrangementPlayer.js";
@@ -806,12 +808,16 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
      * @returns A promise that resolves when the measure is inside the viewport.
      */
     private handleMeasureVisibilityRequested = (request: IMeasureVisibilityRequest): Promise<boolean> => {
-        const { bar, position, centre } = request;
+        const { bar, trackId, position, centre } = request;
         const { dataModel, arrangementPlayer } = this.props;
         const { trackViewMode } = this.state;
         const host = this.viewerRef.current;
-        if (trackViewMode !== TrackViewMode.Staff || !host) {
+        if (!host) {
             return Promise.resolve(false);
+        }
+
+        if (trackViewMode === TrackViewMode.Grid) {
+            return Promise.resolve(this.revealGridCursor(bar, trackId, position, centre === true));
         }
 
         // The measure count comes from the arrangement: an entry that grew the score asks for the new measure in
@@ -845,6 +851,94 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
 
         return Promise.resolve(true);
     };
+
+    /**
+     * Scrolls the grid cell a cursor position addresses into view, horizontally and vertically.
+     *
+     * @param bar The measure holding the cursor.
+     * @param trackId The track holding the cursor, when known.
+     * @param position The position inside the measure.
+     * @param centre Whether the position should land in the middle of the viewport.
+     *
+     * @returns True when the cell is rendered and was checked.
+     */
+    private revealGridCursor(bar: number, trackId: number | undefined, position: IFraction | undefined,
+        centre: boolean): boolean {
+        const findCell = (): HTMLElement | undefined => {
+            if (trackId === undefined) {
+                return undefined;
+            }
+
+            return position === undefined
+                ? this.scoreElementRegistry.findElements(ScoreElementKind.GridCell, bar, trackId).at(0)
+                : this.scoreElementRegistry.findPositionElement(bar, trackId, ScoreElementKind.GridCell,
+                    undefined, position);
+        };
+
+        const element = findCell();
+        if (element === undefined) {
+            // A measure an entry just added is mounted only after the update that follows the edit.
+            this.deferAfterRender(() => {
+                const candidate = findCell();
+                if (candidate !== undefined) {
+                    this.scrollGridCellIntoView(candidate, centre);
+                }
+            });
+
+            return false;
+        }
+
+        this.scrollGridCellIntoView(element, centre);
+
+        return true;
+    }
+
+    /**
+     * Scrolls both viewer hosts so the given cell is inside the visible area.
+     *
+     * @param element The cell to show.
+     * @param centre Whether to centre the cell instead of scrolling it minimally into view.
+     */
+    private scrollGridCellIntoView(element: HTMLElement, centre: boolean): void {
+        const host = this.viewerRef.current;
+        if (!host) {
+            return;
+        }
+
+        const elementRect = element.getBoundingClientRect();
+        const hostRect = host.getBoundingClientRect();
+        const scale = ScoreElementRegistry.zoomScaleOf(host);
+        const margin = staffVisibilityMargin * scale;
+        const visibleLeft = hostRect.left + margin;
+        const visibleRight = hostRect.right - margin;
+        if (elementRect.left < visibleLeft || elementRect.right > visibleRight) {
+            const delta = centre
+                ? (elementRect.left + (elementRect.width / 2)) - (hostRect.left + (hostRect.width / 2))
+                : elementRect.left < visibleLeft
+                    ? elementRect.left - visibleLeft
+                    : elementRect.right - visibleRight;
+            const target = clampValue(host.scrollLeft + (delta / scale), 0,
+                Math.max(0, host.scrollWidth - host.clientWidth));
+            this.scrollViewerTo(target);
+        }
+
+        const verticalHost = this.verticalScrollHost();
+        if (verticalHost !== undefined) {
+            const verticalRect = verticalHost.getBoundingClientRect();
+            const visibleTop = verticalRect.top + staffVisibilityMargin;
+            const visibleBottom = verticalRect.bottom - staffVisibilityMargin;
+            if (elementRect.top < visibleTop || elementRect.bottom > visibleBottom) {
+                const delta = centre
+                    ? (elementRect.top + (elementRect.height / 2))
+                        - (verticalRect.top + (verticalRect.height / 2))
+                    : elementRect.top < visibleTop
+                        ? elementRect.top - visibleTop
+                        : elementRect.bottom - visibleBottom;
+                verticalHost.scrollTop = clampValue(verticalHost.scrollTop + delta, 0,
+                    Math.max(0, verticalHost.scrollHeight - verticalHost.clientHeight));
+            }
+        }
+    }
 
     /**
      * Queues work for the end of the next update, where the measures the latest change added are mounted.

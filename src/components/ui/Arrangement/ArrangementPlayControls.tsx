@@ -173,6 +173,15 @@ export class ArrangementPlayControls
             </>;
         }
 
+        const rewindButton = <Button
+            id="rewindButton"
+            className="play-rewind-button"
+            title={Messages.text("play.rewind")}
+            onClick={this.handleRewind}
+        >
+            <Icon src={UIIcon.Rewind} />
+        </Button>;
+
         return (
             <Container
                 id="arrangementPlayControls"
@@ -183,6 +192,7 @@ export class ArrangementPlayControls
                 style={{ width: "max-content" }}
                 {...this.dataAttributes}
             >
+                {rewindButton}
                 <PlayStopButton id="playbackButton" arrangementPlayer={arrangementPlayer} />
                 <Container
                     className="tempoStepper"
@@ -319,6 +329,11 @@ export class ArrangementPlayControls
             <Label className="volumeValue" caption={`${Math.round(volume)}%`} />
         </Container>;
     }
+
+    private handleRewind = (): void => {
+        const { arrangementPlayer } = this.props;
+        arrangementPlayer.rewind();
+    };
 
     private handleVolumeChange = (value: number): void => {
         const { dataModel } = this.props;

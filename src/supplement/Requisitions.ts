@@ -37,6 +37,9 @@ export interface IMeasureVisibilityRequest {
     /** 1-based measure number to show. */
     bar: number;
 
+    /** The track the cursor is in, when the request addresses a cursor position. */
+    trackId?: number;
+
     /** Position inside the measure that has to be visible, as a fraction of the measure. */
     position?: IFraction;
 

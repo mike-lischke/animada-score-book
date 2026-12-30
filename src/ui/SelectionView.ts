@@ -426,7 +426,11 @@ export class SelectionView {
         // horizontally would leave the previous measure filling the viewport when the element is a measure's first
         // note. So the request comes first and the element scroll only fixes up what a position cannot describe,
         // which is the vertical axis across tracks.
-        void requisitions.execute("measureVisibilityRequested", { bar: move.bar, position: move.position });
+        const trackId = SelectionSerializer.trackOf({
+            granularity: move.noteTarget.granularity,
+            target: move.noteTarget,
+        }).id;
+        void requisitions.execute("measureVisibilityRequested", { bar: move.bar, trackId, position: move.position });
         move.element?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
         event.preventDefault();

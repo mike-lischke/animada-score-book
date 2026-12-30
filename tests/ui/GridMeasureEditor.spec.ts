@@ -685,6 +685,51 @@ describe("GridMeasureEditor input", { concurrent: false }, () => {
         expect(noteAtStep(measure, 2)).toBe("2");
     });
 
+    it("keeps one cell selected and continues from the next cell after entering into an empty track piece", () => {
+        const measure = model.arrangement!.tracks[0].measures[0];
+        const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
+        const focusSpy = vi.spyOn(input.eventContainer, "focus");
+
+        editor.entryMode = EditEntryMode.Overwrite;
+        editor.setNoteLength(noteValue(NoteLength.Sixteenth));
+        const entry = noteEntry(measure, { numerator: 0, denominator: 1 });
+        input.selectionManager.replaceSelection([entry]);
+        editor.cursorFromSelection({ added: [entry], removed: [] });
+        expect(editor.hitTest(cells[0])).toBe(true);
+
+        expect(editor.enterNote("1")).toBe(true);
+        expect(noteAtStep(measure, 0)).toBe("1");
+
+        const selected = [...input.selectionManager.currentSelection.values()];
+        expect(selected).toHaveLength(1);
+        expect(SelectionSerializer.coordinatesOf(selected[0])).toMatchObject({
+            start: { numerator: 1, denominator: 16 },
+            end: { numerator: 1, denominator: 8 },
+        });
+
+        editor.cursorFromSelection({ added: selected, removed: [] });
+        expect(editor.enterNote("2")).toBe(true);
+        expect(noteAtStep(measure, 1)).toBe("2");
+        expect(focusSpy).toHaveBeenCalled();
+    });
+
+    it("asks the viewer to reveal the next cell after an entry advances the cursor", () => {
+        const cells = [...renderRow().querySelectorAll<HTMLElement>(".note-viewer")];
+        const execute = vi.spyOn(requisitions, "execute");
+        editor.entryMode = EditEntryMode.Overwrite;
+        editor.setNoteLength(noteValue(NoteLength.Sixteenth));
+        expect(editor.hitTest(cells[0])).toBe(true);
+
+        expect(editor.enterNote("1")).toBe(true);
+
+        expect(execute).toHaveBeenCalledWith("measureVisibilityRequested", {
+            bar: 1,
+            trackId,
+            position: { numerator: 1, denominator: 16 },
+            centre: true,
+        });
+    });
+
     it("drops the cursor when the selection is cleared", () => {
         const measure = model.arrangement!.tracks[0].measures[0];
         editor.cursorFromSelection({ added: [noteEntry(measure, { numerator: 1, denominator: 16 })], removed: [] });

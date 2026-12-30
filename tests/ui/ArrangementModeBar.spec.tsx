@@ -23,7 +23,8 @@ describe("ArrangementModeBar", { concurrent: false }, () => {
      * @returns The rendered bar and the callback it reports view changes to.
      */
     const renderBar = (trackViewMode: TrackViewMode, entryMode?: EditEntryMode): {
-        container: Element; onTrackViewModeChange: ReturnType<typeof vi.fn>;
+        container: Element;
+        onTrackViewModeChange: ReturnType<typeof vi.fn>;
     } => {
         const onTrackViewModeChange = vi.fn();
         renderResult = render(

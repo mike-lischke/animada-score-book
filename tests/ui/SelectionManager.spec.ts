@@ -755,7 +755,9 @@ describe("SelectionManager cursor after undo/redo", { concurrent: false }, () =>
         placeCursor(measure2);
         requisitions.unregister("measureVisibilityRequested", spy);
 
-        expect(requests).toEqual([{ bar: 2, position: { numerator: 0, denominator: 1 } }]);
+        expect(requests).toEqual([{
+            bar: 2, trackId: track.id, position: { numerator: 0, denominator: 1 },
+        }]);
 
         manager.dispose();
     });
@@ -778,7 +780,9 @@ describe("SelectionManager cursor after undo/redo", { concurrent: false }, () =>
 
         // The revert states the request twice — once while re-resolving, once for the restored state — which the
         // viewer answers with the same no-op scroll.
-        expect(requests).toContainEqual({ bar: 1, position: { numerator: 0, denominator: 1 } });
+        expect(requests).toContainEqual({
+            bar: 1, trackId: track.id, position: { numerator: 0, denominator: 1 },
+        });
 
         manager.dispose();
     });

@@ -528,6 +528,249 @@ describe("ArrangementPlayer", { concurrent: false }, () => {
         }
     });
 
+    it("resumes from the stopped position on the next play", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(makeArrangement(1)));
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            getEvents: (interval: IInterval) => PlaybackEvent[];
+        };
+        scheduler.audioContext = {
+            get currentTime() {
+                return 10 + (Date.now() / 1000);
+            },
+            destination: {},
+            createBufferSource: () => {
+                return {
+                    start: vi.fn(),
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                    stop: vi.fn(),
+                    addEventListener: vi.fn(),
+                };
+            },
+            createGain: () => {
+                return {
+                    gain: { value: 1, setTargetAtTime: vi.fn() },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                };
+            },
+        } as unknown as BaseAudioContext;
+        const getEvents = vi.spyOn(scheduler, "getEvents").mockReturnValue([]);
+
+        try {
+            await player.play();
+            await vi.advanceTimersByTimeAsync(500);
+            expect(player.currentTime).toBeCloseTo(0.5);
+
+            player.stop();
+            expect(player.state).toBe(PlayerPlayState.Stopped);
+            getEvents.mockClear();
+
+            await player.play();
+            expect(player.currentTime).toBeCloseTo(0.5);
+            expect(getEvents).toHaveBeenCalledWith({ start: 0.5, end: 0.75 });
+
+            await vi.advanceTimersByTimeAsync(250);
+            expect(player.currentTime).toBeCloseTo(0.75);
+        } finally {
+            player.stop();
+            player.dispose();
+            vi.useRealTimers();
+        }
+    });
+
+    it("plays a count-in only when starting from the beginning", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const arrangement = makeArrangement(1);
+        arrangement.countIn = true;
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(arrangement));
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            getEvents: (interval: IInterval) => PlaybackEvent[];
+            countIn: () => Promise<void>;
+        };
+        scheduler.audioContext = {
+            get currentTime() {
+                return 10 + (Date.now() / 1000);
+            },
+            destination: {},
+            createBufferSource: () => {
+                return {
+                    start: vi.fn(),
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                    stop: vi.fn(),
+                    addEventListener: vi.fn(),
+                };
+            },
+            createGain: () => {
+                return {
+                    gain: { value: 1, setTargetAtTime: vi.fn() },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                };
+            },
+        } as unknown as BaseAudioContext;
+        vi.spyOn(scheduler, "getEvents").mockReturnValue([]);
+        const countInSpy = vi.spyOn(scheduler, "countIn").mockResolvedValue();
+
+        try {
+            await player.play();
+            expect(countInSpy).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(500);
+            player.stop();
+            countInSpy.mockClear();
+
+            await player.play();
+            expect(countInSpy).not.toHaveBeenCalled();
+            expect(player.currentTime).toBeCloseTo(0.5);
+
+            player.stop();
+            player.rewind();
+            countInSpy.mockClear();
+            await player.play();
+            expect(countInSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            player.stop();
+            player.dispose();
+            vi.useRealTimers();
+        }
+    });
+
+    it("rewinds a stopped player to the start", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(makeArrangement(1)));
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            getEvents: (interval: IInterval) => PlaybackEvent[];
+        };
+        scheduler.audioContext = {
+            get currentTime() {
+                return 10 + (Date.now() / 1000);
+            },
+            destination: {},
+            createBufferSource: () => {
+                return {
+                    start: vi.fn(),
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                    stop: vi.fn(),
+                    addEventListener: vi.fn(),
+                };
+            },
+            createGain: () => {
+                return {
+                    gain: { value: 1, setTargetAtTime: vi.fn() },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                };
+            },
+        } as unknown as BaseAudioContext;
+        vi.spyOn(scheduler, "getEvents").mockReturnValue([]);
+
+        try {
+            await player.play();
+            await vi.advanceTimersByTimeAsync(500);
+            player.stop();
+
+            player.rewind();
+            await player.play();
+
+            expect(player.currentTime).toBe(0);
+        } finally {
+            player.stop();
+            player.dispose();
+            vi.useRealTimers();
+        }
+    });
+
+    it("rewinds running playback to the start", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(makeArrangement(1)));
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            getEvents: (interval: IInterval) => PlaybackEvent[];
+        };
+        scheduler.audioContext = {
+            get currentTime() {
+                return 10 + (Date.now() / 1000);
+            },
+            destination: {},
+            createBufferSource: () => {
+                return {
+                    start: vi.fn(),
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                    stop: vi.fn(),
+                    addEventListener: vi.fn(),
+                };
+            },
+            createGain: () => {
+                return {
+                    gain: { value: 1, setTargetAtTime: vi.fn() },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                };
+            },
+        } as unknown as BaseAudioContext;
+        vi.spyOn(scheduler, "getEvents").mockReturnValue([]);
+
+        try {
+            await player.play();
+            await vi.advanceTimersByTimeAsync(500);
+            expect(player.currentTime).toBeCloseTo(0.5);
+
+            player.rewind();
+
+            expect(player.state).toBe(PlayerPlayState.Playing);
+            expect(player.currentTime).toBe(0);
+
+            await vi.advanceTimersByTimeAsync(250);
+            expect(player.currentTime).toBeCloseTo(0.25);
+        } finally {
+            player.stop();
+            player.dispose();
+            vi.useRealTimers();
+        }
+    });
+
+    it("starts from the beginning after reaching the end", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(makeArrangement(1)));
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            getEvents: (interval: IInterval) => PlaybackEvent[];
+        };
+        scheduler.audioContext = {
+            get currentTime() {
+                return 10 + (Date.now() / 1000);
+            },
+            destination: {},
+        } as unknown as BaseAudioContext;
+        vi.spyOn(scheduler, "getEvents").mockReturnValue([]);
+
+        try {
+            await player.play();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(player.state).toBe(PlayerPlayState.Stopped);
+
+            await player.play();
+            expect(player.currentTime).toBe(0);
+        } finally {
+            player.stop();
+            player.dispose();
+            vi.useRealTimers();
+        }
+    });
+
     it("resolves the order the repeat bar lines state and re-reads it when a track changes", () => {
         const arrangement = makeArrangement(1);
         arrangement.repeatBars = new Map([[1, { start: true, end: true }]]);
