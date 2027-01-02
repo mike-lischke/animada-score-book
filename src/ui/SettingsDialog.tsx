@@ -15,17 +15,20 @@ import { Dropdown, type IDropdownItem } from "../components/ui/framework/Dropdow
 import { Icon } from "../components/ui/framework/Icon.js";
 import { Label } from "../components/ui/framework/Label.js";
 import { Popup } from "../components/ui/framework/Popup.js";
+import { Slider } from "../components/ui/framework/Slider.js";
 import { SmuflGlyphView } from "../components/ui/framework/SmuflGlyphView.js";
 import { CheckState, Toggle } from "../components/ui/framework/Toggle.js";
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import { ComponentPlacement, UIComponent, type ICommonUIProperties }
     from "../components/ui/framework/UIComponent.js";
 import { AppStorage, type IUISettings } from "../core/AppStorage.js";
+import { MetronomeOptions, MetronomeSound } from "../core/MetronomeSound.js";
 import { SmuflGlyph } from "../core/smufl/SmuflGlyphs.js";
 import type { ISmuflFontChoice, SmuflFontLoader } from "../core/smufl/SmuflFontLoader.js";
 import { clampValue } from "../core/utils.js";
 import { Languages, type Language } from "../i18n/Language.js";
 import { Messages } from "../i18n/Messages.js";
+import { MetronomeSoundPlayer } from "../player/MetronomeSoundPlayer.js";
 import { requisitions } from "../supplement/Requisitions.js";
 
 /** The staff space the font samples are drawn with, which sets their size. */
@@ -149,6 +152,7 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
 
         const currentViewerZoom = currentSettings.viewSettings?.arrangementViewSettings?.zoomLevel ?? 100;
         const musicFontRow = this.renderMusicFontRow();
+        const metronomeRow = this.renderMetronomeRow();
         const languageRow = this.renderLanguageRow();
 
         return (
@@ -182,6 +186,8 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
                     </Container>
 
                     {musicFontRow}
+
+                    {metronomeRow}
 
                     <Container
                         className="form-row"
@@ -291,6 +297,27 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
         });
     }
 
+    /**
+     * @param sound The metronome sound.
+     *
+     * @returns The localized name of the sound.
+     */
+    private static metronomeSoundLabel(sound: MetronomeSound): string {
+        switch (sound) {
+            case MetronomeSound.Beep: {
+                return Messages.text("settings.metronomeSoundBeep");
+            }
+
+            case MetronomeSound.Click: {
+                return Messages.text("settings.metronomeSoundClick");
+            }
+
+            default: {
+                return Messages.text("settings.metronomeSoundMuted");
+            }
+        }
+    }
+
     private handleClose = (returnValue: string): void => {
         const { currentSettings, previousSettings } = this.state;
 
@@ -331,6 +358,90 @@ export class SettingsDialog extends UIComponent<ISettingsDialogProperties, ISett
             this.temporarySettingsChange();
         });
     };
+
+    private renderMetronomeRow(): ComponentChild {
+        const { currentSettings } = this.state;
+        const sound = MetronomeOptions.soundOf(currentSettings.metronomeSound) ?? MetronomeOptions.defaultSound;
+        const volume = MetronomeOptions.volumeOf(currentSettings.metronomeVolume);
+        const soundItems: IDropdownItem[] = MetronomeOptions.sounds.map((candidate) => {
+            return {
+                label: SettingsDialog.metronomeSoundLabel(candidate),
+                onClick: () => {
+                    this.selectMetronomeSound(candidate);
+                },
+            };
+        });
+        const caption = SettingsDialog.metronomeSoundLabel(sound);
+
+        return (
+            <Container
+                className="form-row"
+                orientation={Orientation.LeftToRight}
+                mainAlignment={ChildAlignment.SpaceBetween}
+                crossAlignment={ChildAlignment.Center}
+            >
+                <span className="form-row-label">{Messages.text("settings.metronome")}</span>
+                <Container
+                    className="metronome-controls"
+                    orientation={Orientation.LeftToRight}
+                    crossAlignment={ChildAlignment.Center}
+                >
+                    <Dropdown
+                        className="metronome-sound-dropdown"
+                        caption={caption}
+                        title={Messages.text("settings.metronomeSound")}
+                        items={soundItems}
+                        selectedItem={caption}
+                        closeOnSelect
+                    />
+                    <Container
+                        className="metronome-volume-control"
+                        orientation={Orientation.LeftToRight}
+                        crossAlignment={ChildAlignment.Center}
+                        title={Messages.text("settings.metronomeVolume")}
+                    >
+                        <Slider
+                            className="metronome-volume-slider"
+                            value={volume}
+                            min={0}
+                            max={100}
+                            step={1}
+                            onChange={this.handleMetronomeVolumeChange}
+                        />
+                        <Label className="metronome-volume-value" caption={`${volume}%`} />
+                    </Container>
+                </Container>
+            </Container>
+        );
+    }
+
+    private selectMetronomeSound(sound: MetronomeSound): void {
+        const { currentSettings } = this.state;
+
+        currentSettings.metronomeSound = sound;
+        this.setState({ currentSettings }, () => {
+            this.temporarySettingsChange();
+            this.previewMetronome(sound);
+        });
+    }
+
+    private handleMetronomeVolumeChange = (value: number): void => {
+        const { currentSettings } = this.state;
+
+        currentSettings.metronomeVolume = MetronomeOptions.volumeOf(value);
+        this.setState({ currentSettings }, () => {
+            this.temporarySettingsChange();
+        });
+    };
+
+    private previewMetronome(sound: MetronomeSound): void {
+        const { currentSettings } = this.state;
+        const mainVolume = MetronomeOptions.volumeOf(currentSettings.masterVolume ?? 100);
+        const metronomeVolume = MetronomeOptions.volumeOf(currentSettings.metronomeVolume);
+        const gain = (mainVolume / 100) * (metronomeVolume / 100);
+
+        void MetronomeSoundPlayer.preview(sound, gain);
+    }
 
     private temporarySettingsChange() {
         const { currentSettings } = this.state;

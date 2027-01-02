@@ -90,7 +90,8 @@ for (const mode of [TrackViewMode.Grid, TrackViewMode.Staff]) {
             await expect(page.locator("#zenModeButton")).toHaveAttribute("aria-pressed", "false");
             await expect(page.locator("#appContent")).not.toHaveClass(/score-editing/);
             await expect(page.locator(".measure-focus-button")).toHaveCount(renderedColumns);
-            await expect(focusSwitch(page, 1)).toHaveAttribute("title", "Play Focus");
+            await expect(focusSwitch(page, 1))
+                .toHaveAttribute("title", "Select bar\nOnly selected bars are played");
             await expect(focusSwitch(page, 1)).toHaveAttribute("aria-pressed", "false");
             await expect(focusSwitch(page, 1).locator(".measureFocusDot")).toHaveCount(1);
         });
@@ -105,6 +106,8 @@ for (const mode of [TrackViewMode.Grid, TrackViewMode.Staff]) {
             await button.scrollIntoViewIfNeeded();
             await button.click();
             await expect(button).toHaveAttribute("aria-pressed", "true");
+            await expect(button).toHaveAttribute("title", "Stop selecting this bar");
+            await expect(button).toContainText("Deselect bar");
 
             await page.locator("#playbackButton").click();
             await expect(page.locator("#playbackButton")).toHaveAttribute("aria-pressed", "true");

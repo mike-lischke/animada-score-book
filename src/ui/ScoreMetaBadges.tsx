@@ -12,6 +12,7 @@ import { UIComponent, type ICommonUIProperties } from "../components/ui/framewor
 import { ChildAlignment, Orientation } from "../components/ui/framework/ui-types.js";
 import type { IScoreMeta } from "../core/DatabaseTypes.js";
 import { Messages } from "../i18n/Messages.js";
+import { scoreDurationCaption } from "../string-helpers.js";
 
 export interface IScoreMetaBadgesProperties extends ICommonUIProperties {
     /** Tempo, meter, bar count and length, as far as the score's content states them. */
@@ -67,7 +68,7 @@ export class ScoreMetaBadges extends UIComponent<IScoreMetaBadgesProperties> {
         }
 
         if (meta.durationSeconds !== undefined) {
-            const caption = ScoreMetaBadges.durationCaption(meta.durationSeconds);
+            const caption = scoreDurationCaption(meta.durationSeconds);
             entries.push({
                 key: "length",
                 caption,
@@ -101,16 +102,4 @@ export class ScoreMetaBadges extends UIComponent<IScoreMetaBadgesProperties> {
         );
     }
 
-    /**
-     * @param seconds A duration in seconds.
-     *
-     * @returns The duration as minutes and seconds, for example `2:07`.
-     */
-    private static durationCaption(seconds: number): string {
-        const total = Math.max(0, Math.round(seconds));
-        const minutes = Math.floor(total / 60);
-        const rest = total % 60;
-
-        return `${minutes}:${String(rest).padStart(2, "0")}`;
-    }
 }

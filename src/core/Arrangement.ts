@@ -4,6 +4,7 @@
  */
 
 import { MeasureLayout } from "./MeasureLayout.js";
+import { MetronomeOptions, type MetronomeSound } from "./MetronomeSound.js";
 import { Messages } from "../i18n/Messages.js";
 import type { PortableId } from "../supplement/PortableIds.js";
 import { RangeArticulations } from "./RangeArticulations.js";
@@ -64,6 +65,8 @@ export class Arrangement implements ISbDmArrangement {
     public mainVolume = 100;
     public loop = false;
     public useMetronome = false;
+    public metronomeSound: MetronomeSound = MetronomeOptions.defaultSound;
+    public metronomeVolume = MetronomeOptions.defaultVolume;
     public countIn = false;
 
     private titleString: string | undefined;

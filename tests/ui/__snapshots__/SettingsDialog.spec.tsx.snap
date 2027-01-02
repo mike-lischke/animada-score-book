@@ -5,6 +5,7 @@ exports[`SettingsDialog (class) > matches a snapshot of the offered settings 1`]
   "Language",
   "Color theme",
   "Music font",
+  "Metronome",
   "Track viewer zoom",
   "Add a bar when notes run past the last one",
   "Show permission indicator",

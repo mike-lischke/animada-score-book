@@ -6,6 +6,7 @@
 import { uuid } from "../string-helpers.js";
 import type { Articulation } from "./articulation.js";
 import type { PortableId } from "../supplement/PortableIds.js";
+import type { MetronomeSound } from "./MetronomeSound.js";
 import type { INoteValue } from "./rest-notation.js";
 import { RunMode } from "./RunMode.js";
 import type { EditEntryMode, IPoint, TrackViewMode } from "./types/general.js";
@@ -107,6 +108,12 @@ export interface IUISettings {
 
     /** Whether to use the metronome during arrangement playback. */
     metronome?: boolean;
+
+    /** The sound the metronome click uses. */
+    metronomeSound?: MetronomeSound;
+
+    /** The metronome volume, from 0 to 100. */
+    metronomeVolume?: number;
 
     /** Whether to use a count-in before starting arrangement playback. */
     countIn?: boolean;

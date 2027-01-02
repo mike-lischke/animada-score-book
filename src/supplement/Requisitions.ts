@@ -102,6 +102,9 @@ export interface IRequestTypeMap {
     "animationStateChanged": (state: PlayerPlayState) => Promise<boolean>;
     "playerStateChanged": (state: PlayerPlayState) => Promise<boolean>;
 
+    /** Playback jumped back to the start, so the view follows the play head even while stopped. */
+    "playbackRewound": SimpleCallback;
+
     "instrumentLoaded": (instrumentId: PortableId) => Promise<boolean>;
     "trackChanged": (trackId: number) => Promise<boolean>;
 

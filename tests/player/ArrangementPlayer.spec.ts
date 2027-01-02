@@ -8,7 +8,7 @@ import { Damping } from "../../src/core/ScoreBookDataModel.js";
 import { instrumentIdOf } from "../instrument-ids.js";
 
 import type { IAudioData, Mutable } from "../../src/core/types/general.js";
-import type { Event as PlaybackEvent, IInterval } from "../../src/player/types.js";
+import type { Event as PlaybackEvent, IInterval, IMetronomeEvent } from "../../src/player/types.js";
 
 // A run that does not isolate its files shares one module graph between them. An earlier file may therefore already
 // have loaded the real collaborators, which the mocks below could not replace any more, so the graph starts clean.
@@ -238,6 +238,8 @@ const makeArrangement = (trackCount: number): ISbDmArrangement => {
         mainVolume: 1,
         loop: false,
         useMetronome: false,
+        metronomeSound: MetronomeSound.Beep,
+        metronomeVolume: 100,
         countIn: false,
     };
 
@@ -249,6 +251,7 @@ const makeArrangement = (trackCount: number): ISbDmArrangement => {
 };
 
 // Import after mocks
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import {
     SbDmEntityType, ScoreBookDataModel, type ISbDmArrangement, type ISbDmInstrument, type ISbDmNoteEvent,
     type ISbDmTimeParams, type ISbDmTrack, type ISbDmTrackPiece, type RealTime
@@ -642,6 +645,22 @@ describe("ArrangementPlayer", { concurrent: false }, () => {
         }
     });
 
+    it("announces a rewind while playback is stopped", () => {
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(makeArrangement(1)));
+        const listener = vi.fn(() => {
+            return Promise.resolve(true);
+        });
+        requisitions.register("playbackRewound", listener);
+
+        try {
+            player.rewind();
+            expect(listener).toHaveBeenCalledTimes(1);
+        } finally {
+            requisitions.unregister("playbackRewound", listener);
+            player.dispose();
+        }
+    });
+
     it("rewinds a stopped player to the start", async () => {
         vi.useFakeTimers();
         vi.setSystemTime(0);
@@ -787,6 +806,59 @@ describe("ArrangementPlayer", { concurrent: false }, () => {
 
         expect(player.playOrder).toEqual([1]);
         expect(player.scoreMetrics.performedBars).toBe(1);
+    });
+
+    it("scales metronome clicks with the metronome volume", () => {
+        const arrangement = makeArrangement(1);
+        arrangement.mainVolume = 80;
+        arrangement.metronomeVolume = 50;
+        const player = new ArrangementPlayer(new TestScoreBookDataModel(arrangement));
+        const rampTargets: number[] = [];
+        const scheduler = player as unknown as {
+            audioContext: BaseAudioContext;
+            scheduleMetronomeEvent: (event: IMetronomeEvent) => void;
+        };
+        scheduler.audioContext = {
+            destination: {},
+            createOscillator: () => {
+                return {
+                    type: "",
+                    frequency: {
+                        value: 0,
+                        setValueAtTime: vi.fn(),
+                        exponentialRampToValueAtTime: vi.fn(),
+                    },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                    start: vi.fn(),
+                    stop: vi.fn(),
+                    addEventListener: vi.fn(),
+                };
+            },
+            createGain: () => {
+                return {
+                    gain: {
+                        setValueAtTime: vi.fn(),
+                        linearRampToValueAtTime: (value: number) => {
+                            rampTargets.push(value);
+                        },
+                        exponentialRampToValueAtTime: vi.fn(),
+                    },
+                    connect: vi.fn(),
+                    disconnect: vi.fn(),
+                };
+            },
+        } as unknown as BaseAudioContext;
+
+        try {
+            scheduler.scheduleMetronomeEvent({ kind: "metronome", realTime: 0, beatInBar: 0, isAccent: true });
+            scheduler.scheduleMetronomeEvent({ kind: "metronome", realTime: 0.5, beatInBar: 1, isAccent: false });
+
+            expect(rampTargets[0]).toBeCloseTo(0.4, 5);
+            expect(rampTargets[1]).toBeCloseTo(0.28, 5);
+        } finally {
+            player.dispose();
+        }
     });
 
     afterAll(() => {

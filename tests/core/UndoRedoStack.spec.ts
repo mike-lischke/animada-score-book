@@ -5,6 +5,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import { SbDmEntityType, type ISbDmArrangement, type ISbDmTimeParams } from "../../src/core/ScoreBookDataModel.js";
 import { UndoRedoStack } from "../../src/core/UndoRedoStack.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
@@ -43,6 +44,8 @@ const makeArrangement = (title: string): ISbDmArrangement => {
         mainVolume: 1,
         loop: false,
         useMetronome: false,
+        metronomeSound: MetronomeSound.Beep,
+        metronomeVolume: 100,
         countIn: false,
         toSnapshot: vi.fn(() => {
             return { version: 2, title, timeParams: stubTimeParams, tracks: [] };

@@ -33,11 +33,16 @@ const tagCatalogue: ITagInfo[] = [
 interface ITaggedModel {
     findScore: () => { tagIds: Array<ReturnType<typeof id>>; };
     tags: ITagInfo[];
-
-    /** The instrument tags the loaded arrangement needs, which follow the tracks. */
-    arrangementInstrumentTagIds: Array<ReturnType<typeof id>>;
     assignTag: ReturnType<typeof vi.fn>;
     unassignTag: ReturnType<typeof vi.fn>;
+}
+
+/** One interactive row of the tag menu. */
+interface ITagMenuEntry {
+    label: string;
+    detail?: string;
+    disabled: boolean;
+    link: HTMLElement;
 }
 
 describe("ArrangementIdentity", { concurrent: false }, () => {
@@ -76,18 +81,11 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
      * @returns The model stub the identity receives.
      */
     const createTaggedModel = (tagIds: Array<ReturnType<typeof id>>): ITaggedModel => {
-        const instrumentTagIds = tagIds.filter((tagId) => {
-            return tagCatalogue.some((tag) => {
-                return tag.id === tagId && tag.instrumentId !== undefined;
-            });
-        });
-
         return {
             findScore: () => {
                 return { tagIds };
             },
             tags: tagCatalogue,
-            arrangementInstrumentTagIds: instrumentTagIds,
             assignTag: vi.fn().mockResolvedValue(true),
             unassignTag: vi.fn().mockResolvedValue(true),
         };
@@ -121,13 +119,70 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
     /**
      * @param container The rendered identity.
      *
-     * @returns The captions of the tag badges its line shows.
+     * @returns The interactive rows of its tag menu, without the section captions.
      */
-    const tagCaptions = (container: Element): Array<string | null> => {
-        const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
+    const tagMenuEntries = (container: Element): ITagMenuEntry[] => {
+        const rows = container.querySelectorAll<HTMLLIElement>(
+            ".arrangementTagMenu .du-dropdown li:not(.dropdown-caption)",
+        );
 
-        return Array.from(badges, (badge) => {
-            return badge.textContent;
+        return Array.from(rows, (row) => {
+            return {
+                label: row.querySelector(".dropdown-item-label")?.textContent ?? "",
+                detail: row.querySelector(".dropdown-item-detail")?.textContent ?? undefined,
+                disabled: row.classList.contains("disabled"),
+                link: row.querySelector("a")!,
+            };
+        });
+    };
+
+    /**
+     * @param container The rendered identity.
+     *
+     * @returns The labels of every tag the menu lists.
+     */
+    const tagLabels = (container: Element): string[] => {
+        return tagMenuEntries(container).map((entry) => {
+            return entry.label;
+        });
+    };
+
+    /**
+     * @param container The rendered identity.
+     *
+     * @returns The labels of the tags the score carries.
+     */
+    const assignedTagLabels = (container: Element): string[] => {
+        return tagMenuEntries(container).filter((entry) => {
+            return entry.detail !== "Add";
+        }).map((entry) => {
+            return entry.label;
+        });
+    };
+
+    /**
+     * @param container The rendered identity.
+     *
+     * @returns The labels of the tags that can still be added.
+     */
+    const availableTagLabels = (container: Element): string[] => {
+        return tagMenuEntries(container).filter((entry) => {
+            return entry.detail === "Add";
+        }).map((entry) => {
+            return entry.label;
+        });
+    };
+
+    /**
+     * @param container The rendered identity.
+     *
+     * @returns The text of every section caption in its tag menu.
+     */
+    const tagMenuCaptions = (container: Element): string[] => {
+        const rows = container.querySelectorAll(".arrangementTagMenu li.dropdown-caption");
+
+        return Array.from(rows, (row) => {
+            return row.textContent;
         });
     };
 
@@ -180,120 +235,134 @@ describe("ArrangementIdentity", { concurrent: false }, () => {
         expect(container.querySelector(".arrangementIdentityRow #scoreStats")).not.toBeNull();
     });
 
-    it("shows the tags of the loaded score below its name", () => {
+    it("shows the tags of the loaded score in its tag menu", () => {
         const container = renderWithTags([id(1), id(2)]);
 
-        expect(tagCaptions(container)).toEqual(["Caixa", "Ensaio"]);
+        expect(assignedTagLabels(container)).toEqual(["Caixa", "Ensaio"]);
+        expect(availableTagLabels(container)).toEqual(["Tamborim"]);
+        expect(tagMenuCaptions(container)).toEqual(["On this score", "Available tags"]);
     });
 
-    it("shows every tag of the score, however many it carries", () => {
+    it("shows every user tag of the score, however many it carries", () => {
         const container = renderWithTags([id(1), id(2), id(1), id(2), id(1), id(2), id(3)]);
 
-        expect(tagCaptions(container).length).toBe(7);
-        expect(tagCaptions(container).filter((caption) => {
-            return caption?.startsWith("+");
+        const labels = assignedTagLabels(container);
+        expect(labels.length).toBe(6);
+        expect(labels.filter((label) => {
+            return label.startsWith("+");
         })).toEqual([]);
     });
 
-    it("shows the instrument tags as well", () => {
+    it("leaves the instrument tags out of the menu", () => {
         const container = renderWithTags([id(1), id(3), id(2)]);
 
-        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa", "Ensaio"]);
+        expect(tagLabels(container)).toEqual(["Caixa", "Ensaio", "Tamborim"]);
     });
 
-    it("puts the instrument tags before the user tags, separated by a group gap", () => {
-        const container = renderWithTags([id(1), id(3), id(2)]);
-
-        const badges = container.querySelectorAll(".arrangementIdentityTags .tag-input-tag");
-
-        expect(badges[0].classList.contains("tag-input-tag-group-start")).toBe(false);
-        expect(badges[1].classList.contains("tag-input-tag-group-start")).toBe(true);
-    });
-
-    it("shows an instrument tag the current tracks need before it is stored", () => {
+    it("does not show an instrument tag the current tracks need before it is stored", () => {
         const model = createTaggedModel([id(1)]);
-        model.arrangementInstrumentTagIds = [id(3)];
-
         const container = renderWithTags([id(1)], false, model);
 
-        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa"]);
+        expect(tagLabels(container)).toEqual(["Caixa", "Tamborim"]);
     });
 
-    it("hides the instrument tag once its last track is gone", () => {
-        const model = createTaggedModel([id(1), id(3)]);
-        model.arrangementInstrumentTagIds = [];
+    it("shows the count of the score's tags on the menu button", () => {
+        const container = renderWithTags([id(1), id(3), id(2)]);
 
-        const container = renderWithTags([id(1), id(3)], false, model);
-
-        expect(tagCaptions(container)).toEqual(["Caixa"]);
+        const button = container.querySelector("#arrangementTagsMenu button");
+        expect(button?.getAttribute("title")).toBe("Tags");
+        expect(container.querySelector(".arrangementTagMenuCount")?.textContent).toBe("2");
     });
 
-    it("shows the tags below the title in compact mode", () => {
+    it("omits the available section when every assignable tag is already on the score", () => {
+        const container = renderWithTags([id(1), id(4)]);
+
+        expect(availableTagLabels(container)).toEqual([]);
+        expect(tagMenuCaptions(container)).toEqual(["On this score"]);
+    });
+
+    it("leaves the tags out in compact mode", () => {
         const container = renderWithTags([id(1), id(3), id(2)], true);
 
-        expect(tagCaptions(container)).toEqual(["Surdo", "Caixa", "Ensaio"]);
+        expect(tagLabels(container)).toEqual([]);
+        expect(container.querySelector(".arrangementTagMenu")).toBeNull();
     });
 
-    it("leaves the tag line out while the score carries none and the account cannot change any", () => {
+    it("leaves the tag menu out while the score carries none and the account cannot change any", () => {
         const model: ITaggedModel = {
             findScore: () => {
                 return { tagIds: [] };
             },
             tags: [],
-            arrangementInstrumentTagIds: [],
             assignTag: vi.fn(),
             unassignTag: vi.fn(),
         };
 
         const container = renderWithTags([], false, model);
 
-        expect(container.querySelector(".arrangementIdentityTagRow")).toBeNull();
+        expect(container.querySelector(".arrangementTagMenu")).toBeNull();
     });
 
-    it("ends the tags of a score the account manages in the button that adds one", () => {
-        const container = renderWithTags([id(1)]);
+    it("shows the score's tags without actions when the account cannot change any", () => {
+        const model: ITaggedModel = {
+            findScore: () => {
+                return { tagIds: [id(2)] };
+            },
+            tags: [tagCatalogue[1]],
+            assignTag: vi.fn(),
+            unassignTag: vi.fn(),
+        };
 
-        const field = container.querySelector(".arrangementIdentityTagRow .tag-input")!;
-        const badge = field.querySelector(".tag-input-tag")!;
-        const button = field.querySelector(".tag-input-add-button")!;
+        const container = renderWithTags([id(2)], false, model);
+        const entries = tagMenuEntries(container);
 
-        expect(field.querySelector("input")).toBeNull();
-        expect(button).not.toBeNull();
-        expect(badge.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(entries).toHaveLength(1);
+        expect(entries[0].label).toBe("Ensaio");
+        expect(entries[0].disabled).toBe(true);
+        expect(entries[0].detail).toBeUndefined();
+        expect(tagMenuCaptions(container)).toEqual(["On this score"]);
     });
 
-    it("keeps the tag field out of the compact identity", () => {
-        const container = renderWithTags([id(1)], true);
-
-        expect(container.querySelector(".tag-input-close-button")).toBeNull();
-        expect(tagCaptions(container)).toEqual(["Caixa"]);
-    });
-
-    it("takes a tag off the score through its close button", () => {
+    it("takes a tag off the score through its menu entry", () => {
         const model = createTaggedModel([id(1), id(2)]);
         const container = renderWithTags([id(1), id(2)], false, model);
 
-        fireEvent.click(container.querySelector(".arrangementIdentityTagRow .tag-input-close-button")!);
+        const entry = tagMenuEntries(container).find((item) => {
+            return item.label === "Caixa";
+        })!;
+        fireEvent.click(entry.link);
 
         expect(model.unassignTag).toHaveBeenCalledWith(id(1), id(1));
     });
 
     it("locks the tags the account cannot take off", () => {
-        const container = renderWithTags([id(1), id(2), id(3)]);
+        const model = createTaggedModel([id(1), id(2), id(3)]);
+        const container = renderWithTags([id(1), id(2), id(3)], false, model);
+        const entries = tagMenuEntries(container);
 
-        const closeButtons = container.querySelectorAll(".arrangementIdentityTagRow .tag-input-close-button");
+        const caixa = entries.find((entry) => {
+            return entry.label === "Caixa";
+        })!;
+        const ensaio = entries.find((entry) => {
+            return entry.label === "Ensaio";
+        })!;
 
-        expect(closeButtons.length).toBe(1);
+        expect(caixa.disabled).toBe(false);
+        expect(ensaio.disabled).toBe(true);
+        expect(tagLabels(container)).not.toContain("Surdo");
+
+        fireEvent.click(ensaio.link);
+        expect(model.unassignTag).not.toHaveBeenCalled();
     });
 
-    it("puts a tag on the score from the picker", () => {
+    it("adds a tag to the score through its menu entry", () => {
         const model = createTaggedModel([id(1)]);
         const container = renderWithTags([id(1)], false, model);
 
-        fireEvent.click(container.querySelector(".arrangementIdentityTagRow .tag-input-add-button")!);
-
-        const pill = document.body.querySelector<HTMLElement>(".tag-input-picker-pill")!;
-        pill.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+        const entry = tagMenuEntries(container).find((item) => {
+            return item.label === "Tamborim";
+        })!;
+        fireEvent.click(entry.link);
 
         expect(model.assignTag).toHaveBeenCalledWith(id(1), id(4));
     });

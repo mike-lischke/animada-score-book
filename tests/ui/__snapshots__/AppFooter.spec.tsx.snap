@@ -99,7 +99,11 @@ exports[`AppFooter > renders the compact footer 1`] = `
                   />
                 </svg>
               </span>
-              Zoom out
+              <span
+                class="dropdown-item-label"
+              >
+                Zoom out
+              </span>
             </a>
           </li>
           <li>
@@ -123,7 +127,11 @@ exports[`AppFooter > renders the compact footer 1`] = `
                   />
                 </svg>
               </span>
-              Zoom in
+              <span
+                class="dropdown-item-label"
+              >
+                Zoom in
+              </span>
             </a>
           </li>
           <li>
@@ -147,7 +155,11 @@ exports[`AppFooter > renders the compact footer 1`] = `
                   />
                 </svg>
               </span>
-              Reset zoom
+              <span
+                class="dropdown-item-label"
+              >
+                Reset zoom
+              </span>
               <span
                 class="dropdown-item-detail"
               >
@@ -161,7 +173,11 @@ exports[`AppFooter > renders the compact footer 1`] = `
             <a
               tabindex="-1"
             >
-              Version 1.5.0
+              <span
+                class="dropdown-item-label"
+              >
+                Version 1.5.0
+              </span>
             </a>
           </li>
           <li>
@@ -185,7 +201,11 @@ exports[`AppFooter > renders the compact footer 1`] = `
                   />
                 </svg>
               </span>
-              Release Notes
+              <span
+                class="dropdown-item-label"
+              >
+                Release Notes
+              </span>
             </a>
           </li>
         </ul>

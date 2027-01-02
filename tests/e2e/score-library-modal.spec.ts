@@ -537,6 +537,12 @@ test.describe("Score library modal", () => {
         await entry.locator(".score-card-open").click();
 
         await expect(page.locator("#scoreLibraryDialog")).toHaveCount(0);
+        await expect(page.locator("#trackViewerContentHost")).toBeFocused();
+
+        await page.keyboard.press("Space");
+        await expect(page.locator("#playbackButton")).toHaveAttribute("aria-pressed", "true");
+        await page.keyboard.press("Space");
+        await expect(page.locator("#playbackButton")).toHaveAttribute("aria-pressed", "false");
     });
 
     test("stays open when the score cannot be read", async ({ page }) => {

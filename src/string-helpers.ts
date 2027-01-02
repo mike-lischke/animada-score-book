@@ -3,6 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
+import { Messages } from "./i18n/Messages.js";
+
 /**
  * Converts a given string from snake case to camel case.
  *
@@ -45,4 +47,24 @@ export const uuid = (): string => {
 
         return (c === "x" ? r : ((r & 0x7) | 0x8)).toString(16);
     });
+};
+
+/**
+ * Formats a score duration in seconds. Up to one minute the value is shown in seconds, longer
+ * durations use minutes and seconds.
+ *
+ * @param seconds The duration in seconds.
+ *
+ * @returns The formatted duration, for example `8 s` or `2:07 min`.
+ */
+export const scoreDurationCaption = (seconds: number): string => {
+    const total = Math.max(0, Math.round(seconds));
+    if (total <= 60) {
+        return Messages.format("meta.durationSeconds", { seconds: total });
+    }
+
+    const minutes = Math.floor(total / 60);
+    const rest = total % 60;
+
+    return `${minutes}:${String(rest).padStart(2, "0")} min`;
 };

@@ -3,9 +3,8 @@
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-import { LoadAudioError, type LoadAudioStage } from "./LoadAudioError.js";
+import { AudioFile } from "./AudioFile.js";
 import { requisitions } from "../supplement/Requisitions.js";
-import { getSharedAudioContext } from "./audio-context.js";
 import {
     SbDmEntityType, type IInstrumentMeta, type InstrumentRole, type ISbDmInstrument, type ISbDmInstrumentImage,
 } from "./ScoreBookDataModel.js";
@@ -37,12 +36,6 @@ export class Instrument implements ISbDmInstrument {
 
     public readonly noteStyles: Record<string, IAudioData> = {};
 
-    /** Base folder for audio files under the public assets, independent of the document's own location. */
-    private static readonly soundBasePath = `${import.meta.env.BASE_URL}sounds`;
-
-    /** Shared audio context used to decode instrument audio buffers. */
-    private static readonly audioCtx = getSharedAudioContext();
-
     public constructor(instrumentMeta: IInstrumentMeta) {
         const { id, variants, displayOrder, displayName, color, typeId, role } = instrumentMeta;
         this.id = id;
@@ -59,7 +52,7 @@ export class Instrument implements ISbDmInstrument {
                 id, symbol, audioBuffer: null, instrument: this, characteristics, noteLine, sampleProfile,
             };
             loadPromises.push(
-                Instrument.loadAudio(file).then((audioBuffer) => {
+                AudioFile.loadSound(file).then((audioBuffer) => {
                     return this.noteStyles[id].audioBuffer = audioBuffer;
                 })
             );
@@ -69,51 +62,5 @@ export class Instrument implements ISbDmInstrument {
             this.state.initialized = true;
             void requisitions.execute("instrumentLoaded", this.id);
         });
-    }
-
-    /**
-     * Loads and decodes an audio file from the public `sounds/` folder.
-     *
-     * @param filename The file name under the `sounds` directory.
-     * @returns A promise resolving to the decoded `AudioBuffer`.
-     */
-    private static async loadAudio(filename: string): Promise<AudioBuffer> {
-        const filepath = `${Instrument.soundBasePath}/${filename}`;
-
-        const createLoadAudioError = (message: string, stage: LoadAudioStage, cause?: unknown) => {
-            return new LoadAudioError(message, {
-                stage,
-                filename,
-                filepath,
-                responseUrl: response.url,
-                status: response.status,
-                statusText: response.statusText,
-                contentType: response.headers.get("content-type"),
-                contentLength: response.headers.get("content-length"),
-                cause,
-            });
-        };
-
-        let response: Response;
-
-        try {
-            response = await fetch(filepath);
-        } catch (cause) {
-            throw createLoadAudioError("Network error while fetching audio file.", "fetch", cause);
-        }
-
-        if (!response.ok) {
-            throw createLoadAudioError("HTTP error while fetching audio file.", "http");
-        }
-
-        const arrayBuffer = await response.arrayBuffer().catch((cause: unknown) => {
-            throw createLoadAudioError("Failed to read response as ArrayBuffer.", "read-array-buffer", cause);
-        });
-
-        try {
-            return await Instrument.audioCtx.decodeAudioData(arrayBuffer);
-        } catch (cause) {
-            throw createLoadAudioError("Failed to decode audio data.", "decode-audio", cause);
-        }
     }
 }

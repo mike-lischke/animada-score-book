@@ -259,7 +259,11 @@ exports[`ToolsBar > matches the compact snapshot 1`] = `
               />
             </svg>
           </span>
-          Crescendo
+          <span
+            class="dropdown-item-label"
+          >
+            Crescendo
+          </span>
         </a>
       </li>
       <li>
@@ -283,7 +287,11 @@ exports[`ToolsBar > matches the compact snapshot 1`] = `
               />
             </svg>
           </span>
-          Decrescendo
+          <span
+            class="dropdown-item-label"
+          >
+            Decrescendo
+          </span>
         </a>
       </li>
       <li>
@@ -311,7 +319,11 @@ exports[`ToolsBar > matches the compact snapshot 1`] = `
               </text>
             </svg>
           </span>
-          Forte
+          <span
+            class="dropdown-item-label"
+          >
+            Forte
+          </span>
         </a>
       </li>
     </ul>

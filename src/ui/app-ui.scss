@@ -3060,6 +3060,35 @@
         font-weight: 700;
         line-height: 1;
     }
+
+    .metronome-controls {
+        gap: 12px;
+    }
+
+    .metronome-sound-dropdown {
+        .dropdown-popup {
+            width: max-content;
+            min-width: 8rem;
+        }
+
+        > .btn {
+            min-width: 84px;
+            justify-content: space-between;
+        }
+    }
+
+    .metronome-volume-control {
+        gap: 6px;
+    }
+
+    .metronome-volume-slider {
+        width: 96px;
+    }
+
+    .metronome-volume-value {
+        min-width: 34px;
+        text-align: right;
+    }
 }
 
 /*

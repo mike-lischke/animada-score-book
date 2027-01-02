@@ -43,6 +43,7 @@ import type { IArrangementCreationOptions } from "./core/Arrangement.js";
 import { getSharedAudioContext } from "./core/audio-context.js";
 import { Device } from "./core/Device.js";
 import { EntryHandoff, EntryMode } from "./core/EntryHandoff.js";
+import { MetronomeOptions } from "./core/MetronomeSound.js";
 import { AppMode, RunMode } from "./core/RunMode.js";
 import {
     ScoreBookChangeReason, ScoreBookDataModel, type IDemoScoreEntry, type ISbDmArrangement,
@@ -71,6 +72,7 @@ import { LoginDialog } from "./ui/LoginDialog.js";
 import type { PermissionEditor } from "./ui/PermissionEditor.js";
 import { PrintSession } from "./ui/PrintSession.js";
 import { SelectionManager } from "./ui/SelectionManager.js";
+import { scoreDurationCaption } from "./string-helpers.js";
 import type { SettingsDialog } from "./ui/SettingsDialog.js";
 import type { ScoreLibrary } from "./ui/ScoreLibrary.js";
 import type { UserGroupEditor } from "./ui/UserGroupEditor.js";
@@ -190,6 +192,7 @@ export class App extends UIComponent<{}, IAppState> {
     private confirmDialogRef = createRef<ConfirmDialog | null>();
     private newScoreDialogRef = createRef<NewScoreDialog | null>();
     private releaseNotesDialogRef = createRef<ReleaseNotesDialog | null>();
+    private arrangementViewerRef = createRef<ArrangementViewer | null>();
 
     /** Document title to restore after the native print dialog finishes. */
     private printDocumentTitle?: string;
@@ -674,6 +677,7 @@ export class App extends UIComponent<{}, IAppState> {
                                     }}
                                 >
                                     {this.arrangementPlayer && <ArrangementViewer
+                                        ref={this.arrangementViewerRef}
                                         arrangementPlayer={this.arrangementPlayer}
                                         dataModel={this.dataModel}
                                         selectionManager={this.selectionManager}
@@ -1941,6 +1945,13 @@ export class App extends UIComponent<{}, IAppState> {
             this.setState({ zoom });
         }
 
+        const arrangement = this.dataModel.arrangement;
+        if (arrangement) {
+            arrangement.metronomeSound = MetronomeOptions.soundOf(settings.metronomeSound)
+                ?? MetronomeOptions.defaultSound;
+            arrangement.metronomeVolume = MetronomeOptions.volumeOf(settings.metronomeVolume);
+        }
+
         return Promise.resolve(true);
     };
 
@@ -2118,7 +2129,9 @@ export class App extends UIComponent<{}, IAppState> {
                     return false;
                 }
 
-                this.setState({ libraryOpen: false });
+                this.setState({ libraryOpen: false }, () => {
+                    this.arrangementViewerRef.current?.focusInput();
+                });
 
                 break;
             }
@@ -3077,9 +3090,9 @@ export class App extends UIComponent<{}, IAppState> {
         }
 
         const bars = Messages.format("common.bars", { count: metrics.performedBars });
-        const duration = Math.round(100 * metrics.realTimeLength) / 100;
+        const duration = scoreDurationCaption(metrics.realTimeLength);
 
-        return `${metrics.beatsPerBar}/${metrics.beatUnit} • ${bars} • ${duration} s`;
+        return `${metrics.beatsPerBar}/${metrics.beatUnit} • ${bars} • ${duration}`;
     }
 
     /**

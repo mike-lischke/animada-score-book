@@ -264,6 +264,20 @@ describe("ScoreCard", { concurrent: false }, () => {
         expect(renderResult!.container.textContent).toContain("#1");
     });
 
+    it.each([
+        [8, "8 s"],
+        [60, "60 s"],
+        [61, "1:01 min"],
+        [3600, "60:00 min"],
+    ])("shows a duration of %i seconds as %s", (durationSeconds, caption) => {
+        renderCard({
+            ...createScore(twoTracks),
+            meta: { durationSeconds },
+        });
+
+        expect(renderResult!.container.querySelector(".score-meta-tag-length")?.textContent).toBe(caption);
+    });
+
     it("shows the score metadata as read-only badges above the tags", () => {
         const score = {
             ...createScore(twoTracks),
@@ -276,7 +290,7 @@ describe("ScoreCard", { concurrent: false }, () => {
             return entry.textContent;
         });
 
-        expect(badges).toEqual(["110 BPM", "4/4", "24 bars", "2:07"]);
+        expect(badges).toEqual(["110 BPM", "4/4", "24 bars", "2:07 min"]);
         expect(renderResult!.container.querySelector(".score-meta input")).toBeNull();
     });
 

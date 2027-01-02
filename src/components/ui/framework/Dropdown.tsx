@@ -77,7 +77,7 @@ export class Dropdown extends UIComponent<IDropdownProperties, IDropdownState> {
                         {item.icon && <span className="inline-flex w-6 h-6 items-center justify-center">
                             {item.icon}
                         </span>}
-                        {item.label}
+                        <span className="dropdown-item-label">{item.label}</span>
                         {item.detail && <span className="dropdown-item-detail">{item.detail}</span>}
                     </a>
                 </li>

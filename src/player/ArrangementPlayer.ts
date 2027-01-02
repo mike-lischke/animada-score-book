@@ -10,6 +10,7 @@ import { waitFor } from "../core/utils.js";
 import { AnimationEngine } from "../ui/AnimationEngine.js";
 import { AudioBufferPlayer } from "./AudioBufferPlayer.js";
 import { Metronome } from "./Metronome.js";
+import { MetronomeSoundPlayer } from "./MetronomeSoundPlayer.js";
 import { PlaybackOrder } from "./PlaybackOrder.js";
 import { TimeCoordinator, type IScoreMetrics } from "./TimeCoordinator.js";
 import { TrackPlayer } from "./TrackPlayer.js";
@@ -39,7 +40,7 @@ interface IScheduledAudioEvent {
 
 /** One metronome click that was handed to the audio context, with the time it starts. */
 interface IScheduledMetronomeEvent {
-    oscillator: OscillatorNode;
+    source: AudioScheduledSourceNode;
     gain: GainNode;
     startTime: RealTime;
 }
@@ -275,33 +276,29 @@ export class ArrangementPlayer {
 
         if (this.#state === PlayerPlayState.Stopped) {
             this.resumeTime = 0;
-
-            return;
-        }
-
-        if (this.#state === PlayerPlayState.Counting) {
+        } else if (this.#state === PlayerPlayState.Counting) {
             this.stopPlayback(false);
+        } else {
+            const audioNow = this.audioContext.currentTime;
+            this.cancelScheduledEventsAfter(audioNow);
+            this.clearScheduledEvents();
+            this.timeCoordinator.reset();
+            this.currentInterval = undefined;
+            this.endOffset = this.timeCoordinator.metrics.realTimeLength;
+            this.offset = audioNow;
+            this.playbackOffset = audioNow;
+            this.timeCovered = 0;
+            this.resumeTime = 0;
 
-            return;
+            if (this.nextIterationId) {
+                clearTimeout(this.nextIterationId);
+                this.nextIterationId = undefined;
+            }
+
+            void this.iteration();
         }
 
-        const audioNow = this.audioContext.currentTime;
-        this.cancelScheduledEventsAfter(audioNow);
-        this.clearScheduledEvents();
-        this.timeCoordinator.reset();
-        this.currentInterval = undefined;
-        this.endOffset = this.timeCoordinator.metrics.realTimeLength;
-        this.offset = audioNow;
-        this.playbackOffset = audioNow;
-        this.timeCovered = 0;
-        this.resumeTime = 0;
-
-        if (this.nextIterationId) {
-            clearTimeout(this.nextIterationId);
-            this.nextIterationId = undefined;
-        }
-
-        void this.iteration();
+        void requisitions.execute("playbackRewound", undefined);
     }
 
     public get currentTime(): number {
@@ -764,47 +761,30 @@ export class ArrangementPlayer {
         for (let index = this.scheduledMetronomeEvents.length - 1; index >= 0; index--) {
             const reference = this.scheduledMetronomeEvents[index];
             if (reference.startTime > time) {
-                reference.oscillator.disconnect();
+                reference.source.disconnect();
                 reference.gain.disconnect();
                 this.scheduledMetronomeEvents.splice(index, 1);
             }
         }
     }
 
-    private scheduleMetronomeEvent(event: IMetronomeEvent) {
-        const ctx = this.audioContext;
+    private scheduleMetronomeEvent(event: IMetronomeEvent): void {
+        const arrangement = this.dataModel.arrangement!;
         const time = event.realTime + this.offset;
 
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        // Strong beat on 1: higher & louder, weak beats: lower & softer
-        const accentFreq = 2000;
-        const weakFreq = 1200;
-
-        const accentGain = this.dataModel.arrangement!.mainVolume / 100;
+        // Strong beat on 1: louder, weak beats: softer.
+        const accentGain = (arrangement.mainVolume / 100) * (arrangement.metronomeVolume / 100);
         const weakGain = accentGain * 0.7;
 
-        osc.type = "square";
-        osc.frequency.value = event.isAccent ? accentFreq : weakFreq;
+        const click = MetronomeSoundPlayer.schedule(this.audioContext, this.audioContext.destination, time,
+            arrangement.metronomeSound, event.isAccent, event.isAccent ? accentGain : weakGain);
+        if (!click) {
+            return;
+        }
 
-        // short, punchy envelope
-        gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(
-            event.isAccent ? accentGain : weakGain,
-            time + 0.001,
-        );
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(time);
-        osc.stop(time + 0.04);
-
-        const reference: IScheduledMetronomeEvent = { oscillator: osc, gain, startTime: time };
+        const reference: IScheduledMetronomeEvent = { ...click, startTime: time };
         this.scheduledMetronomeEvents.push(reference);
-        osc.addEventListener("ended", () => {
+        click.source.addEventListener("ended", () => {
             const index = this.scheduledMetronomeEvents.indexOf(reference);
             if (index !== -1) {
                 this.scheduledMetronomeEvents.splice(index, 1);
@@ -819,8 +799,8 @@ export class ArrangementPlayer {
 
         this.scheduledAudioEvents.splice(0);
 
-        this.scheduledMetronomeEvents.forEach(({ oscillator, gain }) => {
-            oscillator.disconnect();
+        this.scheduledMetronomeEvents.forEach(({ source, gain }) => {
+            source.disconnect();
             gain.disconnect();
         });
 

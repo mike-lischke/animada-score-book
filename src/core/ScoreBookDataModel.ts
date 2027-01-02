@@ -29,6 +29,7 @@ import type {
 } from "./DatabaseTypes.js";
 import { Instrument } from "./Instrument.js";
 import { MeasureLayout } from "./MeasureLayout.js";
+import { MetronomeOptions, type MetronomeSound } from "./MetronomeSound.js";
 import { NameText } from "./NameText.js";
 import { HairpinEnd, RangeArticulations } from "./RangeArticulations.js";
 import { ScoreLineup } from "./ScoreLineup.js";
@@ -669,6 +670,12 @@ export interface ISbDmArrangement extends ISbDmCommon {
 
     /** Indicates whether the metronome should be used during playback. */
     useMetronome: boolean;
+
+    /** The sound the metronome click uses. */
+    metronomeSound: MetronomeSound;
+
+    /** The metronome volume (0-100%). */
+    metronomeVolume: number;
 
     /** Indicates whether a count-in should be used before starting playback. */
     countIn: boolean;
@@ -6494,6 +6501,9 @@ export class ScoreBookDataModel {
         arrangement.loop = settings.loop ?? false;
         arrangement.mainVolume = settings.masterVolume ?? 100;
         arrangement.useMetronome = settings.metronome ?? false;
+        arrangement.metronomeSound = MetronomeOptions.soundOf(settings.metronomeSound)
+            ?? MetronomeOptions.defaultSound;
+        arrangement.metronomeVolume = MetronomeOptions.volumeOf(settings.metronomeVolume);
         arrangement.countIn = settings.countIn ?? false;
     };
 

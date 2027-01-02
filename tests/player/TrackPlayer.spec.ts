@@ -5,6 +5,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import { RangeArticulations } from "../../src/core/RangeArticulations.js";
 import {
     Damping, SbDmEntityType, type ISbDmArrangement, type ISbDmInstrument, type ISbDmNoteEvent, type ISbDmTrack,
@@ -93,6 +94,8 @@ const makeTrack = (opts?: {
         mainVolume: 100,
         loop: false,
         useMetronome: false,
+        metronomeSound: MetronomeSound.Beep,
+        metronomeVolume: 100,
         countIn: false,
         toSnapshot: vi.fn(() => {
             return { version: 2, title: "Test", timeParams, tracks: [] };

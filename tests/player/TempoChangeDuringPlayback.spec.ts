@@ -10,6 +10,7 @@ vi.hoisted(() => {
     vi.resetModules();
 });
 
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import type { ISbDmInstrument } from "../../src/core/ScoreBookDataModel.js";
 import { ScoreBookDataModel } from "../../src/core/ScoreBookDataModel.js";
 import type { IAudioData, Mutable } from "../../src/core/types/general.js";
@@ -65,7 +66,11 @@ const createTrackingAudioContext = (getNow: () => number): {
 
             return {
                 type: "square",
-                frequency: { value: 0 },
+                frequency: {
+                    value: 0,
+                    setValueAtTime: vi.fn(),
+                    exponentialRampToValueAtTime: vi.fn(),
+                },
                 connect: vi.fn(),
                 disconnect: vi.fn(() => {
                     tracked.disconnected = true;
@@ -269,6 +274,7 @@ describe("Tempo changes during playback", { concurrent: false }, () => {
     it("does not restart a metronome click at the carried-over position", async () => {
         const dataModel = createDataModel();
         dataModel.arrangement!.useMetronome = true;
+        dataModel.arrangement!.metronomeSound = MetronomeSound.Beep;
         const audioNow = 10;
         const { player, oscillators } = createPlayer(dataModel, () => {
             return audioNow;

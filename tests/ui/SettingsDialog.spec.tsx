@@ -9,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { IUISettings } from "../../src/core/AppStorage.js";
 import { AppStorage } from "../../src/core/AppStorage.js";
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import type { ISmuflFontChoice, SmuflFontLoader } from "../../src/core/smufl/SmuflFontLoader.js";
 import { SmuflFontFormat } from "../../src/core/smufl/SmuflFonts.js";
 import { SmuflGlyph, SmuflGlyphs } from "../../src/core/smufl/SmuflGlyphs.js";
 import * as utils from "../../src/core/utils.js";
 import { Language } from "../../src/i18n/Language.js";
+import { MetronomeSoundPlayer } from "../../src/player/MetronomeSoundPlayer.js";
 import { requisitions } from "../../src/supplement/Requisitions.js";
 import { SettingsDialog } from "../../src/ui/SettingsDialog.js";
 import { requireCurrent } from "../unit-test-helpers.js";
@@ -287,6 +289,80 @@ describe("SettingsDialog (class)", { concurrent: false }, () => {
         expect(document.body.querySelector("#settings-button-cancel")).toBeTruthy();
         expect(document.body.querySelector("#settings-button-save")).toBeTruthy();
         expect(document.body.querySelector("#autoExtendOnOverflow")).toBeTruthy();
+        expect(document.body.querySelector(".metronome-sound-dropdown")).toBeTruthy();
+        expect(document.body.querySelector(".metronome-volume-slider")).toBeTruthy();
+    });
+
+    it("shows the metronome defaults", async () => {
+        await openDialog(createFontLoader(fontChoices).loader);
+
+        const soundButton = document.body.querySelector(".metronome-sound-dropdown > .btn");
+        const slider = document.body.querySelector<HTMLInputElement>(".metronome-volume-slider");
+
+        expect(soundButton?.textContent).toBe("Click");
+        expect(slider?.value).toBe("70");
+        expect(document.body.querySelector(".metronome-volume-value")?.textContent).toBe("70%");
+    });
+
+    it("picks a metronome sound, sends the settings and previews it", async () => {
+        const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
+        const previewSpy = vi.spyOn(MetronomeSoundPlayer, "preview").mockResolvedValue(undefined);
+        const dialog = await openDialog(createFontLoader(fontChoices).loader);
+
+        const rows = [...document.body.querySelectorAll(".metronome-sound-dropdown li")];
+        const muted = rows.find((row) => {
+            return row.querySelector(".dropdown-item-label")?.textContent === "Muted";
+        });
+        if (!muted) {
+            throw new Error("Muted entry is missing");
+        }
+
+        const link = muted.querySelector("a");
+        if (!link) {
+            throw new Error("Muted entry has no link");
+        }
+
+        fireEvent.click(link);
+
+        await waitFor(() => {
+            expect(dialog.state.currentSettings.metronomeSound).toBe(MetronomeSound.Muted);
+        });
+        expect(executeSpy).toHaveBeenCalledWith("settingsChanged", expect.objectContaining({
+            metronomeSound: MetronomeSound.Muted,
+        }));
+        expect(previewSpy).toHaveBeenCalledWith(MetronomeSound.Muted, 0.7);
+    });
+
+    it("changes the metronome volume and sends the settings", async () => {
+        const executeSpy = vi.spyOn(requisitions, "execute").mockResolvedValue(true);
+        const dialog = await openDialog(createFontLoader(fontChoices).loader);
+        const slider = document.body.querySelector<HTMLInputElement>(".metronome-volume-slider")!;
+
+        fireEvent.change(slider, { target: { value: "45" } });
+
+        await waitFor(() => {
+            expect(dialog.state.currentSettings.metronomeVolume).toBe(45);
+        });
+        expect(document.body.querySelector(".metronome-volume-value")?.textContent).toBe("45%");
+        expect(executeSpy).toHaveBeenCalledWith("settingsChanged", expect.objectContaining({
+            metronomeVolume: 45,
+        }));
+    });
+
+    it("shows stored metronome settings", async () => {
+        vi.spyOn(AppStorage, "loadUISettings").mockReturnValue({
+            metronomeSound: MetronomeSound.Muted,
+            metronomeVolume: 35,
+        });
+
+        await openDialog(createFontLoader(fontChoices).loader);
+
+        const soundButton = document.body.querySelector(".metronome-sound-dropdown > .btn");
+        const slider = document.body.querySelector<HTMLInputElement>(".metronome-volume-slider");
+
+        expect(soundButton?.textContent).toBe("Muted");
+        expect(slider?.value).toBe("35");
+        expect(document.body.querySelector(".metronome-volume-value")?.textContent).toBe("35%");
     });
 
     it("flips a setting with its toggle and forwards the change", async () => {

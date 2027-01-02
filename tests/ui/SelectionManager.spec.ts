@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppStorage } from "../../src/core/AppStorage.js";
+import { MetronomeSound } from "../../src/core/MetronomeSound.js";
 import {
     SbDmEntityType, type ISbDmArrangement, type ISbDmNoteEvent, type ISbDmTrack,
     type ISbDmTrackPiece, type ScoreBookDataModel,
@@ -50,6 +51,8 @@ const makeArrangement = (tracks: ISbDmTrack[]): ISbDmArrangement => {
         mainVolume: 100,
         loop: false,
         useMetronome: false,
+        metronomeSound: MetronomeSound.Beep,
+        metronomeVolume: 100,
         countIn: false,
     };
 

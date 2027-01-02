@@ -479,8 +479,6 @@ h6 {
        long the title and the statistics read in a language. */
     width: 100%;
 
-    /* The tag row below keeps the room of a focus frame at its sides; this one matches it, so both lines start at
-       the same place. */
     padding: 0 var(--focus-ring-space);
     box-sizing: border-box;
 }
@@ -501,9 +499,9 @@ h6 {
 #arrangementIdentityTitle {
     flex: 0 1 auto;
     field-sizing: content;
-    font-size: 15px;
+    font-size: 22.5px;
     font-weight: 700;
-    line-height: 20px;
+    line-height: 28px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -522,42 +520,83 @@ h6 {
     opacity: 0.65;
 }
 
-/* The tags of the loaded score, on a line below the title. The line shows every tag and scrolls sideways, so the
-   header keeps its height however many tags a score carries. */
-.arrangementIdentityTagRow {
-    flex: 0 1 auto;
-    gap: 4px;
-    min-width: 0;
-    width: 100%;
-    box-sizing: border-box;
+/* The score's tags live in a compact menu beside the title, so the header keeps its single row however many tags a
+   score carries. */
+.arrangementTagMenu {
+    flex: 0 0 auto;
 
-    /* The field paints its focus frame outside its border, so the row keeps that much room free around it: no
-       neighbour comes within reach of the frame. */
-    padding: var(--focus-ring-space);
-}
+    > .btn {
+        gap: 4px;
+        height: 26px;
+        min-height: 26px;
+        width: auto;
+        min-width: 26px;
+        padding: 0 5px;
+        margin: 0;
+        border: 1px solid var(--border-subtle);
+        border-radius: 9999px;
+        background-color: var(--color-base-100);
+        color: var(--color-base-content);
+    }
 
-.arrangementIdentityTags {
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 3px;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: thin;
-}
+    .arrangementTagMenuGlyph {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+    }
 
-/* The tag line of a score the account manages is a plain list: its badges and the button that opens the picker share
-   the one line. The badges scroll sideways once the line is full, without a scrollbar taking height back from them,
-   and the button beside them stays in view. The selector names the header, because the framework's field styles load
-   after this file. */
-#headerContent .arrangementIdentityTags {
-    max-height: 24px;
-    overflow-y: hidden;
-    scrollbar-width: none;
+    .arrangementTagMenuGlyph .icon {
+        font-size: 14px;
+        min-width: 14px;
+        min-height: 14px;
+    }
 
-    .tag-input-list {
-        max-height: 18px;
-        scrollbar-width: none;
+    .arrangementTagMenuCount {
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    .dropdown-popup {
+        width: max-content;
+        min-width: 12rem;
+        max-width: min(22rem, calc(100vw - 24px));
+    }
+
+    .du-dropdown li > a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* The framework forces dropdown icons to 32 px; these entries carry a small colour dot instead. */
+    .du-dropdown li > a > .inline-flex {
+        width: 12px;
+        min-width: 12px;
+        height: 12px;
+        min-height: 12px;
+    }
+
+    .arrangementTagMenuDot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: var(--tag-color, var(--color-base-content));
+    }
+
+    .dropdown-item-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dropdown-item-detail {
+        margin-left: auto;
+        padding-left: 12px;
+        font-size: 11px;
+        white-space: nowrap;
+        opacity: 0.65;
     }
 }
 

@@ -216,6 +216,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         requisitions.register("trackViewModeToggled", this.handleTrackViewModeToggled);
         requisitions.register("timeParamsChanged", this.handleTimeParamsChange);
         requisitions.register("animationStateChanged", this.handleAnimationStateChanged);
+        requisitions.register("playbackRewound", this.handlePlaybackRewound);
         requisitions.register("arrangementMutated", this.handleArrangementMutated);
         requisitions.register("measureLayoutChanged", this.handleArrangementMutated);
         requisitions.register("arrangementReverted", this.handleArrangementReverted);
@@ -252,6 +253,13 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
 
         // The beam starts at the first measure, which the staff view draws behind its prefix.
         this.autoFollow(this.lastRealTime);
+    }
+
+    /**
+     * Gives the viewer's input host the keyboard focus, so playback shortcuts such as Space work.
+     */
+    public focusInput(): void {
+        this.viewerContentHostRef.current?.focus({ preventScroll: true });
     }
 
     public override componentDidUpdate(prevProps: IArrangementViewerProps, prevState: IArrangementViewerState): void {
@@ -360,6 +368,7 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         requisitions.unregister("trackViewModeToggled", this.handleTrackViewModeToggled);
         requisitions.unregister("timeParamsChanged", this.handleTimeParamsChange);
         requisitions.unregister("animationStateChanged", this.handleAnimationStateChanged);
+        requisitions.unregister("playbackRewound", this.handlePlaybackRewound);
         requisitions.unregister("arrangementMutated", this.handleArrangementMutated);
         requisitions.unregister("measureLayoutChanged", this.handleArrangementMutated);
         requisitions.unregister("arrangementReverted", this.handleArrangementReverted);
@@ -621,15 +630,17 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
     private renderFocusButton(bar: number): ComponentChild {
         const { focusedBars } = this.state;
         const focused = focusedBars.has(bar);
+        const label = Messages.text(focused ? "viewer.deselectBar" : "viewer.selectBar");
+        const title = Messages.text(focused ? "viewer.deselectBarTitle" : "viewer.selectBarTitle");
 
         return (
             <Button className="measure-focus-button" aria-pressed={focused} data-bar={bar}
-                title={Messages.text("viewer.playFocus")}
+                title={title}
                 onClick={() => {
                     this.handleFocusToggle(bar);
                 }}>
                 <span className="measureFocusDot" />
-                <span>{Messages.text("viewer.playFocus")}</span>
+                <span>{label}</span>
             </Button>
         );
     }
@@ -1356,6 +1367,18 @@ export class ArrangementViewer extends UIComponent<IArrangementViewerProps, IArr
         }
 
         this.setPlayBeamVisible(state === PlayerPlayState.Playing);
+
+        return Promise.resolve(true);
+    };
+
+    /**
+     * Moves the view to the start after a rewind. While playback runs, the animation engine follows the play head
+     * frame by frame; a stopped player has no animation, so the rewind itself has to move the view.
+     *
+     * @returns A promise that resolves when the view was placed at the start.
+     */
+    private handlePlaybackRewound = (): Promise<boolean> => {
+        this.autoFollow(0);
 
         return Promise.resolve(true);
     };
