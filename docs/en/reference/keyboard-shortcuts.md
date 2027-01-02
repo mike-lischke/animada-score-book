@@ -8,6 +8,7 @@ The application listens to a small set of keys, and each of them belongs to a co
 | ------------------------ | ------------------------------------------------------------------------ | ---------------------------------- |
 | `Ctrl`/`Cmd`+`S`         | Save the score                                                           | In edit mode                       |
 | `Ctrl`/`Cmd`+`P`         | Open the print preview instead of the browser's print dialog             | Always                             |
+| `Space`                  | Start or stop playback                                                   | While the Play button is visible and focus is not in a text field or control |
 | `Ctrl`/`Cmd`+`C`         | Copy the selection                                                       | Always                             |
 | `Ctrl`/`Cmd`+`X`         | Cut the selection                                                        | In edit mode                       |
 | `Ctrl`/`Cmd`+`V`         | Paste the clipboard                                                      | In edit mode                       |

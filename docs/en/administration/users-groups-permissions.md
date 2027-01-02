@@ -127,8 +127,7 @@ sharing. Instrument tags and `Demo` belong to `Admins`, are maintained automatic
 `World`, so every signed-in account can use them. Instrument tags cannot be deleted. [The Score
 Library](../using/score-library.md#managing-tags-and-their-owners) describes the dialog.
 
-Set lists belong to their creator and can be shared read-only with groups. Only owners and administrators change
-their membership, order and access. They cannot be shared with World or used anonymously.
+Set lists belong to their creator and can be shared read-only with groups through the `Group Access` button in the set list editor. Only owners and administrators change their membership, order and access. They cannot be shared with World or used anonymously.
 
 ## Resetting the Database
 

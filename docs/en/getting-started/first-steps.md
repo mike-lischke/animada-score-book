@@ -42,6 +42,7 @@ password on the invitation page. If a link has expired, ask the administrator to
 2. Choose `All Scores` or a set list, narrow the cards by tags or title text, then click a score title to open it.
    Card actions include `Copy Score URL`, `Remove Score` and `Group Access` where permitted.
 3. The header shows the path (`Score Library › <title>`) together with the score's name and performance statistics.
+   Closing the library returns focus to the score, so `Space` starts playback right away.
 
 A demo has no library. The same place in the header holds the `Demo Scores` dropdown with the curated catalog, and picking a song there replaces the current demo score.
 
@@ -51,13 +52,15 @@ A shared link opens the same score directly. Such links look like `https://<host
 
 The playback bar controls the transport:
 
-- Play and stop, from the round button at its left end.
+- Rewind, play, and stop. `Space` toggles playback while the button is visible and no other control has the key.
+  Stopping keeps the position so `Play` resumes there; rewind returns to the start.
 - Tempo in BPM, using `-` and `+`. A star next to the value means the playback tempo differs from the tempo stored in
   the score; enter edit mode to keep the change.
 - `Loop playback`, `Metronome`, `Count-in`, and the master volume. Narrow layouts fold these into the `More playback
-  controls` menu.
+  controls` menu. The metronome sound and volume are under `Settings` → `Metronome`.
 
-The [Playback and Practice](../using/playback.md) chapter covers the mixer, Play Focus, and the playhead.
+The [Playback and Practice](../using/playback.md) chapter covers the mixer, selected bars, the playhead, and the
+metronome settings.
 
 ## Switching between Grid and Staff View
 
@@ -108,8 +111,8 @@ If you try to leave the page with unsaved changes, the application asks whether 
 
 | Area         | Contents                                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Header       | `Score Library`, `New Score`, `Edit Mode`, `Print`, `Export`, `Save Score`, undo and redo, `Settings`, user menu |
-| Playback bar | Play and stop, tempo, loop, metronome, count-in, master volume                                                   |
+| Header       | `Score Library`, `New Score`, `Edit Mode`, `Share score`, `Print`, `Export`, `Save Score`, undo and redo, `Settings`, user menu |
+| Playback bar | Rewind, play and stop, tempo, loop, metronome, count-in, master volume                                                              |
 | Mode bar     | `Grid` and `Staff`                                                                                               |
 | Footer       | Bar navigator (`Bar 5 of 32`), zoom, Zen mode, the documentation button of combined builds, version button with the release notes, notification center |
 

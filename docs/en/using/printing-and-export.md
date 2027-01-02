@@ -64,7 +64,7 @@ Choosing the PDF printer in that dialog produces the PDF file. The application d
 
 - A progress dialog stays open while the file is rendered.
 - The export follows the playback settings, so tempo, per-track volumes, and the count-in are audible in the file.
-- Looping is ignored, and there is no way to export only a Play Focus range.
+- Looping is ignored, and there is no way to export only a selected-bar range.
 - On phones the file is offered through the system's share sheet; everywhere else the browser downloads it.
 - If the browser cannot encode MP3, or rendering fails, the application reports `The MP3 could not be exported. Please
   try again.`

@@ -37,7 +37,7 @@ Interface text is read through `src/i18n/Messages.ts`, which resolves a message 
 
 ## The Playback Engine
 
-Playback schedules audio against the `AudioContext` clock with a look-ahead loop rather than with timers per note (ADR-0001). `ArrangementPlayer` owns the transport and coordinates one `TrackPlayer` per track plus the metronome; `TimeCoordinator` converts between score time and real time for the playhead, the loop, and the Play Focus range. Repeat barlines are resolved before playback, so the performed order differs from the written one (ADR-0017).
+Playback schedules audio against the `AudioContext` clock with a look-ahead loop rather than with timers per note (ADR-0001). `ArrangementPlayer` owns the transport and coordinates one `TrackPlayer` per track plus the metronome; `TimeCoordinator` converts between score time and real time for the playhead, the loop, and the selected-bar range. Repeat barlines are resolved before playback, so the performed order differs from the written one (ADR-0017).
 
 ## The Backend
 
@@ -63,6 +63,7 @@ The [index of decision records](../../adr/readme.md) lists every accepted decisi
 - [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stable portable identities
 - [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo publication through World read grants
 - [ADR-0025](../../adr/0025-server-errors-as-codes-not-text.md) — server errors as codes with parameters
+- [ADR-0026](../../adr/0026-grid-entry-writes-one-step.md) — one grid step per grid entry
 
 Two design contracts document agreements rather than decisions:
 

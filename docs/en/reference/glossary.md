@@ -26,12 +26,12 @@ Instrument names stay as the instruments are called in a bateria; [Instrument an
 | **subdivision**             | A part of a bar divided into a tuplet                                                                  |
 | **tuplet**                  | A group of notes that divides a duration into a number other than its natural one                      |
 | **one-bar repeat (simile)** | A mark that stands for the previous bar of the same track                                              |
-| **Play Focus**              | The bars playback is limited to; no focused bar means the whole score                                  |
+| **selected bars**           | The bars marked with `Select bar`; playback and looping are limited to their span, and no selected bar means the whole score |
 | **mixer**                   | The volume column next to the track names                                                              |
 | **focus**                   | A track level above 100 % that boosts one track and attenuates the others                              |
 | **mute**                    | A track level of 0 %                                                                                   |
 | **Zen mode**                | The reduced layout that hides the header and the mode bar around the score                             |
-| **Settings**                | The dialog with music font, color theme, zoom, and the other display options                           |
+| **Settings**                | The dialog with music font, color theme, zoom, metronome sound and volume, and the other display options |
 | **music font**              | The SMuFL font that draws notes, rests, clefs, and barlines                                            |
 | **color theme**             | The palette of the interface                                                                           |
 | **score navigator**         | The strip in the footer that shows and moves the visible range                                         |

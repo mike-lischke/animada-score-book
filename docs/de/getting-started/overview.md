@@ -10,7 +10,7 @@ Alles in der Anwendung ist um eine bateria herum gebaut. Eine Partitur (englisch
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Partituren in einer Bibliothek durchsuchen und organisieren             | [Die Score Library](../using/score-library.md)                                        |
 | Eine Partitur als Notenraster oder als Notenschrift lesen               | [Eine Partitur lesen](../using/presentation.md)                                       |
-| Mit Metronom, Count-in, mixer und Play Focus abspielen                  | [Wiedergabe und Üben](../using/playback.md)                                           |
+| Mit Metronom-Einstellungen, Count-in, mixer und ausgewählten Takten abspielen | [Wiedergabe und Üben](../using/playback.md)                                      |
 | Noten, note styles, articulations, subdivisions und dynamics bearbeiten | [Bearbeiten in der staff view](../using/staff-editing.md)                             |
 | Eine Partitur drucken oder als PDF speichern                            | [Drucken, PDF und MP3-Export](../using/printing-and-export.md)                        |
 | Die Wiedergabe als MP3-Datei exportieren                                | [Drucken, PDF und MP3-Export](../using/printing-and-export.md)                        |

@@ -8,6 +8,7 @@ Die Anwendung hört auf einen kleinen Satz von Tasten, und jede gehört zu einem
 | ------------------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `Ctrl`/`Cmd`+`S`         | Die Partitur speichern                                                                               | Im edit mode                           |
 | `Ctrl`/`Cmd`+`P`         | Die print preview statt des Druckdialogs des Browsers öffnen                                         | Immer                                  |
+| `Space`                  | Die Wiedergabe starten oder stoppen                                                                  | Solange die Play-Schaltfläche sichtbar ist und der Fokus nicht in einem Textfeld oder Bedienelement liegt |
 | `Ctrl`/`Cmd`+`C`         | Die Auswahl kopieren                                                                                 | Immer                                  |
 | `Ctrl`/`Cmd`+`X`         | Die Auswahl ausschneiden                                                                             | Im edit mode                           |
 | `Ctrl`/`Cmd`+`V`         | Das Clipboard einfügen                                                                               | Im edit mode                           |

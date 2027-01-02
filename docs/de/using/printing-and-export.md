@@ -65,7 +65,7 @@ Die Wahl des PDF-Druckers in diesem Dialog erzeugt die PDF-Datei. Die Anwendung 
 - Ein Fortschrittsdialog bleibt offen, solange die Datei gerendert wird.
 - Der Export folgt den Wiedergabeeinstellungen, sodass Tempo, Lautstärken pro track und der Count-in in der Datei hörbar
   sind.
-- Looping wird ignoriert, und es gibt keine Möglichkeit, nur einen Play Focus-Bereich zu exportieren.
+- Looping wird ignoriert, und es gibt keine Möglichkeit, nur einen Bereich ausgewählter Takte zu exportieren.
 - Auf Telefonen wird die Datei über das Teilen-Menü des Systems angeboten; überall sonst lädt der Browser sie herunter.
 - Kann der Browser kein MP3 kodieren oder scheitert das Rendern, meldet die Anwendung
   `The MP3 could not be exported. Please try again.`

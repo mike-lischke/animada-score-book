@@ -4,11 +4,13 @@ Die playback bar und der mixer machen aus einer Partitur (englisch: score) eine 
 
 ## Starten und Stoppen
 
-Die runde Schaltfläche am linken Ende der playback bar startet und stoppt die Partitur; ihr Tooltip liest `Play the score` oder `Stop playback`. Stoppen kehrt an den Anfang des gespielten Bereichs zurück, sodass der nächste Start dort beginnt.
+Die runde Schaltfläche am linken Ende der playback bar startet und stoppt die Partitur; ihr Tooltip liest `Play the score` oder `Stop playback`. `Space` schaltet die Wiedergabe um, solange die Schaltfläche sichtbar ist und der Fokus nicht in einem Textfeld oder einem anderen Bedienelement liegt, das die Taste selbst nutzt.
+
+Stoppen behält die Position, sodass `Play` dort fortsetzt. Die Schaltfläche zum Zurückspulen links davon (`Rewind to the start`) kehrt an den Anfang zurück und scrollt die Ansicht dorthin, auch wenn die Wiedergabe gestoppt ist.
 
 ![Die playback bar mit Play, Tempo, Loop, Metronom, Count-in und Lautstärke](../../images/en/playback/playback-bar.png)
 
-*Die playback bar: Play, `BPM`-Schrittregler, Loop, Metronom, Count-in und die Master-Lautstärke; die drei Schalter tragen einen Punkt, der sich füllt, wenn sie an sind.*
+*Die playback bar: Zurückspulen, Play, `BPM`-Schrittregler, Loop, Metronom, Count-in und die Master-Lautstärke; die drei Schalter tragen einen Punkt, der sich füllt, wenn sie an sind.*
 
 ## Tempo
 
@@ -19,6 +21,8 @@ Der Tempo-Schrittregler zeigt das aktuelle Tempo in `BPM` und ändert es mit `-`
   abweicht.
 - Ohne edit mode ist die Änderung vorübergehend. Im edit mode wird das neue Tempo in die Partitur geschrieben, wenn du
   speicherst.
+- Eine Tempoänderung während der Wiedergabe behält die aktuelle Position und plant die verbleibenden Ereignisse von dort
+  neu ein.
 
 ## Master-Lautstärke
 
@@ -45,31 +49,39 @@ Der Focus-Boost ist keine Solo-Taste: Die anderen tracks bleiben hörbar, nur le
 Zwei Schalter stehen neben dem Tempo:
 
 - `Metronome` setzt einen Klick auf jeden Schlag.
-- `Play a count-in before playback starts` spielt einen Takt (englisch: bar) Count-in, bevor die Partitur beginnt. Der Count-in nutzt
+- `Play a count-in before playback starts` spielt einen Takt (englisch: bar) Count-in, bevor die Partitur beginnt, wenn
+  die Wiedergabe am Anfang startet; beim Fortsetzen nach einem Stopp wird er nicht wiederholt. Der Count-in nutzt
   gesprochene Zahlen und ist keines der wählbaren Instrumente.
 
-Beide sind unabhängig vom Inhalt der Partitur und lassen sich mit dem Loop kombinieren.
+`Settings` → `Metronome` wählt den Klick-Klang (`Beep`, `Click` oder `Muted`) und seine Lautstärke von 0 % bis 100 %.
+Beim Wechsel des Klangs erklingt eine kurze Hörprobe. Die Metronom-Lautstärke skaliert mit `Master volume`, und der erste
+Schlag eines Taktes bleibt betont.
+
+Beide Schalter sind unabhängig vom Inhalt der Partitur und lassen sich mit dem Loop kombinieren.
 
 ## Looping
 
-`Loop playback` wiederholt den gespielten Bereich, bis du stoppst. Ohne Play Focus wiederholt es die ganze Partitur; mit einem Play Focus wiederholt es diesen Bereich.
+`Loop playback` wiederholt den gespielten Bereich, bis du stoppst. Ohne ausgewählte Takte wiederholt es die ganze
+Partitur; mit ausgewählten Takten wiederholt es diesen Bereich.
 
 Loop ist eine reine Wiedergabefunktion: Er gehört nicht zu einem MP3-Export.
 
-## Play Focus
+## Ausgewählte Takte
 
-Jeder Taktkopf trägt eine Schaltfläche `Play Focus`. Markierte Takte beschränken die Wiedergabe auf sich:
+Jeder Taktkopf trägt eine Schaltfläche `Select bar`. Ausgewählte Takte beschränken Wiedergabe und Loop auf sich:
 
-- Ohne fokussierten Takt verwendet die Wiedergabe die ganze Partitur.
-- Mit fokussierten Takten beginnt die Wiedergabe beim ersten fokussierten Takt und endet beim letzten.
+- Ohne ausgewählten Takt verwendet die Wiedergabe die ganze Partitur.
+- Mit ausgewählten Takten beginnt die Wiedergabe beim ersten ausgewählten Takt und endet beim letzten.
+- Bei einem aktiven Takt liest die Schaltfläche `Deselect bar`; ein Klick nimmt den Takt aus dem Bereich.
 - Die Einstellung ist ein Wiedergabebereich, keine Auswahl: Sie ändert die Partitur nicht und wird nicht als Inhalt
   gespeichert.
 
 Dasselbe Element gibt es in der grid view und in der staff view.
 
-![Zwei Takte als Play Focus markiert](../../images/en/playback/play-focus.png)
+![Zwei Takte als Wiedergabebereich ausgewählt](../../images/en/playback/play-focus.png)
 
-*Takte 2 und 3 fokussiert: ihre Schaltflächen `Play Focus` sind aktiv, die Nachbarn nicht, und die Regler des mixer zeigen die Enden `Mute` und `Focus` pro track.*
+*Takte 2 und 3 ausgewählt: ihre Takt-Schaltflächen sind aktiv, die Nachbarn nicht, und die Regler des mixer zeigen die
+Enden `Mute` und `Focus` pro track.*
 
 ## Wiedergabereihenfolge und Wiederholungen
 
@@ -77,7 +89,7 @@ Die Wiedergabe folgt den Wiederholungstaktstrichen der Partitur, nicht der gesch
 
 ## Playhead und Scrollen
 
-Während die Partitur spielt, bewegt sich ein Playhead durch sie, und die Ansicht folgt, damit die aktuellen Takte sichtbar bleiben. Du kannst während der Wiedergabe weiter scrollen; der Playhead bewegt sich in der Partitur weiter.
+Während die Partitur spielt, bewegt sich ein Playhead durch sie, und die Ansicht folgt, damit die aktuellen Takte sichtbar bleiben. Du kannst während der Wiedergabe weiter scrollen; der Playhead bewegt sich in der Partitur weiter. Zurückspulen bringt die Ansicht auch bei gestoppter Wiedergabe an den Anfang zurück.
 
 ## Eine einzelne Note hören
 

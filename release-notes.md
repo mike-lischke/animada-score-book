@@ -1,6 +1,16 @@
 # Animada Score Book Release Notes
 
-Version history, newest first. The current release is **3.1.0**.
+Version history, newest first. The current release is **3.2.0**.
+
+## 3.2.0
+
+- Playback: `Space` starts and stops playback while the Play button is visible and no text field or control claims the key. The button sizes itself to its label. Stopping keeps the position, `Play` resumes from there, and the rewind button returns to the start and scrolls the view there even while stopped. Changing the tempo during playback keeps the current position without duplicate events.
+- Selected bars: the bar control that limits playback and looping is now `Select bar` / `Deselect bar`, with tooltips explaining that only selected bars are played. No selected bar means the whole score.
+- Metronome: `Settings` → `Metronome` selects the sound (`Beep`, `Click`, or `Muted`) and its volume from 0 % to 100 %, with a preview when the sound changes. The three sounds are synthesized: a square beep, a short clave-like click and a low damped tone. Count-in remains spoken numbers.
+- Score header: the score title is 50 % larger. User tags moved into a compact menu that counts them and adds or removes tags, instrument tags stay filter data and are no longer shown in the player, and Zen mode hides the tags as well.
+- Sharing and permissions: an icon-only `Share score` button left of `Print` (also in the compact overflow menu) copies the score URL. Administrators can change group permissions for several selected scores at once, and set lists have their own group access editor for read-only sharing.
+- Score library: durations up to one minute use seconds; longer durations use `m:ss min`. Loading a score from the library returns focus to the viewer, so `Space` works immediately.
+- Grid editing: entries always take one grid step or the subdivision slot length, multi-cell edits are one undo step, every selected cell appears in the selection overlay, and tuplet ranges follow the selected cell span, including nested tuplets inside subdivision slots.
 
 ## 3.1.0
 

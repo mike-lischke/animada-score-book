@@ -136,8 +136,8 @@ Eigentümerbereichen und Freigaben. Instrument-Tags und `Demo` gehören `Admins`
 eingebaut und mit `World` geteilt, weshalb jedes angemeldete Konto sie verwenden kann. Instrument-Tags lassen sich nicht
 löschen. [Die Score Library](../using/score-library.md#tags-und-ihre-eigentümer-verwalten) beschreibt den Dialog.
 
-Set-Listen gehören ihrem Ersteller und lassen sich nur lesend mit Gruppen teilen.
-Nur Eigentümer und Administratoren ändern Mitgliedschaft, Ablauf und Zugriff.
+Set-Listen gehören ihrem Ersteller und lassen sich über die Schaltfläche `Group Access` im Set-Listen-Editor nur
+lesend mit Gruppen teilen. Nur Eigentümer und Administratoren ändern Mitgliedschaft, Ablauf und Zugriff.
 Set-Listen können weder mit World geteilt noch anonym verwendet werden.
 
 ## Die Datenbank zurücksetzen

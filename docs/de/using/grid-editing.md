@@ -93,4 +93,4 @@ Wenn eine Änderung eines davon braucht, wechsle in die staff view und wieder zu
 - [Bearbeiten in der staff view](staff-editing.md) behandelt Notenwerte, articulations, subdivisions, dynamics und das
   Clipboard.
 - [Eine Partitur lesen](presentation.md) erklärt, wofür welche Ansicht gut ist.
-- [Wiedergabe und Üben](playback.md) erklärt Play Focus, den die grid view ebenfalls nutzt.
+- [Wiedergabe und Üben](playback.md) erklärt ausgewählte Takte, die die grid view ebenfalls nutzt.

@@ -31,10 +31,25 @@ Kept unchanged because their UI did not change since 2.1.0: `grid-editing/grid-c
 
 <a id="version-dependent-captures"></a>
 
-### 3.1.0 refresh (pending)
+### 3.2.0 refresh (done)
 
-The 3.1.0 handbook describes the interface languages, the `Tags` dialog and the documentation button. These captures are
-still to take; no page links them until they exist.
+All 3.2.0 and 3.1.0 captures were taken on 2027-01-02 from a local 3.2.0 build against a throwaway database with
+synthetic groups, tags, scores and a set list. The 3.1.0 items are covered by the same batch because the 3.2.0 build
+shows both changes.
+
+| Topic | Result | Files under `docs/images/en/` |
+| --- | --- | --- |
+| Header and tags | New: enlarged score title with tag menu and count | `presentation/header-tags.png` |
+| Tags | New: vocabulary rows with owner, usage count and sharing, and the form with owner and audience | `tags/tag-manager.png`, `tags/tag-form.png` |
+| Settings | Recaptured: metronome sound and volume row, plus the 3.1.0 `Language` row | `settings/settings-rows.png`, `settings/music-font-picker.png`, `settings/music-font-info.png` |
+| Playback | Recaptured: `Select bar` controls, rewind and resized play button | `playback/play-focus.png`, `playback/playback-bar.png` |
+| Permissions | New: bulk permission selection, bulk dialog and set-list group access | `library/bulk-permissions.png`, `library/bulk-permission-dialog.png`, `library/set-list-permissions.png` |
+| Version-dependent | Recaptured with the 3.2.0 header and footer | `presentation/` (footer, grid-view, staff-view, zen-mode, release-notes, tablet-grid, mobile-staff), `playback/*`, `staff-editing/*`, `grid-editing/simile.png`, `print/mp3-export.png`, `troubleshooting/connection-lost.png` |
+
+### 3.1.0 refresh (done with the 3.2.0 batch)
+
+The 3.1.0 items (interface languages, the `Tags` dialog and form, and the version-dependent captures) were taken
+together with the 3.2.0 batch on 2027-01-02 and show the 3.2.0 interface.
 
 | Topic | Result | Files under `docs/images/en/` |
 | --- | --- | --- |
@@ -123,7 +138,7 @@ Captured so far, against the demo scores `Ijexá` (10004) and `Full` (10002) unl
 | S-34 | `notation/dynamics.png`              | `f` marking plus a selected decrescendo hairpin with both drag handles     |
 | S-36 | —                                    | Not captured: the grid radial note menu was removed                        |
 | S-37 | `en/grid-editing/grid-cells.png`     | Two bars at 50 % zoom, accent and ghost variants in four rows              |
-| S-38 | `en/playback/playback-bar.png`       | Playback bar with BPM, volume, loop, metronome and count-in                |  | S-39 | `en/playback/play-focus.png` | Bars 2 and 3 carry an active `Play Focus`, mixer sliders show `Mute`/`Focus` |  | S-40 | `en/playback/mixer.png` | Ten tracks, Repinique boosted above 100 %, mute/focus legend under each |
+| S-38 | `en/playback/playback-bar.png`       | Playback bar with BPM, volume, loop, metronome and count-in                |  | S-39 | `en/playback/play-focus.png` | Bars 2 and 3 are selected with `Deselect bar`, mixer sliders show `Mute`/`Focus` |  | S-40 | `en/playback/mixer.png` | Ten tracks, Repinique boosted above 100 %, mute/focus legend under each |
 | S-45 | `en/print/printed-page.png`          | First sheet at print scale: title block, two systems, page number          |
 | S-47 | `en/presentation/mobile-staff.png`   | 390 × 844, staff view at 70 % zoom, compact playback bar, Zen off          |
 
@@ -164,7 +179,7 @@ All P2 motives are captured.
 | S-35 | `en/staff-editing/paste-warning.png`      | Toast of a refused paste across instruments, in the grid view                                               |
 | S-56 | `en/grid-editing/simile.png`              | Grid view with one track's bar showing only the repeat sign                                                 |
 | S-57 | `en/grid-editing/tuplets.png`             | Grid view of a quintuplet with a triplet nested in its third slot                                           |
-| S-39 | `en/playback/play-focus.png`              | Play focus on bars 2 and 3, mixer legend below                                                              |
+| S-39 | `en/playback/play-focus.png`              | Selected bars 2 and 3, mixer legend below                                                                   |
 | S-42 | `en/presentation/notification-center.png` | History panel with one message and the do-not-disturb control                                               |
 | S-44 | `en/print/preview-controls.png`           | Layout and print detail bars: orientation, borders, scale, tracks                                           |
 | S-46 | `en/print/mp3-export.png`                 | Export dialog with the progress bar while the MP3 is rendered                                               |
@@ -173,7 +188,7 @@ All P2 motives are captured.
 | S-50 | `en/troubleshooting/connection-lost.png`  | Backend Connection Lost dialog with the database error line                                                 |
 | S-51 | `en/troubleshooting/error-page.png`       | Error page of the error boundary: warning title, retry and reload, GitHub link, collapsed technical details |
 | S-52 | `en/administration/backend-setup.png`     | Backend Setup dialog with engine, host, port and database, offering `Initialize Database`                   |
-| S-53 | `en/presentation/release-notes.png`       | Release notes dialog, newest entry 2.1.0                                                                    |
+| S-53 | `en/presentation/release-notes.png`       | Release notes dialog, newest entry 3.2.0                                                                    |
 | S-58 | `en/administration/backup-restore.png`    | Backup & Restore dialog: archive file chosen, all six areas checked, `Preview Restore` enabled      |
 
 Notes on this batch:
@@ -190,7 +205,7 @@ Notes on this batch:
 - `S-32` uses the second bar, because the simile action is disabled in the first one.
 - `S-50` was captured with the database server stopped; the dialog names the failed connection, and its
   spinner is the reconnect attempt. It has no attempt counter to show.
-- `S-39` shows both meanings of focus in one frame: the per-bar `Play Focus` toggles above the bars and the
+- `S-39` shows both meanings of focus in one frame: the per-bar `Select bar` toggles above the bars and the
   `Mute`/`Focus` sliders of the mixer. The bars are 2 and 3, so the active state differs from the neighbours.
 - `S-35` and `S-42` come from a maintainer screenshot in normal use: a paste across instruments warns in the grid
   view, and the bell keeps that message in its history. Both were not reproducible from a scripted session.
@@ -204,7 +219,8 @@ All P3 motives are captured.
 
 - `S-41` (footer) and `S-53` (release notes) were re-captured for 2.0.0 and again for 2.1.0 on 2026-11-11, together
   with `S-11` (login dialog) and `S-12` (group login), whose dialog now offers `Demo` instead of `Continue Anonymously`.
-  None of the four file names carries a version, so a re-capture replaces the image in place.
+  None of the four file names carries a version, so a re-capture replaces the image in place. They were re-captured
+  again with the 3.2.0 batch on 2027-01-02.
 
 ## Storyboard
 
@@ -250,7 +266,7 @@ All P3 motives are captured.
 | S-56  | P2  | Simile in the grid view          | One track's bar shows the repeat sign, the others keep their notes      | grid editing                        | `en/grid-editing/simile.png`              |
 | S-57  | P2  | Nested tuplet in the grid view   | A quintuplet of five slots, the third one split into a triplet          | grid editing                        | `en/grid-editing/tuplets.png`             |
 | S-38  | P2  | Playback bar                     | Playback bar with BPM, volume, loop, metronome, count-in                | playback                            | `en/playback/playback-bar.png`            |
-| S-39  | P3  | Play Focus                       | Two bars marked as play range, others not                               | playback                            | `en/playback/play-focus.png`              |
+| S-39  | P3  | Selected bars                    | Two bars marked with `Deselect bar`, others not                         | playback                            | `en/playback/play-focus.png`              |
 | S-40  | P2  | Mixer                            | Expanded mixer with focus boost above 100 % and mute legend             | playback, presentation              | `en/playback/mixer.png`                   |
 | S-41  | P3  | Footer                           | Navigator caption, zoom buttons, Zen toggle, version, notifications     | presentation                        | `en/presentation/footer.png`              |
 | S-42  | P3  | Notification center              | History panel with two informative entries and DND control              | presentation                        | `en/presentation/notification-center.png` |
@@ -264,7 +280,7 @@ All P3 motives are captured.
 | S-50  | P3  | Connection lost                  | Reconnect dialog with attempt counter                                   | troubleshooting                     | `en/troubleshooting/connection-lost.png`  |
 | S-51  | P3  | Error page                       | Error boundary with retry, reload, report, details                      | troubleshooting                     | `en/troubleshooting/error-page.png`       |
 | S-52  | P3  | Backend setup                    | `Initialize Database` dialog with engine, host, port, database          | installation, troubleshooting       | `en/administration/backend-setup.png`     |
-| S-53  | P3  | Release notes dialog             | Dialog with the 2.0.0 notes once written                                | presentation                        | `en/presentation/release-notes.png`       |
+| S-53  | P3  | Release notes dialog             | Dialog with the newest release notes                                     | presentation                        | `en/presentation/release-notes.png`       |
 | S-54a | P1  | Agogô 2-Bell notation            | Reference score, Agogô 2-Bell track, both bells, accent and ghost       | instruments                         | `notation/agogo-2-bell.png`               |
 | S-54b | P1  | Agogô 4-Bell notation            | Four bells on four lines                                                | instruments                         | `notation/agogo-4-bell.png`               |
 | S-54c | P1  | Chocalho notation                | Accent and ghost variants                                               | instruments                         | `notation/chocalho.png`                   |

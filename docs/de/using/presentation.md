@@ -116,9 +116,25 @@ Der track viewer zoom skaliert den Partiturbereich und ist an zwei Stellen verf�
 
 Der Bereich reicht von 50 % bis 150 % in Schritten von 10, mit 100 % als Standard. Der Zoom ist manuell: Es gibt keinen Pinch- oder Radzoom. `Fit width` und `Fit page` gibt es nur in der print preview.
 
+`Settings` → `Metronome` wählt den Klick-Klang (`Beep`, `Click` oder `Muted`) und seine Lautstärke von 0 % bis 100 %; beim Wechsel des Klangs erklingt eine kurze Hörprobe. [Wiedergabe und Üben](playback.md#metronom-und-count-in) beschreibt die Auswahl und wie die Lautstärke mit `Master volume` zusammenspielt.
+
 ![Der Dialog Settings](../../images/en/settings/settings-rows.png)
 
-*Die Einstellungszeilen unterhalb der Sprachwahl: Farbschema, Musikfont, track viewer zoom mit `Reset`, der Schalter für das automatische Verlängern und der Berechtigungsindikator.*
+*Die Einstellungszeilen unterhalb der Sprachwahl: Farbschema, Musikfont, Metronom-Klang und -Lautstärke, track viewer zoom
+mit `Reset`, der Schalter für das automatische Verlängern und der Berechtigungsindikator.*
+
+## Der Score-Header und die Tags
+
+Der Header zeigt `Score Library › <title>` mit dem Partiturtitel und seiner Aufführungsstatistik. Benutzer-Tags sitzen in
+einem kompakten Tag-Menü neben dem Titel: Die Schaltfläche zählt sie und öffnet eine Liste, in der sich Tags hinzufügen
+und entfernen lassen. Instrument-Tags folgen den tracks und sind Filterdaten, deshalb zeigt der Player sie nicht als
+Tags an. Die reine Symbolschaltfläche `Share score` links neben `Print` kopiert die Partitur-URL; [Die Score
+Library](score-library.md) beschreibt Tag-Verwaltung, Filterung und Teilen.
+
+![Der Score-Header mit vergrößertem Titel und geöffnetem Tag-Menü](../../images/en/presentation/header-tags.png)
+
+*Der Header mit dem vergrößerten Partiturtitel und dem geöffneten Tag-Menü; das Menü fügt Benutzer-Tags hinzu und
+entfernt sie.*
 
 ## Der Partiturnavigator
 
@@ -149,6 +165,7 @@ Die Versionsschaltfläche am rechten Ende des Footer öffnet die Release Notes: 
 `Enter Zen mode` im Footer reduziert den Bildschirm auf die Partitur:
 
 - Header und mode bar verschwinden, und der Titel der Partitur rückt über die Notation.
+- Das Tag-Menü und das Speicher-Badge sind im Zen mode ausgeblendet.
 - Die track-Spalte behält nur die Instrumentnamen.
 - Bearbeiten ist nicht möglich, solange der Zen mode aktiv ist.
 - Ziehen mit dem Zeiger verschiebt die Partitur in beide Richtungen.

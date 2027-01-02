@@ -20,5 +20,11 @@ The nine captures were re-shot for 2.0.0 on 2026-10-29; the storyboard records t
 
 **Re-captured for 2.1.0 (2026-11-11).** Footer and release notes carry the new version and its notes; the login and group-login dialogs were re-shot as well, because the second action is now `Demo` instead of `Continue Anonymously`.
 
-**Pending for 3.1.0.** The footer and release-notes captures carry the new version, the Settings captures need the
-`Language` row, and the `Tags` dialog has no capture yet. The list is in the [storyboard](screenshot-storyboard.md#version-dependent-captures).
+**Captured with the 3.2.0 batch (2027-01-02).** The 3.1.0 items — footer and release-notes version, the Settings
+`Language` row and the `Tags` dialog and form — were taken together with the 3.2.0 refresh from the same local 3.2.0
+build against a throwaway database with synthetic fixture data. The 3.2.0 build therefore replaces the 3.1.0 captures.
+
+**Re-captured for 3.2.0 (2027-01-02).** Footer and release notes carry the new version. The enlarged score header with
+its tag menu, the `Select bar` controls, the metronome Settings row, the bulk permission selection and dialog, the
+set-list group access editor and the new Tags captures are in place. The list is in the
+[storyboard](screenshot-storyboard.md#version-dependent-captures).

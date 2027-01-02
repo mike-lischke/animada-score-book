@@ -10,7 +10,7 @@ Everything in the application is built around a bateria. A score is a rhythmic a
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | Browse and organize scores in a library                            | [The Score Library](../using/score-library.md)                                 |
 | Read a score as a note grid or as staff notation                   | [Reading a Score](../using/presentation.md)                                    |
-| Play back with metronome, count-in, mixer, and Play Focus          | [Playback and Practice](../using/playback.md)                                  |
+| Play back with metronome settings, count-in, mixer, and selected bars | [Playback and Practice](../using/playback.md)                               |
 | Edit notes, note styles, articulations, subdivisions, and dynamics | [Editing in the Staff View](../using/staff-editing.md)                         |
 | Print a score or save it as PDF                                    | [Printing, PDF and MP3 Export](../using/printing-and-export.md)                |
 | Export the playback as an MP3 file                                 | [Printing, PDF and MP3 Export](../using/printing-and-export.md)                |

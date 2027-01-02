@@ -18,6 +18,7 @@ the score cards; the first card has its `Lineup` expanded.*
 ## Browsing Score Cards
 
 Each card shows the title, tags, permission indicators and read-only badges for tempo, meter, bar count and duration.
+Durations up to one minute use seconds; longer durations use `m:ss min`.
 `Lineup` expands the instruments and their individual voices; repeated instruments remain separate tracks.
 Click the title to open the score and close the collection.
 
@@ -75,6 +76,11 @@ change at least one tag, for example as a member or the administrator of the gro
 row shows the tag's colour, its owner, how many scores you can read carry it, and, for a tag you may change, the groups
 it is shared with.
 
+![The Tags dialog with the tag vocabulary above the system tags](../../images/en/tags/tag-manager.png)
+
+*The `Tags` dialog: the tag vocabulary shows owner, score count and sharing; the system tags are maintained by the
+backend.*
+
 `Add tag` opens a form with these fields:
 
 | Field         | Meaning                                                                                                     |
@@ -83,6 +89,10 @@ it is shared with.
 | `Colour`      | One of the fixed palette colours the score cards use for the tag's badge                                    |
 | `Owner`       | `Private (you)` or a group. Only administrators can change it                                               |
 | `Shared with` | Further groups that may use the tag read-only; the owning group inherits every right and is not listed here |
+
+![The Edit tag form with name, colour, owner and shared groups](../../images/en/tags/tag-form.png)
+
+*`Edit tag` in the form: the owner group and the groups the tag is shared with.*
 
 Only administrators create tags, and a new tag starts in the account of the administrator who creates it unless the
 form names a group. Only an administrator may move a tag to another owner. The owner of a tag's scope, the members and
@@ -108,8 +118,13 @@ as the call that starts the groove.*
 
 Administrators can create a list with `Add set list`. Its dedicated tag determines membership: assigning that tag
 adds a score; removing it takes the score out. No copy of the score is created.
-Owners and administrators may edit, rename, delete and share the list. Group sharing is read-only, never public
-through `World`, and grants no access to the member scores themselves.
+Owners and administrators may edit, rename, delete and share the list. The key button beside the list name opens
+`Group Access`, where groups can be dragged into `Read` to share the list; sharing is read-only, never public through
+`World`, and grants no access to the member scores themselves.
+
+![The set-list editor with the Group Access popover open](../../images/en/library/set-list-permissions.png)
+
+*`Group Access` in the set-list editor: groups in `Read` may select the list.*
 
 To prepare a running order:
 
@@ -174,6 +189,8 @@ correct rest durations. Previously imported scores are not repaired automaticall
 
 `Copy Score URL` in a score's menu copies a link of the form `https://<host>/?score=<id>` and confirms it with `Score URL copied to clipboard.` The link opens the score directly; whether the recipient can open it depends on the permissions described below.
 
+The icon-only `Share score` button in the header, left of `Print` (and in the compact overflow menu), copies the same link for the loaded score.
+
 ## Renaming and Removing Scores
 
 Rename a score through its title in edit mode. `Remove Score` deletes it after confirmation and cannot be undone.
@@ -207,6 +224,18 @@ Owners and administrators get a `Group Access` tooltip on the indicator and can 
 *`Read` holds `World`, `Write` is still empty, and the remaining groups wait on the right to be dragged in.*
 
 [Users, Groups and Permissions](../administration/users-groups-permissions.md) explains the underlying model, group passwords, and the `Admins` and `World` groups.
+
+## Changing Permissions in Bulk
+
+Administrators can change several scores at once. The key button in the collection header, labelled `Change permissions for multiple scores`, puts a checkbox on every card and opens a bar with `Select all`, `Clear selection` and `Edit permissions`. The dialog offers the zones `Read`, `Write` and `Remove access` beside the `Groups` pool: drag groups into the zones as for one score. Only the access set there changes; other group access of the selected scores stays as it is. The result reports how many scores were updated, and a partial failure names how many could not be changed.
+
+![The score library with two cards selected for a bulk permission change](../../images/en/library/bulk-permissions.png)
+
+*Bulk permission mode: the bar offers `Select all`, `Clear selection` and `Edit permissions`.*
+
+![The bulk permission dialog with Read, Write and Remove access](../../images/en/library/bulk-permission-dialog.png)
+
+*The bulk dialog applies only the group access set in its `Read`, `Write` and `Remove access` zones.*
 
 ## Who May Do What
 

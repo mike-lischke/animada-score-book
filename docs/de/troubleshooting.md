@@ -1,6 +1,6 @@
 # Fehlerbehebung und bekannte Einschränkungen
 
-Dieses Kapitel beschreibt häufige Probleme und die bekannten Einschränkungen von 3.1.0. Meldungen sind so zitiert, wie
+Dieses Kapitel beschreibt häufige Probleme und die bekannten Einschränkungen von 3.2.0. Meldungen sind so zitiert, wie
 die englische Oberfläche sie zeigt; die Anwendung formuliert sie in der unter `Settings` → `Language` gewählten Sprache.
 
 ## Das Backend ist nicht erreichbar
@@ -101,7 +101,7 @@ Scheitert eine Ansicht beim Rendern, ersetzt die Anwendung die ganze Oberfläche
 ## Probleme beim Export
 
 - `The MP3 could not be exported. Please try again.` erscheint, wenn der Browser kein MP3 kodieren kann oder das Rendern scheitert. Getestet ist der Export mit Chromium-basierten Browsern.
-- Ein MP3 enthält die ganze Partitur: Looping wird ignoriert, und ein Play Focus-Bereich wird nicht exportiert.
+- Ein MP3 enthält die ganze Partitur: Looping wird ignoriert, und ein Bereich ausgewählter Takte wird nicht exportiert.
 - PDF-Ausgabe kommt aus dem Druckdialog des Browsers; die Anwendung erzeugt selbst keine PDF-Dateien.
 
 ## Die Druckausgabe weicht von der Vorschau ab

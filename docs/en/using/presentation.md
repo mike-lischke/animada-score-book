@@ -116,10 +116,20 @@ The track viewer zoom scales the score area and is available in two places:
 
 The range is 50 % to 150 % in steps of 10, with 100 % as the default. Zoom is manual: there is no pinch or wheel zoom. `Fit width` and `Fit page` exist only in the print preview.
 
+`Settings` → `Metronome` selects the click sound (`Beep`, `Click`, or `Muted`) and its volume from 0 % to 100 %; picking another sound plays a short preview. [Playback and Practice](playback.md#metronome-and-count-in) describes the choices and how the volume combines with `Master volume`.
+
 ![The Settings dialog](../../images/en/settings/settings-rows.png)
 
-*The settings rows below the language choice: colour theme, music font, track viewer zoom with `Reset`, the auto-extend
-switch, and the permission indicator.*
+*The settings rows below the language choice: colour theme, music font, metronome sound and volume, track viewer zoom
+with `Reset`, the auto-extend switch, and the permission indicator.*
+
+## The Score Header and Tags
+
+The header shows `Score Library › <title>` with the score title and its performance statistics. User tags sit in a compact tag menu beside the title: the button counts them and opens a list where tags can be added or removed. Instrument tags follow the tracks and are filter data, so the player does not show them as tags. The icon-only `Share score` button left of `Print` copies the score URL; [The Score Library](score-library.md) describes tag management, filtering, and sharing.
+
+![The score header with the enlarged title and the open tag menu](../../images/en/presentation/header-tags.png)
+
+*The header with the enlarged score title and the tag menu open; the menu adds and removes user tags.*
 
 ## The Score Navigator
 
@@ -151,6 +161,7 @@ the version the button names.
 `Enter Zen mode` in the footer reduces the screen to the score:
 
 - The header and the mode bar disappear, and the score title moves above the notation.
+- The tag menu and save badge are hidden in Zen mode.
 - The track column keeps the instrument names only.
 - Editing is not available while Zen mode is active.
 - Dragging with the pointer pans the score in both directions.

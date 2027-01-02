@@ -43,6 +43,7 @@ wählt sein Passwort auf der Einladungsseite. Bei abgelaufenem Link kann der Adm
    Kartenaktionen bieten, soweit erlaubt, `Copy Score URL`, `Remove Score` und `Group Access`.
 3. Der Header zeigt den Pfad (`Score Library › <title>`) zusammen mit dem Namen der Partitur und deren
    Aufführungsstatistik.
+   Beim Schließen der Bibliothek kehrt der Fokus zur Partitur zurück, sodass `Space` sofort die Wiedergabe startet.
 
 Eine Demo hat keine Bibliothek. Dieselbe Stelle im Header hält die Auswahlliste `Demo Scores` mit dem kuratierten Katalog, und ein Lied daraus ersetzt die aktuelle Demo-Partitur.
 
@@ -52,13 +53,16 @@ Ein geteilter Link öffnet dieselbe Partitur direkt. Solche Links sehen so aus: 
 
 Den Transport steuert die playback bar:
 
-- Abspielen und Stoppen über die runde Schaltfläche an ihrem linken Ende.
+- Zurückspulen, Abspielen und Stoppen. `Space` schaltet die Wiedergabe um, solange die Schaltfläche sichtbar ist und kein
+  anderes Bedienelement die Taste nutzt. Stoppen behält die Position, sodass `Play` dort fortsetzt; Zurückspulen kehrt an
+  den Anfang zurück.
 - Tempo in BPM über `-` und `+`. Ein Stern neben dem Wert bedeutet, dass das Wiedergabetempo vom in der Partitur
   gespeicherten Tempo abweicht; wechsle in den edit mode, um die Änderung zu behalten.
 - `Loop playback`, `Metronome`, `Count-in` und die Master-Lautstärke. In schmalen Layouts wandern diese in das Menü
-  `More playback controls`.
+  `More playback controls`. Klang und Lautstärke des Metronoms stehen unter `Settings` → `Metronome`.
 
-Das Kapitel [Wiedergabe und Üben](../using/playback.md) behandelt den mixer, Play Focus und den Playhead.
+Das Kapitel [Wiedergabe und Üben](../using/playback.md) behandelt den mixer, ausgewählte Takte, den Playhead und die
+Metronom-Einstellungen.
 
 ## Zwischen grid view und staff view wechseln
 
@@ -110,8 +114,8 @@ Wenn du versuchst, die Seite mit ungespeicherten Änderungen zu verlassen, fragt
 
 | Bereich      | Inhalt                                                                                                                           |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Header       | `Score Library`, `New Score`, `Edit Mode`, `Print`, `Export`, `Save Score`, Rückgängig und Wiederholen, `Settings`, Benutzermenü |
-| playback bar | Abspielen und Stoppen, Tempo, Loop, Metronom, Count-in, Master-Lautstärke                                                        |
+| Header       | `Score Library`, `New Score`, `Edit Mode`, `Share score`, `Print`, `Export`, `Save Score`, Rückgängig und Wiederholen, `Settings`, Benutzermenü |
+| playback bar | Zurückspulen, Abspielen und Stoppen, Tempo, Loop, Metronom, Count-in, Master-Lautstärke                                                          |
 | mode bar     | `Grid` und `Staff`                                                                                                               |
 | Footer       | Partiturnavigator (`Bar 5 of 32`), Zoom, Zen mode, die Dokumentationsschaltfläche kombinierter Builds, Versionsschaltfläche mit den Release Notes, notification center |
 

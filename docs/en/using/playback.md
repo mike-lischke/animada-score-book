@@ -4,11 +4,13 @@ The playback bar and the mixer turn a score into a rehearsal: the instruments of
 
 ## Starting and Stopping
 
-The round button at the left end of the playback bar starts and stops the score; its tooltip reads `Play the score` or `Stop playback`. Stopping returns to the start of the performed range, so the next start begins there.
+The round button at the left end of the playback bar starts and stops the score; its tooltip reads `Play the score` or `Stop playback`. `Space` toggles playback while the button is visible and the focus is not in a text field or another control that handles the key.
+
+Stopping keeps the position, so `Play` resumes there. The rewind button to its left (`Rewind to the start`) returns to the beginning and scrolls the view there, also while playback is stopped.
 
 ![The playback bar with play, tempo, loop, metronome, count-in and volume](../../images/en/playback/playback-bar.png)
 
-*The playback bar: play, `BPM` stepper, loop, metronome, count-in, and the master volume; the three switches carry a dot that fills in when they are on.*
+*The playback bar: rewind, play, `BPM` stepper, loop, metronome, count-in, and the master volume; the three switches carry a dot that fills in when they are on.*
 
 ## Tempo
 
@@ -18,6 +20,7 @@ The tempo stepper shows the current tempo in `BPM` and changes it with `-` and `
 - A star next to the value, for example `118*`, means the playback tempo differs from the tempo stored in the score.
 - Without edit mode the change is temporary. With edit mode active the new tempo is written into the score when you
   save.
+- Changing the tempo during playback keeps the current position and reschedules the remaining events from there.
 
 ## Master Volume
 
@@ -44,30 +47,38 @@ The focus boost is not a solo button: the other tracks stay audible, only quiete
 Two switches sit next to the tempo:
 
 - `Metronome` adds a click on every beat.
-- `Play a count-in before playback starts` plays one bar of count-in before the score begins. The count uses spoken
-  numbers and is not one of the selectable instruments.
+- `Play a count-in before playback starts` plays one bar of count-in before the score begins when playback starts from
+  the beginning; resuming after a stop does not repeat it. The count uses spoken numbers and is not one of the
+  selectable instruments.
 
-Both are independent of the score's content and can be combined with the loop.
+`Settings` → `Metronome` selects the click sound (`Beep`, `Click`, or `Muted`) and its volume from 0 % to 100 %. Picking
+another sound plays a short preview. The metronome volume scales with `Master volume`, and the first beat of a bar stays
+accented.
+
+Both switches are independent of the score's content and can be combined with the loop.
 
 ## Looping
 
-`Loop playback` repeats the performed range until you stop. Without a Play Focus it repeats the whole score; with a Play Focus it repeats that range.
+`Loop playback` repeats the performed range until you stop. Without selected bars it repeats the whole score; with
+selected bars it repeats that range.
 
 Loop is a playback feature only: it is not part of an MP3 export.
 
-## Play Focus
+## Selected Bars
 
-Every bar header carries a `Play Focus` button. Marking bars confines playback to them:
+Every bar header carries a `Select bar` button. Selecting bars confines playback and looping to them:
 
-- With no bar focused, playback uses the whole score.
-- With bars focused, playback starts at the first focused bar and ends at the last one.
+- With no selected bar, playback uses the whole score.
+- With selected bars, playback starts at the first selected bar and ends at the last one.
+- An active bar's button reads `Deselect bar`; clicking it removes the bar from the range.
 - The setting is a playback range, not a selection: it does not change the score and is not saved as content.
 
 The same control exists in the grid view and in the staff view.
 
-![Two bars marked as play focus](../../images/en/playback/play-focus.png)
+![Two bars selected as the playback range](../../images/en/playback/play-focus.png)
 
-*Bars 2 and 3 focused: their `Play Focus` buttons are active, the neighbours are not, and the mixer sliders show the per-track `Mute` and `Focus` ends.*
+*Bars 2 and 3 selected: their bar buttons are active, the neighbours are not, and the mixer sliders show the per-track
+`Mute` and `Focus` ends.*
 
 ## Playback Order and Repeats
 
@@ -75,7 +86,7 @@ Playback follows the repeat barlines of the score, not the written order from le
 
 ## Playhead and Scrolling
 
-While the score plays, a playhead moves through it and the view follows so the current bars stay visible. You can still scroll while it plays; the playhead keeps moving in the score.
+While the score plays, a playhead moves through it and the view follows so the current bars stay visible. You can still scroll while it plays; the playhead keeps moving in the score. Rewinding returns the view to the start even when playback is stopped.
 
 ## Hearing a Single Note
 

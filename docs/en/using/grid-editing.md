@@ -94,4 +94,4 @@ If a change needs one of these, switch to the staff view and back; both views sh
 - [Editing in the Staff View](staff-editing.md) covers note values, articulations, subdivisions, dynamics, and the
   clipboard.
 - [Reading a Score](presentation.md) explains what each view is good for.
-- [Playback and Practice](playback.md) explains Play Focus, which the grid uses as well.
+- [Playback and Practice](playback.md) explains selected bars, which the grid uses as well.

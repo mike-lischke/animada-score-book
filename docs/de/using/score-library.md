@@ -19,7 +19,8 @@ Anfrage wartet.
 ## Partiturkarten durchsuchen
 
 Jede Karte zeigt Titel, Tags, Berechtigungsindikatoren und schreibgeschützte Angaben zu Tempo, Taktart, Taktzahl und
-Dauer. `Lineup` klappt die Instrumente und ihre einzelnen Stimmen auf; mehrfach verwendete Instrumente bleiben
+Dauer. Dauern bis zu einer Minute verwenden Sekunden; längere Dauern verwenden `m:ss min`.
+`Lineup` klappt die Instrumente und ihre einzelnen Stimmen auf; mehrfach verwendete Instrumente bleiben
 getrennte Spuren. Ein Klick auf den Titel öffnet die Partitur und schließt die Sammlung.
 
 Die Karten bieten, soweit erlaubt, `Edit Tags`, `Copy Score URL`, `Group Access` und `Remove Score`.
@@ -78,6 +79,11 @@ listet das `Tag vocabulary` und darunter die `System tags`, die das Backend pfle
 Zeile zeigt die Farbe des Tags, seinen Eigentümer, wie viele lesbare Partituren ihn tragen und, wenn du den Tag ändern
 darfst, mit welchen Gruppen er geteilt ist.
 
+![Der Dialog Tags mit dem Tag vocabulary über den System tags](../../images/en/tags/tag-manager.png)
+
+*Der Dialog `Tags`: Das Tag vocabulary zeigt Eigentümer, Partituranzahl und Freigaben; die System tags pflegt das
+Backend.*
+
 `Add tag` öffnet ein Formular mit diesen Feldern:
 
 | Feld          | Bedeutung                                                                                                    |
@@ -86,6 +92,10 @@ darfst, mit welchen Gruppen er geteilt ist.
 | `Colour`      | Eine der festen Palettenfarben, die die Partiturkarten für das Badge des Tags verwenden                      |
 | `Owner`       | `Private (you)` oder eine Gruppe. Nur Administratoren können ihn ändern                                      |
 | `Shared with` | Weitere Gruppen, die den Tag nur lesend verwenden dürfen; die Eigentümergruppe erbt alle Rechte und fehlt hier |
+
+![Das Formular Edit tag mit Name, Colour, Owner und freigegebenen Gruppen](../../images/en/tags/tag-form.png)
+
+*`Edit tag` im Formular: die Eigentümergruppe und die Gruppen, mit denen der Tag geteilt ist.*
 
 Nur Administratoren legen Tags an, und ein neuer Tag beginnt im Konto des anlegenden Administrators, sofern das Formular
 keine Gruppe nennt. Nur ein Administrator darf einen Tag einem anderen Eigentümer zuordnen. Das Konto eines persönlichen
@@ -112,8 +122,13 @@ tragen, etwa den Ruf, der den Groove startet.*
 
 Administratoren legen mit `Add set list` eine Liste an. Ihr eigener Tag bestimmt die Mitgliedschaft:
 Zuweisen nimmt eine Partitur auf, Entfernen nimmt sie heraus. Es entsteht keine Kopie der Partitur.
-Eigentümer und Administratoren können die Liste bearbeiten, umbenennen, löschen und teilen. Gruppenfreigaben sind
-nur lesend, nie öffentlich über `World`, und gewähren keinen Zugriff auf die Partituren selbst.
+Eigentümer und Administratoren können die Liste bearbeiten, umbenennen, löschen und teilen. Die Schlüssel-Schaltfläche
+neben dem Listennamen öffnet `Group Access`, in dem Gruppen auf `Read` gezogen werden, um die Liste freizugeben.
+Freigaben sind nur lesend, nie öffentlich über `World`, und gewähren keinen Zugriff auf die Partituren selbst.
+
+![Der Set-Listen-Editor mit geöffnetem Group Access-Popover](../../images/en/library/set-list-permissions.png)
+
+*`Group Access` im Set-Listen-Editor: Gruppen in `Read` dürfen die Liste auswählen.*
 
 So bereitest du den Ablauf vor:
 
@@ -181,6 +196,8 @@ repariert; importiere die Quell-URL erneut.
 
 `Copy Score URL` im Menü einer Partitur kopiert einen Link der Form `https://<host>/?score=<id>` und bestätigt es mit `Score URL copied to clipboard.` Der Link öffnet die Partitur direkt; ob der Empfänger sie öffnen kann, hängt von den unten beschriebenen Berechtigungen ab.
 
+Die reine Symbolschaltfläche `Share score` im Header links neben `Print` (und im kompakten Überlaufmenü) kopiert denselben Link für die geladene Partitur.
+
 ## Partituren umbenennen und entfernen
 
 Benenne eine Partitur über ihren Titel im Bearbeitungsmodus um. `Remove Score` löscht sie nach einer Bestätigung;
@@ -215,6 +232,23 @@ Eigentümer und Administratoren erhalten einen Tooltip `Group Access` auf dem In
 *`Read` enthält `World`, `Write` ist noch leer, und die übrigen Gruppen warten rechts darauf, hineingezogen zu werden.*
 
 [Benutzer, Gruppen und Berechtigungen](../administration/users-groups-permissions.md) erklärt das zugrunde liegende Modell, die Gruppenpasswörter und die Gruppen `Admins` und `World`.
+
+## Berechtigungen für mehrere Partituren ändern
+
+Administratoren können mehrere Partituren gleichzeitig ändern. Die Schlüssel-Schaltfläche im Kopf der Sammlung,
+beschriftet `Change permissions for multiple scores`, setzt eine Checkbox auf jede Karte und öffnet eine Leiste mit
+`Select all`, `Clear selection` und `Edit permissions`. Der Dialog bietet die Bereiche `Read`, `Write` und
+`Remove access` neben dem `Groups`-Vorrat: Ziehe Gruppen hinein wie bei einer einzelnen Partitur. Nur die dort
+gesetzten Zugriffe ändern sich; andere Gruppenfreigaben der ausgewählten Partituren bleiben, wie sie sind. Das Ergebnis
+nennt die aktualisierten Partituren, und ein teilweiser Fehler nennt, wie viele nicht geändert werden konnten.
+
+![Die Score Library mit zwei ausgewählten Karten für eine Sammel-Berechtigungsänderung](../../images/en/library/bulk-permissions.png)
+
+*Sammel-Berechtigungsmodus: Die Leiste bietet `Select all`, `Clear selection` und `Edit permissions`.*
+
+![Der Sammel-Berechtigungsdialog mit Read, Write und Remove access](../../images/en/library/bulk-permission-dialog.png)
+
+*Der Sammel-Dialog setzt nur die Gruppenfreigaben in seinen Bereichen `Read`, `Write` und `Remove access`.*
 
 ## Wer was darf
 

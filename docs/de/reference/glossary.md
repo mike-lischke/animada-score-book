@@ -26,12 +26,12 @@ Instrumentnamen bleiben so, wie die Instrumente in einer bateria heißen; [Instr
 | **subdivision**                           | Ein Teil eines Taktes, der in ein tuplet unterteilt ist                                                                |
 | **tuplet**                                | Eine Gruppe von Noten, die eine Dauer in eine andere Anzahl teilt als ihre natürliche                                  |
 | **one-bar repeat (simile)**               | Eine Markierung, die für den vorherigen Takt desselben track steht                                                     |
-| **Play Focus**                            | Die Takte, auf die die Wiedergabe beschränkt ist; ohne fokussierten Takt gilt die ganze Partitur                       |
+| **selected bars**                         | Die mit `Select bar` markierten Takte; Wiedergabe und Loop sind auf ihren Bereich beschränkt, ohne ausgewählten Takt gilt die ganze Partitur |
 | **mixer**                                 | Die Lautstärkespalte neben den Namen der tracks                                                                        |
 | **focus**                                 | Ein Pegel eines track über 100 %, der einen track verstärkt und die anderen absenkt                                    |
 | **mute**                                  | Ein Pegel eines track von 0 %                                                                                          |
 | **Zen mode**                              | Das reduzierte Layout, das Header und mode bar um die Partitur herum ausblendet                                        |
-| **Settings**                              | Der Dialog mit Musikfont, Farbschema, Zoom und den weiteren Anzeigeoptionen                                            |
+| **Settings**                              | Der Dialog mit Musikfont, Farbschema, Zoom, Metronom-Klang und -Lautstärke und den weiteren Anzeigeoptionen             |
 | **music font**                            | Der SMuFL-Font, der Noten, Pausen, Schlüssel und Taktstriche zeichnet                                                  |
 | **color theme**                           | Die Farbpalette der Oberfläche                                                                                         |
 | **Partiturnavigator** (`score navigator`) | Der Streifen im Footer, der den sichtbaren Bereich zeigt und verschiebt                                                |

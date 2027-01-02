@@ -1,6 +1,6 @@
 # Handbuch zu Animada Score Book
 
-Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 3.1.0.
+Animada Score Book ist eine browserbasierte Partiturbibliothek und Wiedergabe-Anwendung für Samba-Gruppen. Sie speichert dein Repertoire, zeigt jede Partitur (englisch: score) als Notenraster oder als Notenschrift, spielt sie mit einem mixer pro track ab und druckt oder exportiert sie. Dieses Handbuch dokumentiert Version 3.2.0.
 
 Dies ist die deutsche Ausgabe. Maßgeblich bleibt das [englische Handbuch](../en/index.md): Es wird zuerst aktualisiert. Die Oberfläche der Anwendung ist in Englisch, Deutsch, Portugiesisch und brasilianischem Portugiesisch verfügbar, dieses Handbuch zitiert aber durchgehend die englischen Beschriftungen, sodass Fachbegriffe wie score, track, grid view, staff view und note style auch hier englisch bleiben; übersetzt sind nur die beiden Wörter Takt (englisch: bar) und Partitur. Alle Beschriftungen, Tooltips und Meldungen der Oberfläche erscheinen hier in ihrer englischen Form.
 
@@ -27,7 +27,7 @@ Wähle den Weg, der zu deiner Rolle passt:
 | [Eine Partitur lesen](using/presentation.md)                | Sprachen der Oberfläche, grid view und staff view, Musikfonts, Farbschemata, Zoom, der Partiturnavigator, Zen mode, Telefone und Tablets, das notification center |
 | [Bearbeiten in der staff view](using/staff-editing.md)      | Noteneingabe, Notenwerte, Pausen, note styles, articulations, subdivisions und tuplets, Auswahl, Clipboard, Undo und Redo                |
 | [Bearbeiten in der grid view](using/grid-editing.md)        | Das Rastermodell, Noteneingabe, note styles, Auswahlen und die Unterschiede zum Bearbeiten in der staff view                             |
-| [Wiedergabe und Üben](using/playback.md)                    | Transport, Tempo, mixer, Metronom, Count-in, Play Focus, Looping, der Playhead und das Vorhören von Noten                                |
+| [Wiedergabe und Üben](using/playback.md)                    | Transport, Tempo, mixer, Metronom und seine Einstellungen, Count-in, ausgewählte Takte, Looping, der Playhead und das Vorhören von Noten |
 | [Drucken, PDF und MP3-Export](using/printing-and-export.md) | Die print preview, Layout-Steuerelemente, PDF-Ausgabe des Browsers und der MP3-Export                                                    |
 
 ## Instrument- und Notationsreferenz
@@ -52,7 +52,7 @@ Wähle den Weg, der zu deiner Rolle passt:
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | [Tastaturkürzel](reference/keyboard-shortcuts.md)                 | Globale Kürzel, Tasten der Noteneingabe, Modifikatoren der Auswahl und Tasten in Dialogen |
 | [Glossar](reference/glossary.md)                                  | Begriffe der Anwendung, Musikbegriffe und die Instrumente einer bateria                   |
-| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 3.1.0 dokumentierten Einschränkungen       |
+| [Fehlerbehebung und bekannte Einschränkungen](troubleshooting.md) | Häufige Probleme mit ihrer Ursache und die für 3.2.0 dokumentierten Einschränkungen       |
 
 ## Entwicklung
 

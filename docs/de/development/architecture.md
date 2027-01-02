@@ -43,7 +43,7 @@ Texte der Oberfläche werden über `src/i18n/Messages.ts` gelesen, das einen Nac
 
 ## Die Wiedergabe-Engine
 
-Die Wiedergabe plant Audio gegen die Uhr des `AudioContext` mit einer Look-ahead-Schleife statt mit Timern pro Note (ADR-0001). `ArrangementPlayer` besitzt den Transport und koordiniert einen `TrackPlayer` pro track plus das Metronom; `TimeCoordinator` rechnet zwischen Partiturzeit und Echtzeit für Playhead, Loop und den Play Focus-Bereich um. Wiederholungstaktstriche werden vor der Wiedergabe aufgelöst, die gespielte Reihenfolge unterscheidet sich also von der geschriebenen (ADR-0017).
+Die Wiedergabe plant Audio gegen die Uhr des `AudioContext` mit einer Look-ahead-Schleife statt mit Timern pro Note (ADR-0001). `ArrangementPlayer` besitzt den Transport und koordiniert einen `TrackPlayer` pro track plus das Metronom; `TimeCoordinator` rechnet zwischen Partiturzeit und Echtzeit für Playhead, Loop und den Bereich ausgewählter Takte um. Wiederholungstaktstriche werden vor der Wiedergabe aufgelöst, die gespielte Reihenfolge unterscheidet sich also von der geschriebenen (ADR-0017).
 
 ## Das Backend
 
@@ -71,6 +71,7 @@ Der [Index der Decision Records](../../adr/readme.md) listet jede akzeptierte En
 - [ADR-0023](../../adr/0023-stable-portable-object-ids.md) — stabile portable Identitäten
 - [ADR-0024](../../adr/0024-demo-tag-publishes-through-world-read-grant.md) — Demo-Veröffentlichung über World-Lesefreigaben
 - [ADR-0025](../../adr/0025-server-errors-as-codes-not-text.md) — Serverfehler als Codes mit Parametern
+- [ADR-0026](../../adr/0026-grid-entry-writes-one-step.md) — ein Rasterschritt pro Eintrag in der grid view
 
 Zwei Design Contracts dokumentieren Vereinbarungen statt Entscheidungen:
 

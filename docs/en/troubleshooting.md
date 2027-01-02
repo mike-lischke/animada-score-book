@@ -1,6 +1,6 @@
 # Troubleshooting and Known Limitations
 
-This chapter lists common problems and the known limitations of 3.1.0. Messages are quoted as the English interface
+This chapter lists common problems and the known limitations of 3.2.0. Messages are quoted as the English interface
 shows them; the application words them in the language you picked under `Settings` → `Language`.
 
 ## The Backend Is Unreachable
@@ -101,7 +101,7 @@ When a view fails while rendering, the application replaces the whole interface 
 ## Export Problems
 
 - `The MP3 could not be exported. Please try again.` appears when the browser cannot encode MP3 or rendering fails. Chromium-based browsers are what the export is tested with.
-- An MP3 contains the whole score: looping is ignored and a Play Focus range is not exported.
+- An MP3 contains the whole score: looping is ignored and a selected-bar range is not exported.
 - PDF output comes from the browser's print dialog; the application does not create PDF files itself.
 
 ## The Print Output Differs from the Preview
